@@ -70,11 +70,10 @@ const Login = () => {
       const res = await fetch(`${API_BASE}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(form),
       });
       if (res.ok) {
-        const data = await res.json();
-        localStorage.setItem("token", data.access_token);
         navigate("/patients");
       } else {
         if ([401, 403, 422].includes(res.status)) {
@@ -228,6 +227,7 @@ const Register = () => {
       const userRes = await fetch(`${API_BASE}/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           email: form.email,
           password: form.password,
@@ -503,6 +503,7 @@ const ForgotPassword = () => {
       const res = await fetch(`${API_BASE}/auth/forgot-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ email }),
       });
       if (res.ok) {
@@ -605,6 +606,7 @@ const VerifyOTP = () => {
       const res = await fetch(`${API_BASE}/auth/verify-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(form),
       });
       if (res.ok) {
@@ -671,6 +673,7 @@ const ResetPassword = () => {
       const res = await fetch(`${API_BASE}/auth/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(form),
       });
       if (res.ok) {
@@ -736,13 +739,8 @@ function AuthProvider({ children }) {
   const [loading, setLoading] = React.useState(true);
 
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
-      setLoading(false);
-      return;
-    }
     fetch(`${API_BASE}/me`, {
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -753,7 +751,7 @@ function AuthProvider({ children }) {
   }, []);
 
   const logout = () => {
-    localStorage.removeItem("token");
+    // No need to remove token from localStorage, just clear user
     setUser(null);
   };
 
@@ -879,9 +877,8 @@ const Users = () => {
   const [users, setUsers] = React.useState([]);
   const [error, setError] = React.useState("");
   useEffect(() => {
-    const token = getToken();
     fetch(`${API_BASE}/users`, {
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
     })
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
       .then(setUsers)
