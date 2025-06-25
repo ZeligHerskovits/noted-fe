@@ -1,24 +1,981 @@
-import logo from './logo.svg';
-import './App.css';
+import React, { useState, useEffect } from "react";
+import {
+  BrowserRouter as Router,
+  Route,
+  Routes,
+  Navigate,
+  Link,
+  useNavigate,
+} from "react-router-dom";
+import logo from "./logo.svg";
+import "./App.css";
+
+// Placeholder components for each page
+function AuthCard({ title, children }) {
+  return (
+    <div
+      className="auth-card"
+      style={{
+        width: 370,
+        padding: "0 1.3rem 1.5rem 1.3rem",
+        borderRadius: 24,
+        boxShadow: "0 4px 24px 0 rgba(60,72,100,0.09)",
+        border: "none",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "flex-start",
+      }}
+    >
+      <img
+        src={logo}
+        alt="Noted logo"
+        style={{
+          width: 40,
+          height: 40,
+          margin: "2.1rem auto 1.1rem auto",
+          display: "block",
+        }}
+      />
+      <h2
+        style={{
+          marginBottom: 22,
+          fontWeight: 700,
+          fontSize: 25,
+          color: "#2d3a4a",
+          textAlign: "center",
+          letterSpacing: "-0.5px",
+        }}
+      >
+        {title}
+      </h2>
+      {children}
+    </div>
+  );
+}
+
+const Login = () => {
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    try {
+      const res = await fetch(`${API_BASE}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        localStorage.setItem("token", data.access_token);
+        navigate("/patients");
+      } else {
+        if ([401, 403, 422].includes(res.status)) {
+          setError("Invalid email or password");
+        } else {
+          const data = await res.json().catch(() => ({}));
+          setError(data.detail ? JSON.stringify(data.detail) : "Login failed");
+        }
+      }
+    } catch (err) {
+      setError("Network error");
+    }
+  };
+
+  return (
+    <AuthCard title="Sign in to Noted">
+      <form
+        onSubmit={handleSubmit}
+        style={{
+          width: "100%",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+        }}
+      >
+        <label
+          htmlFor="login-email"
+          style={{
+            display: "block",
+            width: "100%",
+            marginBottom: 4,
+            color: "#2d3a4a",
+            fontWeight: 500,
+            fontSize: 15,
+          }}
+        >
+          Email
+        </label>
+        <input
+          id="login-email"
+          name="email"
+          type="email"
+          placeholder="Enter your email"
+          value={form.email}
+          onChange={handleChange}
+          required
+          style={{
+            width: "100%",
+            padding: "0.8rem 1rem",
+            marginBottom: 16,
+            border: "1px solid #dbeafe",
+            borderRadius: 10,
+            fontSize: 15,
+            background: "#f7fafd",
+            transition: "border 0.2s",
+            boxSizing: "border-box",
+          }}
+        />
+        <label
+          htmlFor="login-password"
+          style={{
+            display: "block",
+            width: "100%",
+            marginBottom: 4,
+            color: "#2d3a4a",
+            fontWeight: 500,
+            fontSize: 15,
+          }}
+        >
+          Password
+        </label>
+        <input
+          id="login-password"
+          name="password"
+          type="password"
+          placeholder="Enter your password"
+          value={form.password}
+          onChange={handleChange}
+          required
+          style={{
+            width: "100%",
+            padding: "0.8rem 1rem",
+            marginBottom: 20,
+            border: "1px solid #dbeafe",
+            borderRadius: 10,
+            fontSize: 15,
+            background: "#f7fafd",
+            transition: "border 0.2s",
+            boxSizing: "border-box",
+          }}
+        />
+        <button
+          type="submit"
+          style={{
+            width: "100%",
+            padding: "0.85rem 0",
+            background: "#4f8cff",
+            color: "#fff",
+            border: "none",
+            borderRadius: 10,
+            fontSize: 16,
+            fontWeight: 500,
+            cursor: "pointer",
+            marginBottom: 14,
+            transition: "background 0.2s",
+          }}
+        >
+          Login
+        </button>
+        {error && <div className="auth-error">{error}</div>}
+      </form>
+      <Link
+        to="/forgot-password"
+        className="auth-link forgot"
+        style={{ width: 290, margin: "0 auto 0.2rem auto", fontSize: 15 }}
+      >
+        Forgot Password?
+      </Link>
+      <div style={{ marginTop: 10, fontSize: 15, textAlign: "center" }}>
+        Don't have an account?
+        <Link to="/register" className="auth-link" style={{ marginLeft: 4 }}>
+          Register
+        </Link>
+      </div>
+    </AuthCard>
+  );
+};
+
+const Register = () => {
+  const [form, setForm] = useState({
+    email: "",
+    password: "",
+    full_name: "",
+    company_name: "",
+    company_industry: "",
+    company_address: "",
+  });
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const navigate = useNavigate();
+
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+    try {
+      const userRes = await fetch(`${API_BASE}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: form.email,
+          password: form.password,
+          full_name: form.full_name,
+          company_name: form.company_name,
+          industry: form.company_industry,
+          address: form.company_address,
+        }),
+      });
+      if (userRes.ok) {
+        setSuccess("Registration successful! Please login.");
+        setTimeout(() => navigate("/login"), 1500);
+      } else {
+        const data = await userRes.json().catch(() => ({}));
+        setError(
+          data.detail ? JSON.stringify(data.detail) : "Registration failed"
+        );
+      }
+    } catch (err) {
+      setError("Network error");
+    }
+  };
+
+  return (
+    <AuthCard title="Register">
+      <form
+        onSubmit={handleSubmit}
+        style={{
+          width: "100%",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+        }}
+      >
+        <label
+          htmlFor="register-email"
+          style={{
+            display: "block",
+            width: "100%",
+            marginBottom: 5,
+            color: "#2d3a4a",
+            fontWeight: 500,
+            fontSize: 15,
+          }}
+        >
+          Email
+        </label>
+        <input
+          id="register-email"
+          name="email"
+          type="email"
+          placeholder="Enter your email"
+          value={form.email}
+          onChange={handleChange}
+          required
+          style={{
+            width: "100%",
+            padding: "0.85rem 1rem",
+            marginBottom: 8,
+            border: "1px solid #dbeafe",
+            borderRadius: 10,
+            fontSize: 16,
+            background: "#f7fafd",
+            transition: "border 0.2s",
+            boxSizing: "border-box",
+          }}
+        />
+        <label
+          htmlFor="register-password"
+          style={{
+            display: "block",
+            width: "100%",
+            marginBottom: 5,
+            color: "#2d3a4a",
+            fontWeight: 500,
+            fontSize: 15,
+          }}
+        >
+          Password
+        </label>
+        <input
+          id="register-password"
+          name="password"
+          type="password"
+          placeholder="Enter your password"
+          value={form.password}
+          onChange={handleChange}
+          required
+          style={{
+            width: "100%",
+            padding: "0.85rem 1rem",
+            marginBottom: 8,
+            border: "1px solid #dbeafe",
+            borderRadius: 10,
+            fontSize: 16,
+            background: "#f7fafd",
+            transition: "border 0.2s",
+            boxSizing: "border-box",
+          }}
+        />
+        <label
+          htmlFor="register-fullname"
+          style={{
+            display: "block",
+            width: "100%",
+            marginBottom: 5,
+            color: "#2d3a4a",
+            fontWeight: 500,
+            fontSize: 15,
+          }}
+        >
+          Full Name
+        </label>
+        <input
+          id="register-fullname"
+          name="full_name"
+          type="text"
+          placeholder="Enter your full name"
+          value={form.full_name}
+          onChange={handleChange}
+          required
+          style={{
+            width: "100%",
+            padding: "0.85rem 1rem",
+            marginBottom: 8,
+            border: "1px solid #dbeafe",
+            borderRadius: 10,
+            fontSize: 16,
+            background: "#f7fafd",
+            transition: "border 0.2s",
+            boxSizing: "border-box",
+          }}
+        />
+        <label
+          htmlFor="register-company-name"
+          style={{
+            display: "block",
+            width: "100%",
+            marginBottom: 5,
+            color: "#2d3a4a",
+            fontWeight: 500,
+            fontSize: 15,
+          }}
+        >
+          Company Name
+        </label>
+        <input
+          id="register-company-name"
+          name="company_name"
+          type="text"
+          placeholder="Enter company name"
+          value={form.company_name}
+          onChange={handleChange}
+          required
+          style={{
+            width: "100%",
+            padding: "0.85rem 1rem",
+            marginBottom: 8,
+            border: "1px solid #dbeafe",
+            borderRadius: 10,
+            fontSize: 16,
+            background: "#f7fafd",
+            transition: "border 0.2s",
+            boxSizing: "border-box",
+          }}
+        />
+        <label
+          htmlFor="register-company-industry"
+          style={{
+            display: "block",
+            width: "100%",
+            marginBottom: 5,
+            color: "#2d3a4a",
+            fontWeight: 500,
+            fontSize: 15,
+          }}
+        >
+          Industry
+        </label>
+        <input
+          id="register-company-industry"
+          name="company_industry"
+          type="text"
+          placeholder="Enter company industry"
+          value={form.company_industry}
+          onChange={handleChange}
+          required
+          style={{
+            width: "100%",
+            padding: "0.85rem 1rem",
+            marginBottom: 8,
+            border: "1px solid #dbeafe",
+            borderRadius: 10,
+            fontSize: 16,
+            background: "#f7fafd",
+            transition: "border 0.2s",
+            boxSizing: "border-box",
+          }}
+        />
+        <label
+          htmlFor="register-company-address"
+          style={{
+            display: "block",
+            width: "100%",
+            marginBottom: 5,
+            color: "#2d3a4a",
+            fontWeight: 500,
+            fontSize: 15,
+          }}
+        >
+          Address
+        </label>
+        <input
+          id="register-company-address"
+          name="company_address"
+          type="text"
+          placeholder="Enter company address"
+          value={form.company_address}
+          onChange={handleChange}
+          required
+          style={{
+            width: "100%",
+            padding: "0.85rem 1rem",
+            marginBottom: 10,
+            border: "1px solid #dbeafe",
+            borderRadius: 10,
+            fontSize: 16,
+            background: "#f7fafd",
+            transition: "border 0.2s",
+            boxSizing: "border-box",
+          }}
+        />
+        <button
+          type="submit"
+          style={{
+            width: "100%",
+            padding: "1rem 0",
+            background: "#4f8cff",
+            color: "#fff",
+            border: "none",
+            borderRadius: 10,
+            fontSize: 17,
+            fontWeight: 500,
+            cursor: "pointer",
+            marginBottom: 0,
+            transition: "background 0.2s",
+          }}
+        >
+          Register
+        </button>
+        {error && <div className="auth-error">{error}</div>}
+        {success && <div className="auth-success">{success}</div>}
+      </form>
+      <div style={{ marginTop: 10, fontSize: 15, textAlign: "center" }}>
+        Already have an account?
+        <Link to="/login" className="auth-link" style={{ marginLeft: 4 }}>
+          Login
+        </Link>
+      </div>
+    </AuthCard>
+  );
+};
+
+const ForgotPassword = () => {
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+    try {
+      const res = await fetch(`${API_BASE}/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (res.ok) {
+        setSuccess("OTP sent to your email.");
+      } else {
+        const data = await res.json();
+        setError(data.detail ? JSON.stringify(data.detail) : "Request failed");
+      }
+    } catch (err) {
+      setError("Network error");
+    }
+  };
+  return (
+    <AuthCard title="Forgot Password">
+      <form
+        onSubmit={handleSubmit}
+        style={{
+          width: "100%",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+        }}
+      >
+        <label
+          htmlFor="forgot-email"
+          style={{
+            display: "block",
+            width: "100%",
+            marginBottom: 4,
+            color: "#2d3a4a",
+            fontWeight: 500,
+            fontSize: 15,
+          }}
+        >
+          Email
+        </label>
+        <input
+          id="forgot-email"
+          name="email"
+          type="email"
+          placeholder="Enter your email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+          style={{
+            width: "100%",
+            padding: "0.8rem 1rem",
+            marginBottom: 18,
+            border: "1px solid #dbeafe",
+            borderRadius: 10,
+            fontSize: 15,
+            background: "#f7fafd",
+            transition: "border 0.2s",
+            boxSizing: "border-box",
+          }}
+        />
+        <button
+          type="submit"
+          style={{
+            width: "100%",
+            padding: "0.85rem 0",
+            background: "#4f8cff",
+            color: "#fff",
+            border: "none",
+            borderRadius: 10,
+            fontSize: 16,
+            fontWeight: 500,
+            cursor: "pointer",
+            marginBottom: 14,
+            transition: "background 0.2s",
+          }}
+        >
+          Send Reset Link
+        </button>
+        {error && <div className="auth-error">{error}</div>}
+        {success && <div className="auth-success">{success}</div>}
+      </form>
+      <div style={{ marginTop: 10, fontSize: 15, textAlign: "center" }}>
+        Remembered your password?
+        <Link to="/login" className="auth-link" style={{ marginLeft: 4 }}>
+          Login
+        </Link>
+      </div>
+    </AuthCard>
+  );
+};
+
+const VerifyOTP = () => {
+  const [form, setForm] = useState({ email: "", otp_code: "" });
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+    try {
+      const res = await fetch(`${API_BASE}/auth/verify-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      if (res.ok) {
+        setSuccess("OTP verified! You can now reset your password.");
+      } else {
+        const data = await res.json();
+        setError(
+          data.detail ? JSON.stringify(data.detail) : "Verification failed"
+        );
+      }
+    } catch (err) {
+      setError("Network error");
+    }
+  };
+  return (
+    <form
+      onSubmit={handleSubmit}
+      style={{ maxWidth: 400, margin: "2rem auto" }}
+    >
+      <h2>Verify OTP</h2>
+      <input
+        name="email"
+        type="email"
+        placeholder="Email"
+        value={form.email}
+        onChange={handleChange}
+        required
+        style={{ width: "100%", marginBottom: 8 }}
+      />
+      <input
+        name="otp_code"
+        type="text"
+        placeholder="OTP Code"
+        value={form.otp_code}
+        onChange={handleChange}
+        required
+        style={{ width: "100%", marginBottom: 8 }}
+      />
+      <button type="submit" style={{ width: "100%" }}>
+        Verify OTP
+      </button>
+      {error && <div style={{ color: "red", marginTop: 8 }}>{error}</div>}
+      {success && <div style={{ color: "green", marginTop: 8 }}>{success}</div>}
+    </form>
+  );
+};
+
+const ResetPassword = () => {
+  const [form, setForm] = useState({
+    email: "",
+    otp_code: "",
+    new_password: "",
+  });
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+    try {
+      const res = await fetch(`${API_BASE}/auth/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      if (res.ok) {
+        setSuccess("Password reset successful! You can now login.");
+      } else {
+        const data = await res.json();
+        setError(data.detail ? JSON.stringify(data.detail) : "Reset failed");
+      }
+    } catch (err) {
+      setError("Network error");
+    }
+  };
+  return (
+    <form
+      onSubmit={handleSubmit}
+      style={{ maxWidth: 400, margin: "2rem auto" }}
+    >
+      <h2>Reset Password</h2>
+      <input
+        name="email"
+        type="email"
+        placeholder="Email"
+        value={form.email}
+        onChange={handleChange}
+        required
+        style={{ width: "100%", marginBottom: 8 }}
+      />
+      <input
+        name="otp_code"
+        type="text"
+        placeholder="OTP Code"
+        value={form.otp_code}
+        onChange={handleChange}
+        required
+        style={{ width: "100%", marginBottom: 8 }}
+      />
+      <input
+        name="new_password"
+        type="password"
+        placeholder="New Password"
+        value={form.new_password}
+        onChange={handleChange}
+        required
+        style={{ width: "100%", marginBottom: 8 }}
+      />
+      <button type="submit" style={{ width: "100%" }}>
+        Reset Password
+      </button>
+      {error && <div style={{ color: "red", marginTop: 8 }}>{error}</div>}
+      {success && <div style={{ color: "green", marginTop: 8 }}>{success}</div>}
+    </form>
+  );
+};
+
+// Helper to get token
+const getToken = () => localStorage.getItem("token");
+
+// Auth context for global state
+const AuthContext = React.createContext();
+
+function AuthProvider({ children }) {
+  const [user, setUser] = React.useState(null);
+  const [loading, setLoading] = React.useState(true);
+
+  useEffect(() => {
+    const token = getToken();
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    fetch(`${API_BASE}/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        setUser(data);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, []);
+
+  const logout = () => {
+    localStorage.removeItem("token");
+    setUser(null);
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, setUser, loading, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+function useAuth() {
+  return React.useContext(AuthContext);
+}
+
+// Protected Route
+function PrivateRoute({ children, adminOnly }) {
+  const { user, loading } = useAuth();
+  if (loading) return <div>Loading...</div>;
+  if (!user) return <Navigate to="/login" />;
+  if (adminOnly && user.role_id !== 1) return <Navigate to="/patients" />;
+  return children;
+}
+
+// Modified Patients page (mock data)
+const Patients = () => {
+  // Mock patients data
+  const patients = [
+    { id: 1, name: "John Doe", age: 32, diagnosis: "Flu" },
+    { id: 2, name: "Jane Smith", age: 27, diagnosis: "Diabetes" },
+    { id: 3, name: "Alice Johnson", age: 45, diagnosis: "Hypertension" },
+    { id: 4, name: "Bob Brown", age: 54, diagnosis: "Asthma" },
+  ];
+  return (
+    <div
+      style={{
+        maxWidth: 600,
+        margin: "2.5rem auto",
+        background: "#fff",
+        borderRadius: 16,
+        boxShadow: "0 4px 24px 0 rgba(60,72,100,0.09)",
+        padding: "2rem",
+      }}
+    >
+      <h2 style={{ textAlign: "center", marginBottom: 24, color: "#2d3a4a" }}>
+        All Patients
+      </h2>
+      <table
+        style={{ width: "100%", borderCollapse: "collapse", fontSize: 16 }}
+      >
+        <thead>
+          <tr style={{ background: "#f7fafd" }}>
+            <th
+              style={{
+                padding: "0.7rem",
+                borderBottom: "1px solid #e5e7eb",
+                textAlign: "left",
+              }}
+            >
+              ID
+            </th>
+            <th
+              style={{
+                padding: "0.7rem",
+                borderBottom: "1px solid #e5e7eb",
+                textAlign: "left",
+              }}
+            >
+              Name
+            </th>
+            <th
+              style={{
+                padding: "0.7rem",
+                borderBottom: "1px solid #e5e7eb",
+                textAlign: "left",
+              }}
+            >
+              Age
+            </th>
+            <th
+              style={{
+                padding: "0.7rem",
+                borderBottom: "1px solid #e5e7eb",
+                textAlign: "left",
+              }}
+            >
+              Diagnosis
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {patients.map((p) => (
+            <tr key={p.id}>
+              <td
+                style={{ padding: "0.7rem", borderBottom: "1px solid #f1f5f9" }}
+              >
+                {p.id}
+              </td>
+              <td
+                style={{ padding: "0.7rem", borderBottom: "1px solid #f1f5f9" }}
+              >
+                {p.name}
+              </td>
+              <td
+                style={{ padding: "0.7rem", borderBottom: "1px solid #f1f5f9" }}
+              >
+                {p.age}
+              </td>
+              <td
+                style={{ padding: "0.7rem", borderBottom: "1px solid #f1f5f9" }}
+              >
+                {p.diagnosis}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+// Users page (admin only)
+const Users = () => {
+  const [users, setUsers] = React.useState([]);
+  const [error, setError] = React.useState("");
+  useEffect(() => {
+    const token = getToken();
+    fetch(`${API_BASE}/users`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
+      .then(setUsers)
+      .catch(() => setError("Failed to fetch users"));
+  }, []);
+  return (
+    <div style={{ maxWidth: 600, margin: "2rem auto" }}>
+      <h2>All Users</h2>
+      {error && <div style={{ color: "red" }}>{error}</div>}
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead>
+          <tr>
+            <th style={{ border: "1px solid #ccc", padding: 8 }}>ID</th>
+            <th style={{ border: "1px solid #ccc", padding: 8 }}>Email</th>
+            <th style={{ border: "1px solid #ccc", padding: 8 }}>Full Name</th>
+            <th style={{ border: "1px solid #ccc", padding: 8 }}>Role ID</th>
+          </tr>
+        </thead>
+        <tbody>
+          {users.map((u) => (
+            <tr key={u.id}>
+              <td style={{ border: "1px solid #ccc", padding: 8 }}>{u.id}</td>
+              <td style={{ border: "1px solid #ccc", padding: 8 }}>
+                {u.email}
+              </td>
+              <td style={{ border: "1px solid #ccc", padding: 8 }}>
+                {u.full_name}
+              </td>
+              <td style={{ border: "1px solid #ccc", padding: 8 }}>
+                {u.role_id}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+// Modified NavBar
+function NavBar() {
+  const { user, logout } = useAuth();
+  return (
+    <nav style={{ padding: "1rem", borderBottom: "1px solid #ccc" }}>
+      {user ? (
+        <>
+          <Link to="/patients" style={{ marginRight: "1rem" }}>
+            Patients
+          </Link>
+          {user.role_id === 1 && (
+            <Link to="/users" style={{ marginRight: "1rem" }}>
+              Users
+            </Link>
+          )}
+          <button onClick={logout} style={{ marginLeft: "1rem" }}>
+            Logout
+          </button>
+        </>
+      ) : null}
+    </nav>
+  );
+}
+
+const API_BASE = "http://127.0.0.1:8000";
 
 function App() {
   return (
-    <div className="App">
-      <header className="App-header">
-        <img src={logo} className="App-logo" alt="logo" />
-        <p>
-          Edit <code>src/App.js</code> and save to reload.
-        </p>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
-    </div>
+    <AuthProvider>
+      <NavBar />
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/verify-otp" element={<VerifyOTP />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route
+          path="/patients"
+          element={
+            <PrivateRoute>
+              <Patients />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/users"
+          element={
+            <PrivateRoute adminOnly={true}>
+              <Users />
+            </PrivateRoute>
+          }
+        />
+        <Route path="/" element={<Navigate to="/login" />} />
+      </Routes>
+    </AuthProvider>
   );
 }
 

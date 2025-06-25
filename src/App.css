@@ -36,3 +36,124 @@
     transform: rotate(360deg);
   }
 }
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  font-family: "Segoe UI", "Roboto", Arial, sans-serif;
+  background: linear-gradient(135deg, #e3eafc 0%, #f8fafc 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#root {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-card {
+  background: #fff;
+  width: 370px;
+  padding: 0 1.3rem 2.2rem 1.3rem;
+  border-radius: 24px;
+  box-shadow: 0 4px 24px 0 rgba(60, 72, 100, 0.09);
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.auth-card h2 {
+  margin-bottom: 1.3rem;
+  font-weight: 700;
+  font-size: 2rem;
+  color: #2d3a4a;
+  letter-spacing: -0.5px;
+}
+
+.auth-card form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.auth-input {
+  width: 320px;
+  max-width: 100%;
+  padding: 0.7rem 1rem;
+  margin-bottom: 0.8rem;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  font-size: 1rem;
+  background: #f8fafc;
+  transition: border 0.2s;
+  box-sizing: border-box;
+}
+
+.auth-input:focus {
+  border: 1.5px solid #2563eb;
+  outline: none;
+}
+
+.auth-btn {
+  width: 320px;
+  max-width: 100%;
+  padding: 0.7rem 0;
+  background: #2563eb;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 1.1rem;
+  font-weight: 500;
+  cursor: pointer;
+  margin-bottom: 0.5rem;
+  transition: background 0.2s;
+  box-sizing: border-box;
+}
+
+.auth-btn:hover {
+  background: #1d4ed8;
+}
+
+.auth-link {
+  color: #2563eb;
+  text-decoration: none;
+  font-size: 0.98rem;
+  margin-left: 0.25rem;
+}
+
+.auth-link:hover {
+  text-decoration: underline;
+}
+
+.auth-link.forgot {
+  display: block;
+  text-align: center;
+  font-size: 1.08rem;
+  margin: 0.7rem 0 0.1rem 0;
+  color: #2563eb;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.auth-link.forgot:hover {
+  text-decoration: underline;
+}
+
+.auth-error {
+  color: #e11d48;
+  margin-bottom: 0.5rem;
+  font-size: 0.98rem;
+}
+
+.auth-success {
+  color: #059669;
+  margin-bottom: 0.5rem;
+  font-size: 0.98rem;
+}
