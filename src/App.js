@@ -6,9 +6,11 @@ import {
   Navigate,
   Link,
   useNavigate,
+  useLocation,
 } from "react-router-dom";
 import logo from "./logo.svg";
 import "./App.css";
+import { environment } from "./environment";
 
 // Placeholder components for each page
 function AuthCard({ title, children }) {
@@ -67,14 +69,21 @@ const Login = () => {
     e.preventDefault();
     setError("");
     try {
-      const res = await fetch(`${API_BASE}/auth/login`, {
+      const res = await fetch(`${environment.apiUrl}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify(form),
       });
       if (res.ok) {
-        navigate("/patients");
+        // Check if OTP verification is required
+        const data = await res.json().catch(() => ({}));
+        if (data && data.otp_required) {
+          // Redirect to verify-otp page, optionally pass email
+          navigate("/verify-otp", { state: { email: form.email } });
+        } else {
+          navigate("/patients");
+        }
       } else {
         if ([401, 403, 422].includes(res.status)) {
           setError("Invalid email or password");
@@ -224,7 +233,7 @@ const Register = () => {
     setError("");
     setSuccess("");
     try {
-      const userRes = await fetch(`${API_BASE}/auth/register`, {
+      const userRes = await fetch(`${environment.apiUrl}/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -500,7 +509,7 @@ const ForgotPassword = () => {
     setError("");
     setSuccess("");
     try {
-      const res = await fetch(`${API_BASE}/auth/forgot-password`, {
+      const res = await fetch(`${environment.apiUrl}/auth/forgot-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -592,9 +601,14 @@ const ForgotPassword = () => {
 };
 
 const VerifyOTP = () => {
-  const [form, setForm] = useState({ email: "", otp_code: "" });
+  const location = useLocation();
+  const [form, setForm] = useState({
+    email: (location.state && location.state.email) || "",
+    otp_code: "",
+  });
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const navigate = useNavigate();
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
@@ -603,14 +617,15 @@ const VerifyOTP = () => {
     setError("");
     setSuccess("");
     try {
-      const res = await fetch(`${API_BASE}/auth/verify-otp`, {
+      const res = await fetch(`${environment.apiUrl}/auth/verify-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify(form),
       });
       if (res.ok) {
-        setSuccess("OTP verified! You can now reset your password.");
+        setSuccess("OTP verified! You can now proceed.");
+        setTimeout(() => navigate("/patients"), 1200);
       } else {
         const data = await res.json();
         setError(
@@ -622,42 +637,41 @@ const VerifyOTP = () => {
     }
   };
   return (
-    <form
-      onSubmit={handleSubmit}
-      style={{ maxWidth: 400, margin: "2rem auto" }}
-    >
-      <h2>Verify OTP</h2>
-      <input
-        name="email"
-        type="email"
-        placeholder="Email"
-        value={form.email}
-        onChange={handleChange}
-        required
-        style={{ width: "100%", marginBottom: 8 }}
-      />
-      <input
-        name="otp_code"
-        type="text"
-        placeholder="OTP Code"
-        value={form.otp_code}
-        onChange={handleChange}
-        required
-        style={{ width: "100%", marginBottom: 8 }}
-      />
-      <button type="submit" style={{ width: "100%" }}>
-        Verify OTP
-      </button>
-      {error && <div style={{ color: "red", marginTop: 8 }}>{error}</div>}
-      {success && <div style={{ color: "green", marginTop: 8 }}>{success}</div>}
-    </form>
+    <AuthCard title="Verify OTP">
+      <form onSubmit={handleSubmit} className="auth-card-form">
+        <input
+          className="auth-input"
+          name="email"
+          type="email"
+          placeholder="Email"
+          value={form.email}
+          onChange={handleChange}
+          required
+        />
+        <input
+          className="auth-input"
+          name="otp_code"
+          type="text"
+          placeholder="OTP Code"
+          value={form.otp_code}
+          onChange={handleChange}
+          required
+        />
+        <button className="auth-btn" type="submit">
+          Verify
+        </button>
+        {error && <div className="auth-error">{error}</div>}
+        {success && <div className="auth-success">{success}</div>}
+      </form>
+    </AuthCard>
   );
 };
 
 const ResetPassword = () => {
+  const location = useLocation();
+  const query = new URLSearchParams(location.search);
+  const token = query.get("token") || "";
   const [form, setForm] = useState({
-    email: "",
-    otp_code: "",
     new_password: "",
   });
   const [error, setError] = useState("");
@@ -670,11 +684,14 @@ const ResetPassword = () => {
     setError("");
     setSuccess("");
     try {
-      const res = await fetch(`${API_BASE}/auth/reset-password`, {
+      const res = await fetch(`${environment.apiUrl}/auth/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          token,
+          new_password: form.new_password,
+        }),
       });
       if (res.ok) {
         setSuccess("Password reset successful! You can now login.");
@@ -687,44 +704,26 @@ const ResetPassword = () => {
     }
   };
   return (
-    <form
-      onSubmit={handleSubmit}
-      style={{ maxWidth: 400, margin: "2rem auto" }}
-    >
-      <h2>Reset Password</h2>
-      <input
-        name="email"
-        type="email"
-        placeholder="Email"
-        value={form.email}
-        onChange={handleChange}
-        required
-        style={{ width: "100%", marginBottom: 8 }}
-      />
-      <input
-        name="otp_code"
-        type="text"
-        placeholder="OTP Code"
-        value={form.otp_code}
-        onChange={handleChange}
-        required
-        style={{ width: "100%", marginBottom: 8 }}
-      />
-      <input
-        name="new_password"
-        type="password"
-        placeholder="New Password"
-        value={form.new_password}
-        onChange={handleChange}
-        required
-        style={{ width: "100%", marginBottom: 8 }}
-      />
-      <button type="submit" style={{ width: "100%" }}>
-        Reset Password
-      </button>
-      {error && <div style={{ color: "red", marginTop: 8 }}>{error}</div>}
-      {success && <div style={{ color: "green", marginTop: 8 }}>{success}</div>}
-    </form>
+    <AuthCard title="Reset Password">
+      <form onSubmit={handleSubmit} className="auth-card-form">
+        {/* Hidden field for token */}
+        <input type="hidden" name="token" value={token} />
+        <input
+          className="auth-input"
+          name="new_password"
+          type="password"
+          placeholder="New Password"
+          value={form.new_password}
+          onChange={handleChange}
+          required
+        />
+        <button className="auth-btn" type="submit">
+          Reset Password
+        </button>
+        {error && <div className="auth-error">{error}</div>}
+        {success && <div className="auth-success">{success}</div>}
+      </form>
+    </AuthCard>
   );
 };
 
@@ -739,7 +738,7 @@ function AuthProvider({ children }) {
   const [loading, setLoading] = React.useState(true);
 
   useEffect(() => {
-    fetch(`${API_BASE}/me`, {
+    fetch(`${environment.apiUrl}/me`, {
       credentials: "include",
     })
       .then((res) => (res.ok ? res.json() : null))
@@ -877,7 +876,7 @@ const Users = () => {
   const [users, setUsers] = React.useState([]);
   const [error, setError] = React.useState("");
   useEffect(() => {
-    fetch(`${API_BASE}/users`, {
+    fetch(`${environment.apiUrl}/users`, {
       credentials: "include",
     })
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
@@ -942,7 +941,7 @@ function NavBar() {
   );
 }
 
-const API_BASE = "http://127.0.0.1:8000";
+const API_BASE = environment.apiUrl;
 
 function App() {
   return (
