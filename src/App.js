@@ -260,6 +260,24 @@ const Register = () => {
     }
   };
 
+  const industryOptions = [
+    "Technology",
+    "Healthcare",
+    "Finance",
+    "Education",
+    "Retail",
+    "Manufacturing",
+    "Real Estate",
+    "Transportation",
+    "Hospitality",
+    "Construction",
+    "Energy",
+    "Media",
+    "Government",
+    "Nonprofit",
+    "Other",
+  ];
+
   return (
     <AuthCard title="Register">
       <form
@@ -416,11 +434,9 @@ const Register = () => {
         >
           Industry
         </label>
-        <input
+        <select
           id="register-company-industry"
           name="company_industry"
-          type="text"
-          placeholder="Enter company industry"
           value={form.company_industry}
           onChange={handleChange}
           required
@@ -435,7 +451,16 @@ const Register = () => {
             transition: "border 0.2s",
             boxSizing: "border-box",
           }}
-        />
+        >
+          <option value="" disabled>
+            Select industry
+          </option>
+          {industryOptions.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
         <label
           htmlFor="register-company-address"
           style={{
@@ -588,6 +613,7 @@ const ForgotPassword = () => {
           Send Reset Link
         </button>
         {error && <div className="auth-error">{error}</div>}
+        {success && <SuccessCheck />}
         {success && <div className="auth-success">{success}</div>}
       </form>
       <div style={{ marginTop: 10, fontSize: 15, textAlign: "center" }}>
@@ -599,6 +625,33 @@ const ForgotPassword = () => {
     </AuthCard>
   );
 };
+
+const SuccessCheck = () => (
+  <div
+    style={{
+      display: "flex",
+      justifyContent: "center",
+      margin: "1.2rem 0 0.5rem 0",
+    }}
+  >
+    <svg
+      width="64"
+      height="64"
+      viewBox="0 0 64 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <circle cx="32" cy="32" r="32" fill="#22c55e" />
+      <path
+        d="M20 34L29 43L44 26"
+        stroke="#fff"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  </div>
+);
 
 const VerifyOTP = () => {
   const location = useLocation();
@@ -661,6 +714,7 @@ const VerifyOTP = () => {
           Verify
         </button>
         {error && <div className="auth-error">{error}</div>}
+        {success && <SuccessCheck />}
         {success && <div className="auth-success">{success}</div>}
       </form>
     </AuthCard>
@@ -721,6 +775,7 @@ const ResetPassword = () => {
           Reset Password
         </button>
         {error && <div className="auth-error">{error}</div>}
+        {success && <SuccessCheck />}
         {success && <div className="auth-success">{success}</div>}
       </form>
     </AuthCard>
