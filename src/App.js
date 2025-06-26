@@ -551,77 +551,92 @@ const ForgotPassword = () => {
     }
   };
   return (
-    <AuthCard title="Forgot Password">
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          width: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-        }}
-      >
-        <label
-          htmlFor="forgot-email"
+    <AuthCard title={success ? "" : "Forgot Password"}>
+      {success ? (
+        <div
           style={{
-            display: "block",
-            width: "100%",
-            marginBottom: 4,
-            color: "#2d3a4a",
-            fontWeight: 500,
-            fontSize: 15,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            height: "220px",
           }}
         >
-          Email
-        </label>
-        <input
-          id="forgot-email"
-          name="email"
-          type="email"
-          placeholder="Enter your email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
+          <SuccessCheck />
+          <div className="auth-success">{success}</div>
+        </div>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
           style={{
             width: "100%",
-            padding: "0.8rem 1rem",
-            marginBottom: 18,
-            border: "1px solid #dbeafe",
-            borderRadius: 10,
-            fontSize: 15,
-            background: "#f7fafd",
-            transition: "border 0.2s",
-            boxSizing: "border-box",
-          }}
-        />
-        <button
-          type="submit"
-          style={{
-            width: "100%",
-            padding: "0.85rem 0",
-            background: "#4f8cff",
-            color: "#fff",
-            border: "none",
-            borderRadius: 10,
-            fontSize: 16,
-            fontWeight: 500,
-            cursor: "pointer",
-            marginBottom: 14,
-            transition: "background 0.2s",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
           }}
         >
-          Send Reset Link
-        </button>
-        {error && <div className="auth-error">{error}</div>}
-        {success && <SuccessCheck />}
-        {success && <div className="auth-success">{success}</div>}
-      </form>
-      <div style={{ marginTop: 10, fontSize: 15, textAlign: "center" }}>
-        Remembered your password?
-        <Link to="/login" className="auth-link" style={{ marginLeft: 4 }}>
-          Login
-        </Link>
-      </div>
+          <label
+            htmlFor="forgot-email"
+            style={{
+              display: "block",
+              width: "100%",
+              marginBottom: 4,
+              color: "#2d3a4a",
+              fontWeight: 500,
+              fontSize: 15,
+            }}
+          >
+            Email
+          </label>
+          <input
+            id="forgot-email"
+            name="email"
+            type="email"
+            placeholder="Enter your email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            style={{
+              width: "100%",
+              padding: "0.8rem 1rem",
+              marginBottom: 18,
+              border: "1px solid #dbeafe",
+              borderRadius: 10,
+              fontSize: 15,
+              background: "#f7fafd",
+              transition: "border 0.2s",
+              boxSizing: "border-box",
+            }}
+          />
+          <button
+            type="submit"
+            style={{
+              width: "100%",
+              padding: "0.85rem 0",
+              background: "#4f8cff",
+              color: "#fff",
+              border: "none",
+              borderRadius: 10,
+              fontSize: 16,
+              fontWeight: 500,
+              cursor: "pointer",
+              marginBottom: 14,
+              transition: "background 0.2s",
+            }}
+          >
+            Send Reset Link
+          </button>
+          {error && <div className="auth-error">{error}</div>}
+        </form>
+      )}
+      {!success && (
+        <div style={{ marginTop: 10, fontSize: 15, textAlign: "center" }}>
+          Remembered your password?
+          <Link to="/login" className="auth-link" style={{ marginLeft: 4 }}>
+            Login
+          </Link>
+        </div>
+      )}
     </AuthCard>
   );
 };
@@ -631,21 +646,22 @@ const SuccessCheck = () => (
     style={{
       display: "flex",
       justifyContent: "center",
-      margin: "1.2rem 0 0.5rem 0",
+      alignItems: "center",
+      margin: "1.2rem 0 0.7rem 0",
     }}
   >
     <svg
-      width="64"
-      height="64"
-      viewBox="0 0 64 64"
+      width="100"
+      height="100"
+      viewBox="0 0 100 100"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <circle cx="32" cy="32" r="32" fill="#22c55e" />
+      <circle cx="50" cy="50" r="50" fill="#22c55e" />
       <path
-        d="M20 34L29 43L44 26"
+        d="M32 54L48 70L76 38"
         stroke="#fff"
-        strokeWidth="5"
+        strokeWidth="7"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -690,33 +706,46 @@ const VerifyOTP = () => {
     }
   };
   return (
-    <AuthCard title="Verify OTP">
-      <form onSubmit={handleSubmit} className="auth-card-form">
-        <input
-          className="auth-input"
-          name="email"
-          type="email"
-          placeholder="Email"
-          value={form.email}
-          onChange={handleChange}
-          required
-        />
-        <input
-          className="auth-input"
-          name="otp_code"
-          type="text"
-          placeholder="OTP Code"
-          value={form.otp_code}
-          onChange={handleChange}
-          required
-        />
-        <button className="auth-btn" type="submit">
-          Verify
-        </button>
-        {error && <div className="auth-error">{error}</div>}
-        {success && <SuccessCheck />}
-        {success && <div className="auth-success">{success}</div>}
-      </form>
+    <AuthCard title={success ? "" : "Verify OTP"}>
+      {success ? (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            height: "220px",
+          }}
+        >
+          <SuccessCheck />
+          <div className="auth-success">{success}</div>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="auth-card-form">
+          <input
+            className="auth-input"
+            name="email"
+            type="email"
+            placeholder="Email"
+            value={form.email}
+            onChange={handleChange}
+            required
+          />
+          <input
+            className="auth-input"
+            name="otp_code"
+            type="text"
+            placeholder="OTP Code"
+            value={form.otp_code}
+            onChange={handleChange}
+            required
+          />
+          <button className="auth-btn" type="submit">
+            Verify
+          </button>
+          {error && <div className="auth-error">{error}</div>}
+        </form>
+      )}
     </AuthCard>
   );
 };
@@ -758,26 +787,39 @@ const ResetPassword = () => {
     }
   };
   return (
-    <AuthCard title="Reset Password">
-      <form onSubmit={handleSubmit} className="auth-card-form">
-        {/* Hidden field for token */}
-        <input type="hidden" name="token" value={token} />
-        <input
-          className="auth-input"
-          name="new_password"
-          type="password"
-          placeholder="New Password"
-          value={form.new_password}
-          onChange={handleChange}
-          required
-        />
-        <button className="auth-btn" type="submit">
-          Reset Password
-        </button>
-        {error && <div className="auth-error">{error}</div>}
-        {success && <SuccessCheck />}
-        {success && <div className="auth-success">{success}</div>}
-      </form>
+    <AuthCard title={success ? "" : "Reset Password"}>
+      {success ? (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            height: "220px",
+          }}
+        >
+          <SuccessCheck />
+          <div className="auth-success">{success}</div>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="auth-card-form">
+          {/* Hidden field for token */}
+          <input type="hidden" name="token" value={token} />
+          <input
+            className="auth-input"
+            name="new_password"
+            type="password"
+            placeholder="New Password"
+            value={form.new_password}
+            onChange={handleChange}
+            required
+          />
+          <button className="auth-btn" type="submit">
+            Reset Password
+          </button>
+          {error && <div className="auth-error">{error}</div>}
+        </form>
+      )}
     </AuthCard>
   );
 };
@@ -830,98 +872,69 @@ function PrivateRoute({ children, adminOnly }) {
 }
 
 // Modified Patients page (mock data)
+const mockPatients = [
+  { id: 1, name: "John Doe", age: 34, diagnosis: "Hypertension" },
+  { id: 2, name: "Jane Smith", age: 28, diagnosis: "Diabetes" },
+  { id: 3, name: "Alice Johnson", age: 45, diagnosis: "Asthma" },
+  { id: 4, name: "Bob Brown", age: 52, diagnosis: "COPD" },
+  { id: 5, name: "Maria Garcia", age: 39, diagnosis: "Arthritis" },
+];
+
 const Patients = () => {
-  // Mock patients data
-  const patients = [
-    { id: 1, name: "John Doe", age: 32, diagnosis: "Flu" },
-    { id: 2, name: "Jane Smith", age: 27, diagnosis: "Diabetes" },
-    { id: 3, name: "Alice Johnson", age: 45, diagnosis: "Hypertension" },
-    { id: 4, name: "Bob Brown", age: 54, diagnosis: "Asthma" },
-  ];
   return (
-    <div
-      style={{
-        maxWidth: 600,
-        margin: "2.5rem auto",
-        background: "#fff",
-        borderRadius: 16,
-        boxShadow: "0 4px 24px 0 rgba(60,72,100,0.09)",
-        padding: "2rem",
-      }}
-    >
-      <h2 style={{ textAlign: "center", marginBottom: 24, color: "#2d3a4a" }}>
-        All Patients
-      </h2>
-      <table
-        style={{ width: "100%", borderCollapse: "collapse", fontSize: 16 }}
+    <div style={{ maxWidth: 700, margin: "2.5rem auto", padding: 24 }}>
+      <h2
+        style={{
+          textAlign: "center",
+          marginBottom: 32,
+          fontWeight: 700,
+          fontSize: 28,
+        }}
       >
-        <thead>
-          <tr style={{ background: "#f7fafd" }}>
-            <th
+        Patients
+      </h2>
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 24,
+          justifyContent: "center",
+        }}
+      >
+        {mockPatients.map((p) => (
+          <div
+            key={p.id}
+            style={{
+              background: "#fff",
+              borderRadius: 18,
+              boxShadow: "0 2px 12px 0 rgba(60,72,100,0.09)",
+              padding: "1.5rem 2rem",
+              minWidth: 220,
+              maxWidth: 260,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+            }}
+          >
+            <div
               style={{
-                padding: "0.7rem",
-                borderBottom: "1px solid #e5e7eb",
-                textAlign: "left",
+                fontWeight: 600,
+                fontSize: 20,
+                color: "#2563eb",
+                marginBottom: 8,
               }}
             >
-              ID
-            </th>
-            <th
-              style={{
-                padding: "0.7rem",
-                borderBottom: "1px solid #e5e7eb",
-                textAlign: "left",
-              }}
-            >
-              Name
-            </th>
-            <th
-              style={{
-                padding: "0.7rem",
-                borderBottom: "1px solid #e5e7eb",
-                textAlign: "left",
-              }}
-            >
-              Age
-            </th>
-            <th
-              style={{
-                padding: "0.7rem",
-                borderBottom: "1px solid #e5e7eb",
-                textAlign: "left",
-              }}
-            >
-              Diagnosis
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {patients.map((p) => (
-            <tr key={p.id}>
-              <td
-                style={{ padding: "0.7rem", borderBottom: "1px solid #f1f5f9" }}
-              >
-                {p.id}
-              </td>
-              <td
-                style={{ padding: "0.7rem", borderBottom: "1px solid #f1f5f9" }}
-              >
-                {p.name}
-              </td>
-              <td
-                style={{ padding: "0.7rem", borderBottom: "1px solid #f1f5f9" }}
-              >
-                {p.age}
-              </td>
-              <td
-                style={{ padding: "0.7rem", borderBottom: "1px solid #f1f5f9" }}
-              >
-                {p.diagnosis}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              {p.name}
+            </div>
+            <div style={{ fontSize: 16, color: "#2d3a4a", marginBottom: 4 }}>
+              Age: {p.age}
+            </div>
+            <div style={{ fontSize: 15, color: "#64748b" }}>
+              Diagnosis: {p.diagnosis}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 };
