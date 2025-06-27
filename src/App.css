@@ -37,22 +37,18 @@
   }
 }
 
-body {
+body,
+html {
   min-height: 100vh;
   margin: 0;
   font-family: "Segoe UI", "Roboto", Arial, sans-serif;
   background: linear-gradient(135deg, #e3eafc 0%, #f8fafc 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  overflow-x: hidden;
 }
 
 #root {
   width: 100vw;
   height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .auth-card {
@@ -156,4 +152,12 @@ body {
   color: #059669;
   margin-bottom: 0.5rem;
   font-size: 0.98rem;
+}
+
+nav {
+  border-bottom: none !important;
+  display: block !important;
+  padding: 1rem !important;
+  justify-content: unset !important;
+  align-items: unset !important;
 }

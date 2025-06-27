@@ -1,0 +1,391 @@
+import React, { useEffect, useState } from 'react';
+import { PlusIcon, PencilIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { environment } from "./environment";
+import { useAuth } from "./App";
+
+const API_URL = `${environment.apiUrl}/api/patients`;
+const initialForm = { first_name: '', last_name: '', date_of_birth: '', phone: '', email: '', address: '' };
+
+function PatientModal({ open, onClose, onSave, form, setForm, loading, error, isEdit }) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30">
+      <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md relative">
+        <button
+          className="absolute top-3 right-3 text-slate-400 hover:text-slate-700"
+          onClick={onClose}
+          aria-label="Close"
+        >
+          <XMarkIcon className="w-6 h-6" />
+        </button>
+        <h2 className="text-xl font-bold mb-6 text-center">{isEdit ? 'Edit Patient' : 'New Patient'}</h2>
+        <form
+          onSubmit={e => {
+            e.preventDefault();
+            onSave();
+          }}
+          className="flex flex-col gap-4"
+        >
+          <div>
+            <label className="block mb-1 font-medium">First Name</label>
+            <input
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+              value={form.first_name}
+              onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))}
+              required
+              maxLength={100}
+            />
+          </div>
+          <div>
+            <label className="block mb-1 font-medium">Last Name</label>
+            <input
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+              value={form.last_name}
+              onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))}
+              required
+              maxLength={100}
+            />
+          </div>
+          <div>
+            <label className="block mb-1 font-medium">Date of Birth</label>
+            <input
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+              type="date"
+              value={form.date_of_birth}
+              onChange={e => setForm(f => ({ ...f, date_of_birth: e.target.value }))}
+              required
+            />
+          </div>
+          <div>
+            <label className="block mb-1 font-medium">Phone</label>
+            <input
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+              value={form.phone}
+              onChange={e => {
+                // Only allow numbers
+                const val = e.target.value.replace(/[^0-9]/g, '');
+                setForm(f => ({ ...f, phone: val }));
+              }}
+              required
+              maxLength={20}
+              inputMode="numeric"
+              pattern="[0-9]*"
+            />
+          </div>
+          <div>
+            <label className="block mb-1 font-medium">Email</label>
+            <input
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+              type="email"
+              value={form.email}
+              onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+              required
+              maxLength={255}
+            />
+          </div>
+          <div>
+            <label className="block mb-1 font-medium">Address</label>
+            <textarea
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-y min-h-[60px]"
+              value={form.address}
+              onChange={e => setForm(f => ({ ...f, address: e.target.value }))}
+              required
+              maxLength={500}
+            />
+          </div>
+          {error && <div className="text-red-500 text-sm text-center">{error}</div>}
+          <button
+            type="submit"
+            className="mt-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg transition disabled:opacity-60"
+            disabled={loading}
+          >
+            {loading ? (isEdit ? 'Saving...' : 'Adding...') : (isEdit ? 'Save Changes' : 'Add Patient')}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function ConfirmModal({ open, onClose, onConfirm, loading }) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30">
+      <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-sm relative flex flex-col items-center">
+        <h2 className="text-xl font-bold mb-4">Delete Patient?</h2>
+        <p className="mb-6 text-center">Are you sure you want to delete this patient? This action cannot be undone.</p>
+        <div className="flex gap-4">
+          <button
+            className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2 px-5 rounded-lg"
+            onClick={onClose}
+            disabled={loading}
+          >Cancel</button>
+          <button
+            className="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-5 rounded-lg"
+            onClick={onConfirm}
+            disabled={loading}
+          >{loading ? 'Deleting...' : 'Delete'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d)) return dateStr;
+  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+};
+
+// Helper to get token from localStorage
+function getToken() {
+  return localStorage.getItem("token");
+}
+
+const Patients = () => {
+  const [patients, setPatients] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [form, setForm] = useState(initialForm);
+  const [formError, setFormError] = useState('');
+  const [modalLoading, setModalLoading] = useState(false);
+  const [editId, setEditId] = useState(null);
+  const [deleteId, setDeleteId] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [successMsg, setSuccessMsg] = useState('');
+  const [apiError, setApiError] = useState('');
+  const { user } = useAuth();
+
+  // Fetch patients
+  useEffect(() => {
+    fetchPatients();
+    // eslint-disable-next-line
+  }, []);
+
+  const fetchPatients = async () => {
+    setLoading(true);
+    setApiError("");
+    try {
+      const res = await fetch(API_URL, {
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
+      const data = await res.json();
+      console.log("GET /patients response:", data);
+      if (!res.ok) throw new Error("Failed to fetch patients");
+      setPatients(data);
+    } catch (err) {
+      setApiError("Could not load patients from the server.");
+      setPatients([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const openNewModal = () => {
+    setForm(initialForm);
+    setEditId(null);
+    setFormError('');
+    setModalOpen(true);
+  };
+
+  const openEditModal = (patient) => {
+    setForm({
+      first_name: patient.first_name || '',
+      last_name: patient.last_name || '',
+      date_of_birth: patient.date_of_birth || '',
+      phone: patient.phone || '',
+      email: patient.email || '',
+      address: patient.address || '',
+    });
+    setEditId(patient.id);
+    setFormError('');
+    setModalOpen(true);
+  };
+
+  const handleSave = async () => {
+    setFormError("");
+    setModalLoading(true);
+    // Validation
+    if (!form.first_name.trim() || !form.last_name.trim() || !form.date_of_birth || !form.phone.trim() || !form.email.trim() || !form.address.trim()) {
+      setFormError("All fields are required.");
+      setModalLoading(false);
+      return;
+    }
+    if (!/^[0-9]+$/.test(form.phone)) {
+      setFormError("Phone must contain numbers only.");
+      setModalLoading(false);
+      return;
+    }
+    if (!form.email.includes('@')) {
+      setFormError("Email must be a valid email address.");
+      setModalLoading(false);
+      return;
+    }
+    let res, data;
+    try {
+      if (editId) {
+        // Edit
+        res = await fetch(`${API_URL}/${editId}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${getToken()}`,
+          },
+          body: JSON.stringify(form),
+        });
+        data = await res.json().catch(() => ({}));
+        console.log("PUT /patients/", editId, "response:", data);
+        if (!res.ok) throw new Error("Failed to update patient");
+        setSuccessMsg("Patient updated!");
+      } else {
+        // New
+        res = await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${getToken()}`,
+          },
+          body: JSON.stringify(form),
+        });
+        data = await res.json().catch(() => ({}));
+        console.log("POST /patients response:", data);
+        if (!res.ok) throw new Error("Failed to add patient");
+        setSuccessMsg("Patient added!");
+      }
+      setModalOpen(false);
+      await fetchPatients();
+    } catch (err) {
+      setFormError(err.message || "Error saving patient");
+    } finally {
+      setModalLoading(false);
+      setTimeout(() => setSuccessMsg(""), 2000);
+    }
+  };
+
+  const openDeleteModal = (id) => {
+    setDeleteId(id);
+    setConfirmOpen(true);
+  };
+
+  const handleDelete = async () => {
+    setDeleteLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/${deleteId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      console.log("DELETE /patients/", deleteId, "response:", data);
+      if (!res.ok) throw new Error("Failed to delete patient");
+      setSuccessMsg("Patient deleted!");
+      setConfirmOpen(false);
+      await fetchPatients();
+    } catch (err) {
+      setSuccessMsg("Error deleting patient");
+    } finally {
+      setDeleteLoading(false);
+      setTimeout(() => setSuccessMsg(""), 2000);
+    }
+  };
+
+  return (
+    <div className="w-full flex flex-col items-center justify-center">
+      <div className="flex w-full max-w-4xl justify-between items-center mb-8">
+        <h2 className="text-2xl font-bold">Patients</h2>
+        <button
+          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-lg shadow transition"
+          onClick={openNewModal}
+        >
+          <PlusIcon className="w-5 h-5" /> New Patient
+        </button>
+      </div>
+      {successMsg && <div className="text-green-600 mb-4">{successMsg}</div>}
+      {apiError && <div className="text-red-600 mb-4">{apiError}</div>}
+      {loading ? (
+        <div className="text-slate-500">Loading patients...</div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-8 w-full max-w-6xl mx-auto">
+          {patients.map((p) => {
+            const initials = `${(p.first_name?.[0] || '').toUpperCase()}${(p.last_name?.[0] || '').toUpperCase()}`;
+            return (
+              <div
+                key={p.id}
+                className="relative bg-white rounded-3xl shadow-2xl p-8 flex flex-col items-center min-h-[340px] h-full transition-transform hover:-translate-y-1 hover:shadow-[0_12px_48px_0_rgba(60,72,100,0.18)] border border-slate-100 group"
+                style={{ boxShadow: '0 8px 32px 0 rgba(60,72,100,0.13)' }}
+              >
+                {/* Floating action buttons - always visible */}
+                <div className="absolute top-5 right-5 flex gap-2 z-10">
+                  <button
+                    className="p-2 rounded-full bg-slate-100 hover:bg-blue-100 shadow-sm transition"
+                    onClick={() => openEditModal(p)}
+                    title="Edit"
+                  >
+                    <PencilIcon className="w-5 h-5 text-blue-600" />
+                  </button>
+                  <button
+                    className="p-2 rounded-full bg-slate-100 hover:bg-red-100 shadow-sm transition"
+                    onClick={() => openDeleteModal(p.id)}
+                    title="Delete"
+                  >
+                    <TrashIcon className="w-5 h-5 text-red-600" />
+                  </button>
+                </div>
+                {/* Avatar/Initial bubble */}
+                <div className="w-16 h-16 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-extrabold text-2xl mb-4 shadow-md">
+                  {initials}
+                </div>
+                {/* Name */}
+                <div className="font-semibold text-2xl md:text-3xl text-slate-900 mb-1 text-center tracking-tight" style={{ fontFamily: 'Inter, Poppins, ui-sans-serif, system-ui, sans-serif' }}>
+                  {p.first_name} {p.last_name}
+                </div>
+                {/* Details */}
+                <div className="flex flex-col gap-2 w-full mt-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400 font-semibold min-w-[60px]">DOB</span>
+                    <span className="text-sm text-slate-700">{formatDate(p.date_of_birth)}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400 font-semibold min-w-[60px]">Phone</span>
+                    <span className="text-sm text-slate-700">{p.phone}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400 font-semibold min-w-[60px]">Email</span>
+                    <span className="text-sm text-slate-700 truncate max-w-[170px]" title={p.email}>{p.email}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400 font-semibold min-w-[60px]">Address</span>
+                    <span className="text-sm text-slate-700 truncate max-w-[170px]" title={p.address}>{p.address}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <PatientModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        onSave={handleSave}
+        form={form}
+        setForm={setForm}
+        loading={modalLoading}
+        error={formError}
+        isEdit={!!editId}
+      />
+      <ConfirmModal
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={handleDelete}
+        loading={deleteLoading}
+      />
+    </div>
+  );
+};
+
+export default Patients; 

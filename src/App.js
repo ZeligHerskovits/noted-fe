@@ -11,6 +11,17 @@ import {
 import logo from "./logo.svg";
 import "./App.css";
 import { environment } from "./environment";
+import {
+  HomeIcon,
+  UsersIcon,
+  UserIcon,
+  ClipboardIcon,
+  Bars3Icon,
+  ChevronDoubleLeftIcon,
+  ChevronDoubleRightIcon,
+} from "@heroicons/react/24/outline";
+import Layout from "./Layout";
+import Patients from "./Patients";
 
 // Placeholder components for each page
 function AuthCard({ title, children }) {
@@ -56,10 +67,25 @@ function AuthCard({ title, children }) {
   );
 }
 
+const CenteredPage = ({ children }) => (
+  <div
+    style={{
+      minHeight: "100vh",
+      width: "100vw",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+    }}
+  >
+    {children}
+  </div>
+);
+
 const Login = () => {
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const { setUser } = useAuth();
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -72,16 +98,25 @@ const Login = () => {
       const res = await fetch(`${environment.apiUrl}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include",
         body: JSON.stringify(form),
       });
       if (res.ok) {
-        // Check if OTP verification is required
-        const data = await res.json().catch(() => ({}));
+        const data = await res.json();
         if (data && data.otp_required) {
-          // Redirect to verify-otp page, optionally pass email
           navigate("/verify-otp", { state: { email: form.email } });
         } else {
+          if (data && data.access_token) {
+            setToken(data.access_token);
+          }
+          const meRes = await fetch(`${environment.apiUrl}/me`, {
+            headers: {
+              Authorization: `Bearer ${getToken()}`,
+            },
+          });
+          if (meRes.ok) {
+            const userData = await meRes.json();
+            setUser(userData);
+          }
           navigate("/patients");
         }
       } else {
@@ -98,116 +133,118 @@ const Login = () => {
   };
 
   return (
-    <AuthCard title="Sign in to Noted">
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          width: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-        }}
-      >
-        <label
-          htmlFor="login-email"
+    <CenteredPage>
+      <AuthCard title="Sign in to Noted">
+        <form
+          onSubmit={handleSubmit}
           style={{
-            display: "block",
             width: "100%",
-            marginBottom: 4,
-            color: "#2d3a4a",
-            fontWeight: 500,
-            fontSize: 15,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
           }}
         >
-          Email
-        </label>
-        <input
-          id="login-email"
-          name="email"
-          type="email"
-          placeholder="Enter your email"
-          value={form.email}
-          onChange={handleChange}
-          required
-          style={{
-            width: "100%",
-            padding: "0.8rem 1rem",
-            marginBottom: 16,
-            border: "1px solid #dbeafe",
-            borderRadius: 10,
-            fontSize: 15,
-            background: "#f7fafd",
-            transition: "border 0.2s",
-            boxSizing: "border-box",
-          }}
-        />
-        <label
-          htmlFor="login-password"
-          style={{
-            display: "block",
-            width: "100%",
-            marginBottom: 4,
-            color: "#2d3a4a",
-            fontWeight: 500,
-            fontSize: 15,
-          }}
+          <label
+            htmlFor="login-email"
+            style={{
+              display: "block",
+              width: "100%",
+              marginBottom: 4,
+              color: "#2d3a4a",
+              fontWeight: 500,
+              fontSize: 15,
+            }}
+          >
+            Email
+          </label>
+          <input
+            id="login-email"
+            name="email"
+            type="email"
+            placeholder="Enter your email"
+            value={form.email}
+            onChange={handleChange}
+            required
+            style={{
+              width: "100%",
+              padding: "0.8rem 1rem",
+              marginBottom: 16,
+              border: "1px solid #dbeafe",
+              borderRadius: 10,
+              fontSize: 15,
+              background: "#f7fafd",
+              transition: "border 0.2s",
+              boxSizing: "border-box",
+            }}
+          />
+          <label
+            htmlFor="login-password"
+            style={{
+              display: "block",
+              width: "100%",
+              marginBottom: 4,
+              color: "#2d3a4a",
+              fontWeight: 500,
+              fontSize: 15,
+            }}
+          >
+            Password
+          </label>
+          <input
+            id="login-password"
+            name="password"
+            type="password"
+            placeholder="Enter your password"
+            value={form.password}
+            onChange={handleChange}
+            required
+            style={{
+              width: "100%",
+              padding: "0.8rem 1rem",
+              marginBottom: 20,
+              border: "1px solid #dbeafe",
+              borderRadius: 10,
+              fontSize: 15,
+              background: "#f7fafd",
+              transition: "border 0.2s",
+              boxSizing: "border-box",
+            }}
+          />
+          <button
+            type="submit"
+            style={{
+              width: "100%",
+              padding: "0.85rem 0",
+              background: "#4f8cff",
+              color: "#fff",
+              border: "none",
+              borderRadius: 10,
+              fontSize: 16,
+              fontWeight: 500,
+              cursor: "pointer",
+              marginBottom: 14,
+              transition: "background 0.2s",
+            }}
+          >
+            Login
+          </button>
+          {error && <div className="auth-error">{error}</div>}
+        </form>
+        <Link
+          to="/forgot-password"
+          className="auth-link forgot"
+          style={{ width: 290, margin: "0 auto 0.2rem auto", fontSize: 15 }}
         >
-          Password
-        </label>
-        <input
-          id="login-password"
-          name="password"
-          type="password"
-          placeholder="Enter your password"
-          value={form.password}
-          onChange={handleChange}
-          required
-          style={{
-            width: "100%",
-            padding: "0.8rem 1rem",
-            marginBottom: 20,
-            border: "1px solid #dbeafe",
-            borderRadius: 10,
-            fontSize: 15,
-            background: "#f7fafd",
-            transition: "border 0.2s",
-            boxSizing: "border-box",
-          }}
-        />
-        <button
-          type="submit"
-          style={{
-            width: "100%",
-            padding: "0.85rem 0",
-            background: "#4f8cff",
-            color: "#fff",
-            border: "none",
-            borderRadius: 10,
-            fontSize: 16,
-            fontWeight: 500,
-            cursor: "pointer",
-            marginBottom: 14,
-            transition: "background 0.2s",
-          }}
-        >
-          Login
-        </button>
-        {error && <div className="auth-error">{error}</div>}
-      </form>
-      <Link
-        to="/forgot-password"
-        className="auth-link forgot"
-        style={{ width: 290, margin: "0 auto 0.2rem auto", fontSize: 15 }}
-      >
-        Forgot Password?
-      </Link>
-      <div style={{ marginTop: 10, fontSize: 15, textAlign: "center" }}>
-        Don't have an account?
-        <Link to="/register" className="auth-link" style={{ marginLeft: 4 }}>
-          Register
+          Forgot Password?
         </Link>
-      </div>
-    </AuthCard>
+        <div style={{ marginTop: 10, fontSize: 15, textAlign: "center" }}>
+          Don't have an account?
+          <Link to="/register" className="auth-link" style={{ marginLeft: 4 }}>
+            Register
+          </Link>
+        </div>
+      </AuthCard>
+    </CenteredPage>
   );
 };
 
@@ -279,249 +316,251 @@ const Register = () => {
   ];
 
   return (
-    <AuthCard title="Register">
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          width: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-        }}
-      >
-        <label
-          htmlFor="register-email"
+    <CenteredPage>
+      <AuthCard title="Register">
+        <form
+          onSubmit={handleSubmit}
           style={{
-            display: "block",
             width: "100%",
-            marginBottom: 5,
-            color: "#2d3a4a",
-            fontWeight: 500,
-            fontSize: 15,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
           }}
         >
-          Email
-        </label>
-        <input
-          id="register-email"
-          name="email"
-          type="email"
-          placeholder="Enter your email"
-          value={form.email}
-          onChange={handleChange}
-          required
-          style={{
-            width: "100%",
-            padding: "0.85rem 1rem",
-            marginBottom: 8,
-            border: "1px solid #dbeafe",
-            borderRadius: 10,
-            fontSize: 16,
-            background: "#f7fafd",
-            transition: "border 0.2s",
-            boxSizing: "border-box",
-          }}
-        />
-        <label
-          htmlFor="register-password"
-          style={{
-            display: "block",
-            width: "100%",
-            marginBottom: 5,
-            color: "#2d3a4a",
-            fontWeight: 500,
-            fontSize: 15,
-          }}
-        >
-          Password
-        </label>
-        <input
-          id="register-password"
-          name="password"
-          type="password"
-          placeholder="Enter your password"
-          value={form.password}
-          onChange={handleChange}
-          required
-          style={{
-            width: "100%",
-            padding: "0.85rem 1rem",
-            marginBottom: 8,
-            border: "1px solid #dbeafe",
-            borderRadius: 10,
-            fontSize: 16,
-            background: "#f7fafd",
-            transition: "border 0.2s",
-            boxSizing: "border-box",
-          }}
-        />
-        <label
-          htmlFor="register-fullname"
-          style={{
-            display: "block",
-            width: "100%",
-            marginBottom: 5,
-            color: "#2d3a4a",
-            fontWeight: 500,
-            fontSize: 15,
-          }}
-        >
-          Full Name
-        </label>
-        <input
-          id="register-fullname"
-          name="full_name"
-          type="text"
-          placeholder="Enter your full name"
-          value={form.full_name}
-          onChange={handleChange}
-          required
-          style={{
-            width: "100%",
-            padding: "0.85rem 1rem",
-            marginBottom: 8,
-            border: "1px solid #dbeafe",
-            borderRadius: 10,
-            fontSize: 16,
-            background: "#f7fafd",
-            transition: "border 0.2s",
-            boxSizing: "border-box",
-          }}
-        />
-        <label
-          htmlFor="register-company-name"
-          style={{
-            display: "block",
-            width: "100%",
-            marginBottom: 5,
-            color: "#2d3a4a",
-            fontWeight: 500,
-            fontSize: 15,
-          }}
-        >
-          Company Name
-        </label>
-        <input
-          id="register-company-name"
-          name="company_name"
-          type="text"
-          placeholder="Enter company name"
-          value={form.company_name}
-          onChange={handleChange}
-          required
-          style={{
-            width: "100%",
-            padding: "0.85rem 1rem",
-            marginBottom: 8,
-            border: "1px solid #dbeafe",
-            borderRadius: 10,
-            fontSize: 16,
-            background: "#f7fafd",
-            transition: "border 0.2s",
-            boxSizing: "border-box",
-          }}
-        />
-        <label
-          htmlFor="register-company-industry"
-          style={{
-            display: "block",
-            width: "100%",
-            marginBottom: 5,
-            color: "#2d3a4a",
-            fontWeight: 500,
-            fontSize: 15,
-          }}
-        >
-          Industry
-        </label>
-        <select
-          id="register-company-industry"
-          name="company_industry"
-          value={form.company_industry}
-          onChange={handleChange}
-          required
-          style={{
-            width: "100%",
-            padding: "0.85rem 1rem",
-            marginBottom: 8,
-            border: "1px solid #dbeafe",
-            borderRadius: 10,
-            fontSize: 16,
-            background: "#f7fafd",
-            transition: "border 0.2s",
-            boxSizing: "border-box",
-          }}
-        >
-          <option value="" disabled>
-            Select industry
-          </option>
-          {industryOptions.map((option) => (
-            <option key={option} value={option}>
-              {option}
+          <label
+            htmlFor="register-email"
+            style={{
+              display: "block",
+              width: "100%",
+              marginBottom: 5,
+              color: "#2d3a4a",
+              fontWeight: 500,
+              fontSize: 15,
+            }}
+          >
+            Email
+          </label>
+          <input
+            id="register-email"
+            name="email"
+            type="email"
+            placeholder="Enter your email"
+            value={form.email}
+            onChange={handleChange}
+            required
+            style={{
+              width: "100%",
+              padding: "0.85rem 1rem",
+              marginBottom: 8,
+              border: "1px solid #dbeafe",
+              borderRadius: 10,
+              fontSize: 16,
+              background: "#f7fafd",
+              transition: "border 0.2s",
+              boxSizing: "border-box",
+            }}
+          />
+          <label
+            htmlFor="register-password"
+            style={{
+              display: "block",
+              width: "100%",
+              marginBottom: 5,
+              color: "#2d3a4a",
+              fontWeight: 500,
+              fontSize: 15,
+            }}
+          >
+            Password
+          </label>
+          <input
+            id="register-password"
+            name="password"
+            type="password"
+            placeholder="Enter your password"
+            value={form.password}
+            onChange={handleChange}
+            required
+            style={{
+              width: "100%",
+              padding: "0.85rem 1rem",
+              marginBottom: 8,
+              border: "1px solid #dbeafe",
+              borderRadius: 10,
+              fontSize: 16,
+              background: "#f7fafd",
+              transition: "border 0.2s",
+              boxSizing: "border-box",
+            }}
+          />
+          <label
+            htmlFor="register-fullname"
+            style={{
+              display: "block",
+              width: "100%",
+              marginBottom: 5,
+              color: "#2d3a4a",
+              fontWeight: 500,
+              fontSize: 15,
+            }}
+          >
+            Full Name
+          </label>
+          <input
+            id="register-fullname"
+            name="full_name"
+            type="text"
+            placeholder="Enter your full name"
+            value={form.full_name}
+            onChange={handleChange}
+            required
+            style={{
+              width: "100%",
+              padding: "0.85rem 1rem",
+              marginBottom: 8,
+              border: "1px solid #dbeafe",
+              borderRadius: 10,
+              fontSize: 16,
+              background: "#f7fafd",
+              transition: "border 0.2s",
+              boxSizing: "border-box",
+            }}
+          />
+          <label
+            htmlFor="register-company-name"
+            style={{
+              display: "block",
+              width: "100%",
+              marginBottom: 5,
+              color: "#2d3a4a",
+              fontWeight: 500,
+              fontSize: 15,
+            }}
+          >
+            Company Name
+          </label>
+          <input
+            id="register-company-name"
+            name="company_name"
+            type="text"
+            placeholder="Enter company name"
+            value={form.company_name}
+            onChange={handleChange}
+            required
+            style={{
+              width: "100%",
+              padding: "0.85rem 1rem",
+              marginBottom: 8,
+              border: "1px solid #dbeafe",
+              borderRadius: 10,
+              fontSize: 16,
+              background: "#f7fafd",
+              transition: "border 0.2s",
+              boxSizing: "border-box",
+            }}
+          />
+          <label
+            htmlFor="register-company-industry"
+            style={{
+              display: "block",
+              width: "100%",
+              marginBottom: 5,
+              color: "#2d3a4a",
+              fontWeight: 500,
+              fontSize: 15,
+            }}
+          >
+            Industry
+          </label>
+          <select
+            id="register-company-industry"
+            name="company_industry"
+            value={form.company_industry}
+            onChange={handleChange}
+            required
+            style={{
+              width: "100%",
+              padding: "0.85rem 1rem",
+              marginBottom: 8,
+              border: "1px solid #dbeafe",
+              borderRadius: 10,
+              fontSize: 16,
+              background: "#f7fafd",
+              transition: "border 0.2s",
+              boxSizing: "border-box",
+            }}
+          >
+            <option value="" disabled>
+              Select industry
             </option>
-          ))}
-        </select>
-        <label
-          htmlFor="register-company-address"
-          style={{
-            display: "block",
-            width: "100%",
-            marginBottom: 5,
-            color: "#2d3a4a",
-            fontWeight: 500,
-            fontSize: 15,
-          }}
-        >
-          Address
-        </label>
-        <input
-          id="register-company-address"
-          name="company_address"
-          type="text"
-          placeholder="Enter company address"
-          value={form.company_address}
-          onChange={handleChange}
-          required
-          style={{
-            width: "100%",
-            padding: "0.85rem 1rem",
-            marginBottom: 10,
-            border: "1px solid #dbeafe",
-            borderRadius: 10,
-            fontSize: 16,
-            background: "#f7fafd",
-            transition: "border 0.2s",
-            boxSizing: "border-box",
-          }}
-        />
-        <button
-          type="submit"
-          style={{
-            width: "100%",
-            padding: "1rem 0",
-            background: "#4f8cff",
-            color: "#fff",
-            border: "none",
-            borderRadius: 10,
-            fontSize: 17,
-            fontWeight: 500,
-            cursor: "pointer",
-            marginBottom: 0,
-            transition: "background 0.2s",
-          }}
-        >
-          Register
-        </button>
-        {error && <div className="auth-error">{error}</div>}
-        {success && <div className="auth-success">{success}</div>}
-      </form>
-      <div style={{ marginTop: 10, fontSize: 15, textAlign: "center" }}>
-        Already have an account?
-        <Link to="/login" className="auth-link" style={{ marginLeft: 4 }}>
-          Login
-        </Link>
-      </div>
-    </AuthCard>
+            {industryOptions.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+          <label
+            htmlFor="register-company-address"
+            style={{
+              display: "block",
+              width: "100%",
+              marginBottom: 5,
+              color: "#2d3a4a",
+              fontWeight: 500,
+              fontSize: 15,
+            }}
+          >
+            Address
+          </label>
+          <input
+            id="register-company-address"
+            name="company_address"
+            type="text"
+            placeholder="Enter company address"
+            value={form.company_address}
+            onChange={handleChange}
+            required
+            style={{
+              width: "100%",
+              padding: "0.85rem 1rem",
+              marginBottom: 10,
+              border: "1px solid #dbeafe",
+              borderRadius: 10,
+              fontSize: 16,
+              background: "#f7fafd",
+              transition: "border 0.2s",
+              boxSizing: "border-box",
+            }}
+          />
+          <button
+            type="submit"
+            style={{
+              width: "100%",
+              padding: "1rem 0",
+              background: "#4f8cff",
+              color: "#fff",
+              border: "none",
+              borderRadius: 10,
+              fontSize: 17,
+              fontWeight: 500,
+              cursor: "pointer",
+              marginBottom: 0,
+              transition: "background 0.2s",
+            }}
+          >
+            Register
+          </button>
+          {error && <div className="auth-error">{error}</div>}
+          {success && <div className="auth-success">{success}</div>}
+        </form>
+        <div style={{ marginTop: 10, fontSize: 15, textAlign: "center" }}>
+          Already have an account?
+          <Link to="/login" className="auth-link" style={{ marginLeft: 4 }}>
+            Login
+          </Link>
+        </div>
+      </AuthCard>
+    </CenteredPage>
   );
 };
 
@@ -551,93 +590,95 @@ const ForgotPassword = () => {
     }
   };
   return (
-    <AuthCard title={success ? "" : "Forgot Password"}>
-      {success ? (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            height: "220px",
-          }}
-        >
-          <SuccessCheck />
-          <div className="auth-success">{success}</div>
-        </div>
-      ) : (
-        <form
-          onSubmit={handleSubmit}
-          style={{
-            width: "100%",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-          }}
-        >
-          <label
-            htmlFor="forgot-email"
+    <CenteredPage>
+      <AuthCard title={success ? "" : "Forgot Password"}>
+        {success ? (
+          <div
             style={{
-              display: "block",
-              width: "100%",
-              marginBottom: 4,
-              color: "#2d3a4a",
-              fontWeight: 500,
-              fontSize: 15,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              height: "220px",
             }}
           >
-            Email
-          </label>
-          <input
-            id="forgot-email"
-            name="email"
-            type="email"
-            placeholder="Enter your email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
+            <SuccessCheck />
+            <div className="auth-success">{success}</div>
+          </div>
+        ) : (
+          <form
+            onSubmit={handleSubmit}
             style={{
               width: "100%",
-              padding: "0.8rem 1rem",
-              marginBottom: 18,
-              border: "1px solid #dbeafe",
-              borderRadius: 10,
-              fontSize: 15,
-              background: "#f7fafd",
-              transition: "border 0.2s",
-              boxSizing: "border-box",
-            }}
-          />
-          <button
-            type="submit"
-            style={{
-              width: "100%",
-              padding: "0.85rem 0",
-              background: "#4f8cff",
-              color: "#fff",
-              border: "none",
-              borderRadius: 10,
-              fontSize: 16,
-              fontWeight: 500,
-              cursor: "pointer",
-              marginBottom: 14,
-              transition: "background 0.2s",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
             }}
           >
-            Send Reset Link
-          </button>
-          {error && <div className="auth-error">{error}</div>}
-        </form>
-      )}
-      {!success && (
-        <div style={{ marginTop: 10, fontSize: 15, textAlign: "center" }}>
-          Remembered your password?
-          <Link to="/login" className="auth-link" style={{ marginLeft: 4 }}>
-            Login
-          </Link>
-        </div>
-      )}
-    </AuthCard>
+            <label
+              htmlFor="forgot-email"
+              style={{
+                display: "block",
+                width: "100%",
+                marginBottom: 4,
+                color: "#2d3a4a",
+                fontWeight: 500,
+                fontSize: 15,
+              }}
+            >
+              Email
+            </label>
+            <input
+              id="forgot-email"
+              name="email"
+              type="email"
+              placeholder="Enter your email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              style={{
+                width: "100%",
+                padding: "0.8rem 1rem",
+                marginBottom: 18,
+                border: "1px solid #dbeafe",
+                borderRadius: 10,
+                fontSize: 15,
+                background: "#f7fafd",
+                transition: "border 0.2s",
+                boxSizing: "border-box",
+              }}
+            />
+            <button
+              type="submit"
+              style={{
+                width: "100%",
+                padding: "0.85rem 0",
+                background: "#4f8cff",
+                color: "#fff",
+                border: "none",
+                borderRadius: 10,
+                fontSize: 16,
+                fontWeight: 500,
+                cursor: "pointer",
+                marginBottom: 14,
+                transition: "background 0.2s",
+              }}
+            >
+              Send Reset Link
+            </button>
+            {error && <div className="auth-error">{error}</div>}
+          </form>
+        )}
+        {!success && (
+          <div style={{ marginTop: 10, fontSize: 15, textAlign: "center" }}>
+            Remembered your password?
+            <Link to="/login" className="auth-link" style={{ marginLeft: 4 }}>
+              Login
+            </Link>
+          </div>
+        )}
+      </AuthCard>
+    </CenteredPage>
   );
 };
 
@@ -677,10 +718,14 @@ const VerifyOTP = () => {
   });
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [resendMsg, setResendMsg] = useState("");
   const navigate = useNavigate();
+  const { setUser } = useAuth();
+
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -689,10 +734,22 @@ const VerifyOTP = () => {
       const res = await fetch(`${environment.apiUrl}/auth/verify-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include",
         body: JSON.stringify(form),
       });
       if (res.ok) {
+        const data = await res.json();
+        if (data && data.access_token) {
+          setToken(data.access_token);
+        }
+        const meRes = await fetch(`${environment.apiUrl}/me`, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
+        });
+        if (meRes.ok) {
+          const userData = await meRes.json();
+          setUser(userData);
+        }
         setSuccess("OTP verified! You can now proceed.");
         setTimeout(() => navigate("/patients"), 1200);
       } else {
@@ -705,48 +762,79 @@ const VerifyOTP = () => {
       setError("Network error");
     }
   };
+
+  const handleResend = async () => {
+    setResendMsg("");
+    setError("");
+    try {
+      const res = await fetch(`${environment.apiUrl}/auth/resend-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: form.email }),
+      });
+      if (res.ok) {
+        setResendMsg("OTP sent! Check your email.");
+      } else {
+        const data = await res.json();
+        setResendMsg(
+          data.detail ? JSON.stringify(data.detail) : "Failed to resend OTP"
+        );
+      }
+    } catch (err) {
+      setResendMsg("Network error");
+    }
+  };
+
   return (
-    <AuthCard title={success ? "" : "Verify OTP"}>
-      {success ? (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            height: "220px",
-          }}
-        >
-          <SuccessCheck />
-          <div className="auth-success">{success}</div>
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="auth-card-form">
-          <input
-            className="auth-input"
-            name="email"
-            type="email"
-            placeholder="Email"
-            value={form.email}
-            onChange={handleChange}
-            required
-          />
-          <input
-            className="auth-input"
-            name="otp_code"
-            type="text"
-            placeholder="OTP Code"
-            value={form.otp_code}
-            onChange={handleChange}
-            required
-          />
-          <button className="auth-btn" type="submit">
-            Verify
-          </button>
-          {error && <div className="auth-error">{error}</div>}
-        </form>
-      )}
-    </AuthCard>
+    <CenteredPage>
+      <AuthCard title={success ? "" : "Verify OTP"}>
+        {success ? (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              height: "220px",
+            }}
+          >
+            <SuccessCheck />
+            <div className="auth-success">{success}</div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="auth-card-form">
+            {/* Keep email in state, but do not render input */}
+            <input type="hidden" name="email" value={form.email} />
+            <input
+              className="auth-input"
+              name="otp_code"
+              type="text"
+              placeholder="OTP Code"
+              value={form.otp_code}
+              onChange={handleChange}
+              required
+            />
+            <button className="auth-btn" type="submit">
+              Verify
+            </button>
+            {error && <div className="auth-error">{error}</div>}
+            <div className="mt-4 text-center text-sm">
+              Didn&apos;t receive code?{" "}
+              <button
+                type="button"
+                className="text-blue-600 underline hover:text-blue-800"
+                onClick={handleResend}
+              >
+                Resend
+              </button>
+            </div>
+            {resendMsg && (
+              <div className="text-green-600 text-sm mt-2">{resendMsg}</div>
+            )}
+          </form>
+        )}
+      </AuthCard>
+    </CenteredPage>
   );
 };
 
@@ -777,7 +865,7 @@ const ResetPassword = () => {
         }),
       });
       if (res.ok) {
-        setSuccess("Password reset successful! You can now login.");
+        setSuccess("Password reset successful!");
       } else {
         const data = await res.json();
         setError(data.detail ? JSON.stringify(data.detail) : "Reset failed");
@@ -787,45 +875,61 @@ const ResetPassword = () => {
     }
   };
   return (
-    <AuthCard title={success ? "" : "Reset Password"}>
-      {success ? (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            height: "220px",
-          }}
-        >
-          <SuccessCheck />
-          <div className="auth-success">{success}</div>
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="auth-card-form">
-          {/* Hidden field for token */}
-          <input type="hidden" name="token" value={token} />
-          <input
-            className="auth-input"
-            name="new_password"
-            type="password"
-            placeholder="New Password"
-            value={form.new_password}
-            onChange={handleChange}
-            required
-          />
-          <button className="auth-btn" type="submit">
-            Reset Password
-          </button>
-          {error && <div className="auth-error">{error}</div>}
-        </form>
-      )}
-    </AuthCard>
+    <CenteredPage>
+      <AuthCard title={success ? "" : "Reset Password"}>
+        {success ? (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              height: "220px",
+            }}
+          >
+            <SuccessCheck />
+            <div className="auth-success">
+              {success} You can now{" "}
+              <Link
+                to="/login"
+                className="text-blue-600 underline hover:text-blue-800"
+              >
+                login
+              </Link>
+              .
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="auth-card-form">
+            {/* Hidden field for token */}
+            <input type="hidden" name="token" value={token} />
+            <input
+              className="auth-input"
+              name="new_password"
+              type="password"
+              placeholder="New Password"
+              value={form.new_password}
+              onChange={handleChange}
+              required
+            />
+            <button className="auth-btn" type="submit">
+              Reset Password
+            </button>
+            {error && <div className="auth-error">{error}</div>}
+          </form>
+        )}
+      </AuthCard>
+    </CenteredPage>
   );
 };
 
-// Helper to get token
-const getToken = () => localStorage.getItem("token");
+// Helper to set and get token
+function setToken(token) {
+  localStorage.setItem("token", token);
+}
+function getToken() {
+  return localStorage.getItem("token");
+}
 
 // Auth context for global state
 const AuthContext = React.createContext();
@@ -835,8 +939,15 @@ function AuthProvider({ children }) {
   const [loading, setLoading] = React.useState(true);
 
   useEffect(() => {
+    const token = getToken();
+    if (!token) {
+      setLoading(false);
+      return;
+    }
     fetch(`${environment.apiUrl}/me`, {
-      credentials: "include",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -847,7 +958,7 @@ function AuthProvider({ children }) {
   }, []);
 
   const logout = () => {
-    // No need to remove token from localStorage, just clear user
+    localStorage.removeItem("token");
     setUser(null);
   };
 
@@ -858,7 +969,7 @@ function AuthProvider({ children }) {
   );
 }
 
-function useAuth() {
+export function useAuth() {
   return React.useContext(AuthContext);
 }
 
@@ -871,150 +982,59 @@ function PrivateRoute({ children, adminOnly }) {
   return children;
 }
 
-// Modified Patients page (mock data)
-const mockPatients = [
-  { id: 1, name: "John Doe", age: 34, diagnosis: "Hypertension" },
-  { id: 2, name: "Jane Smith", age: 28, diagnosis: "Diabetes" },
-  { id: 3, name: "Alice Johnson", age: 45, diagnosis: "Asthma" },
-  { id: 4, name: "Bob Brown", age: 52, diagnosis: "COPD" },
-  { id: 5, name: "Maria Garcia", age: 39, diagnosis: "Arthritis" },
-];
-
-const Patients = () => {
-  return (
-    <div style={{ maxWidth: 700, margin: "2.5rem auto", padding: 24 }}>
-      <h2
-        style={{
-          textAlign: "center",
-          marginBottom: 32,
-          fontWeight: 700,
-          fontSize: 28,
-        }}
-      >
-        Patients
-      </h2>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 24,
-          justifyContent: "center",
-        }}
-      >
-        {mockPatients.map((p) => (
-          <div
-            key={p.id}
-            style={{
-              background: "#fff",
-              borderRadius: 18,
-              boxShadow: "0 2px 12px 0 rgba(60,72,100,0.09)",
-              padding: "1.5rem 2rem",
-              minWidth: 220,
-              maxWidth: 260,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-            }}
-          >
-            <div
-              style={{
-                fontWeight: 600,
-                fontSize: 20,
-                color: "#2563eb",
-                marginBottom: 8,
-              }}
-            >
-              {p.name}
-            </div>
-            <div style={{ fontSize: 16, color: "#2d3a4a", marginBottom: 4 }}>
-              Age: {p.age}
-            </div>
-            <div style={{ fontSize: 15, color: "#64748b" }}>
-              Diagnosis: {p.diagnosis}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
 // Users page (admin only)
-const Users = () => {
-  const [users, setUsers] = React.useState([]);
-  const [error, setError] = React.useState("");
-  useEffect(() => {
-    fetch(`${environment.apiUrl}/users`, {
-      credentials: "include",
-    })
-      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
-      .then(setUsers)
-      .catch(() => setError("Failed to fetch users"));
-  }, []);
-  return (
-    <div style={{ maxWidth: 600, margin: "2rem auto" }}>
-      <h2>All Users</h2>
-      {error && <div style={{ color: "red" }}>{error}</div>}
-      <table style={{ width: "100%", borderCollapse: "collapse" }}>
-        <thead>
-          <tr>
-            <th style={{ border: "1px solid #ccc", padding: 8 }}>ID</th>
-            <th style={{ border: "1px solid #ccc", padding: 8 }}>Email</th>
-            <th style={{ border: "1px solid #ccc", padding: 8 }}>Full Name</th>
-            <th style={{ border: "1px solid #ccc", padding: 8 }}>Role ID</th>
-          </tr>
-        </thead>
-        <tbody>
-          {users.map((u) => (
-            <tr key={u.id}>
-              <td style={{ border: "1px solid #ccc", padding: 8 }}>{u.id}</td>
-              <td style={{ border: "1px solid #ccc", padding: 8 }}>
-                {u.email}
-              </td>
-              <td style={{ border: "1px solid #ccc", padding: 8 }}>
-                {u.full_name}
-              </td>
-              <td style={{ border: "1px solid #ccc", padding: 8 }}>
-                {u.role_id}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+const Users = () => (
+  <div className="w-full flex flex-col items-center justify-center">
+    <h2 className="text-2xl font-bold text-center mb-8">Users</h2>
+    <div className="w-full max-w-3xl bg-white rounded-2xl shadow-lg p-8 min-h-[20vh] flex flex-col items-center justify-center">
+      <div className="text-lg text-slate-700">Users content goes here.</div>
     </div>
-  );
-};
+  </div>
+);
 
 // Modified NavBar
 function NavBar() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   return (
-    <nav style={{ padding: "1rem", borderBottom: "1px solid #ccc" }}>
-      {user ? (
-        <>
-          <Link to="/patients" style={{ marginRight: "1rem" }}>
-            Patients
-          </Link>
-          {user.role_id === 1 && (
-            <Link to="/users" style={{ marginRight: "1rem" }}>
-              Users
-            </Link>
-          )}
-          <button onClick={logout} style={{ marginLeft: "1rem" }}>
-            Logout
-          </button>
-        </>
-      ) : null}
+    <nav
+      style={{
+        width: "100vw",
+        minWidth: 370,
+        height: 60,
+        borderBottom: "1px solid #ccc",
+        background: "transparent",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        padding: "0 2.5rem",
+      }}
+    >
+      {user && user.role_id === 1 && (
+        <Link
+          to="/users"
+          style={{ marginRight: 24, fontWeight: 500, fontSize: 15 }}
+        >
+          Users
+        </Link>
+      )}
     </nav>
   );
 }
 
-const API_BASE = environment.apiUrl;
+const SIDEBAR_WIDTH = 220;
+
+const Dashboard = () => (
+  <div className="w-full flex flex-col items-center justify-center">
+    <h2 className="text-2xl font-bold text-center mb-8">Dashboard</h2>
+    <div className="text-lg text-slate-700">
+      Welcome to the Noted dashboard!
+    </div>
+  </div>
+);
 
 function App() {
   return (
     <AuthProvider>
-      <NavBar />
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
@@ -1022,10 +1042,22 @@ function App() {
         <Route path="/verify-otp" element={<VerifyOTP />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route
+          path="/dashboard"
+          element={
+            <PrivateRoute>
+              <Layout pageTitle="Dashboard">
+                <Dashboard />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
           path="/patients"
           element={
             <PrivateRoute>
-              <Patients />
+              <Layout pageTitle="Patients">
+                <Patients />
+              </Layout>
             </PrivateRoute>
           }
         />
@@ -1033,11 +1065,30 @@ function App() {
           path="/users"
           element={
             <PrivateRoute adminOnly={true}>
-              <Users />
+              <Layout pageTitle="Users">
+                <Users />
+              </Layout>
             </PrivateRoute>
           }
         />
-        <Route path="/" element={<Navigate to="/login" />} />
+        <Route
+          path="/reports"
+          element={
+            <PrivateRoute>
+              <Layout pageTitle="Reports">
+                <div className="w-full flex flex-col items-center justify-center">
+                  <h2 className="text-2xl font-bold text-center mb-8">
+                    Reports
+                  </h2>
+                  <div className="text-lg text-slate-700">
+                    Reports content goes here.
+                  </div>
+                </div>
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route path="/" element={<Navigate to="/dashboard" />} />
       </Routes>
     </AuthProvider>
   );
