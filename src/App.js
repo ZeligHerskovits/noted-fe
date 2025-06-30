@@ -105,6 +105,7 @@ const Login = () => {
       if (res.ok) {
         const data = await res.json();
         if (data && data.otp_required) {
+          console.log("Redirecting to OTP page...", form.email);
           navigate("/verify-otp", { state: { email: form.email } });
           return;
         }
@@ -805,7 +806,6 @@ const VerifyOTP = () => {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="auth-card-form">
-            {/* Keep email in state, but do not render input */}
             <input type="hidden" name="email" value={form.email} />
             <input
               className="auth-input"
@@ -903,7 +903,6 @@ const ResetPassword = () => {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="auth-card-form">
-            {/* Hidden field for token */}
             <input type="hidden" name="token" value={token} />
             <input
               className="auth-input"
