@@ -104,7 +104,7 @@ const Login = () => {
       });
       if (res.ok) {
         const data = await res.json();
-        if (data && data.otp_required) {
+        if (data && (data.otp_required || data.otpRequired)) {
           console.log("Redirecting to OTP page...", form.email);
           navigate("/verify-otp", { state: { email: form.email } });
           return;
