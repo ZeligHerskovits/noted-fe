@@ -225,6 +225,10 @@ const Patients = () => {
       setModalLoading(false);
       return;
     }
+    // Convert date_of_birth to ISO datetime string
+    const dobDate = form.date_of_birth ? new Date(form.date_of_birth) : null;
+    const dobIso = dobDate ? dobDate.toISOString().split('T')[0] + 'T00:00:00' : '';
+    const formToSend = { ...form, date_of_birth: dobIso };
     let res, data;
     try {
       if (editId) {
@@ -235,7 +239,7 @@ const Patients = () => {
             "Content-Type": "application/json",
             Authorization: `Bearer ${getToken()}`,
           },
-          body: JSON.stringify(form),
+          body: JSON.stringify(formToSend),
         });
         data = await res.json().catch(() => ({}));
         console.log("PUT /patients/", editId, "response:", data);
@@ -249,7 +253,7 @@ const Patients = () => {
             "Content-Type": "application/json",
             Authorization: `Bearer ${getToken()}`,
           },
-          body: JSON.stringify(form),
+          body: JSON.stringify(formToSend),
         });
         data = await res.json().catch(() => ({}));
         console.log("POST /patients response:", data);
