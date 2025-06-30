@@ -1064,7 +1064,7 @@ function App() {
         <Route
           path="/users"
           element={
-            <PrivateRoute adminOnly={true}>
+            <PrivateRoute>
               <Layout pageTitle="Users">
                 <Users />
               </Layout>
