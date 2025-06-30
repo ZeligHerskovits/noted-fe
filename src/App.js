@@ -985,14 +985,126 @@ function PrivateRoute({ children, adminOnly }) {
 }
 
 // Users page (admin only)
-const Users = () => (
-  <div className="w-full flex flex-col items-center justify-center">
-    <h2 className="text-2xl font-bold text-center mb-8">Users</h2>
-    <div className="w-full max-w-3xl bg-white rounded-2xl shadow-lg p-8 min-h-[20vh] flex flex-col items-center justify-center">
-      <div className="text-lg text-slate-700">Users content goes here.</div>
+const Users = () => {
+  const [users, setUsers] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState("");
+  React.useEffect(() => {
+    fetch(`${environment.apiUrl}/users`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+    })
+      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
+      .then((data) => {
+        setUsers(data);
+        setLoading(false);
+      })
+      .catch(() => {
+        setError("Failed to load users");
+        setLoading(false);
+      });
+  }, []);
+  return (
+    <div className="w-full flex flex-col items-center justify-center">
+      <h2 className="text-2xl font-bold text-center mb-8">Users</h2>
+      <div className="w-full max-w-5xl bg-white rounded-2xl shadow-lg p-8 min-h-[20vh] flex flex-col items-center justify-center">
+        {loading ? (
+          <div>Loading...</div>
+        ) : error ? (
+          <div className="text-red-500">{error}</div>
+        ) : (
+          <div className="overflow-x-auto w-full">
+            <table className="min-w-full border border-slate-200">
+              <thead>
+                <tr className="bg-slate-100">
+                  <th className="px-3 py-2 border">ID</th>
+                  <th className="px-3 py-2 border">Email</th>
+                  <th className="px-3 py-2 border">Full Name</th>
+                  <th className="px-3 py-2 border">Role</th>
+                  <th className="px-3 py-2 border">Company</th>
+                  <th className="px-3 py-2 border">Active</th>
+                  <th className="px-3 py-2 border">Created At</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((u) => (
+                  <tr key={u.id} className="even:bg-slate-50">
+                    <td className="px-3 py-2 border">{u.id}</td>
+                    <td className="px-3 py-2 border">{u.email}</td>
+                    <td className="px-3 py-2 border">{u.full_name}</td>
+                    <td className="px-3 py-2 border">{u.role_id}</td>
+                    <td className="px-3 py-2 border">{u.company_id}</td>
+                    <td className="px-3 py-2 border">
+                      {u.is_active ? "Yes" : "No"}
+                    </td>
+                    <td className="px-3 py-2 border">{u.created_at}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
-  </div>
-);
+  );
+};
+
+// Companies page (admin only)
+const Companies = () => {
+  const [companies, setCompanies] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState("");
+  React.useEffect(() => {
+    fetch(`${environment.apiUrl}/companies`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+    })
+      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
+      .then((data) => {
+        setCompanies(data);
+        setLoading(false);
+      })
+      .catch(() => {
+        setError("Failed to load companies");
+        setLoading(false);
+      });
+  }, []);
+  return (
+    <div className="w-full flex flex-col items-center justify-center">
+      <h2 className="text-2xl font-bold text-center mb-8">Companies</h2>
+      <div className="w-full max-w-5xl bg-white rounded-2xl shadow-lg p-8 min-h-[20vh] flex flex-col items-center justify-center">
+        {loading ? (
+          <div>Loading...</div>
+        ) : error ? (
+          <div className="text-red-500">{error}</div>
+        ) : (
+          <div className="overflow-x-auto w-full">
+            <table className="min-w-full border border-slate-200">
+              <thead>
+                <tr className="bg-slate-100">
+                  <th className="px-3 py-2 border">ID</th>
+                  <th className="px-3 py-2 border">Name</th>
+                  <th className="px-3 py-2 border">Industry</th>
+                  <th className="px-3 py-2 border">Address</th>
+                  <th className="px-3 py-2 border">Created At</th>
+                </tr>
+              </thead>
+              <tbody>
+                {companies.map((c) => (
+                  <tr key={c.id} className="even:bg-slate-50">
+                    <td className="px-3 py-2 border">{c.id}</td>
+                    <td className="px-3 py-2 border">{c.name}</td>
+                    <td className="px-3 py-2 border">{c.industry}</td>
+                    <td className="px-3 py-2 border">{c.address}</td>
+                    <td className="px-3 py-2 border">{c.created_at}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
 
 // Modified NavBar
 function NavBar() {
@@ -1069,6 +1181,16 @@ function App() {
             <PrivateRoute>
               <Layout pageTitle="Users">
                 <Users />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/companies"
+          element={
+            <PrivateRoute adminOnly>
+              <Layout pageTitle="Companies">
+                <Companies />
               </Layout>
             </PrivateRoute>
           }

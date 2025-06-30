@@ -7,6 +7,7 @@ const menu = [
   { to: '/dashboard', label: 'Dashboard', icon: HomeIcon },
   { to: '/patients', label: 'Patients', icon: UsersIcon },
   { to: '/users', label: 'Users', icon: UserIcon },
+  { to: '/companies', label: 'Companies', icon: ClipboardIcon },
   { to: '/reports', label: 'Reports', icon: ClipboardIcon },
 ];
 
@@ -34,7 +35,12 @@ const Layout = ({ children, pageTitle }) => {
         <div className={`bg-blue-600 text-white flex items-center justify-center font-bold ${collapsed ? 'w-12 h-12 rounded-xl mb-8 mt-8' : 'w-14 h-14 rounded-2xl mb-12'}`}>N</div>
         {/* Menu */}
         <nav className={`flex flex-col gap-2 w-full items-center ${collapsed ? 'mt-2' : 'mt-0'}`}>
-          {menu.map(({ to, label, icon: Icon }) => (
+          {menu.filter(item => {
+            if (item.label === 'Users' || item.label === 'Companies') {
+              return user && user.role_id === 1;
+            }
+            return true;
+          }).map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
               to={to}
@@ -72,11 +78,11 @@ const Layout = ({ children, pageTitle }) => {
           </div>
         </header>
         {/* Main content area */}
-        <main className="flex-1 flex items-center justify-center p-8">
-          <div className="w-full max-w-5xl bg-white rounded-2xl shadow-lg p-8 min-h-[60vh]">
+        <div className="m-4 max-w-screen-2xl mx-auto w-full">
+          <main className="bg-white min-h-[60vh] p-4 w-full shadow-lg rounded-2xl">
             {children}
-          </div>
-        </main>
+          </main>
+        </div>
       </div>
     </div>
   );
