@@ -22,6 +22,7 @@ import {
 } from "@heroicons/react/24/outline";
 import Layout from "./Layout";
 import Patients from "./Patients";
+import { getOrCreateDeviceId } from "./utils";
 
 // Placeholder components for each page
 function AuthCard({ title, children }) {
@@ -95,10 +96,11 @@ const Login = () => {
     e.preventDefault();
     setError("");
     try {
+      const deviceId = getOrCreateDeviceId();
       const res = await fetch(`${environment.apiUrl}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, deviceId }),
       });
       if (res.ok) {
         const data = await res.json();
