@@ -106,10 +106,10 @@ const Login = () => {
         const data = await res.json();
         if (data && data.otp_required) {
           navigate("/verify-otp", { state: { email: form.email } });
-        } else {
-          if (data && data.access_token) {
-            setToken(data.access_token);
-          }
+          return;
+        }
+        if (data && data.access_token) {
+          setToken(data.access_token);
           const meRes = await fetch(`${environment.apiUrl}/me`, {
             headers: {
               Authorization: `Bearer ${getToken()}`,
