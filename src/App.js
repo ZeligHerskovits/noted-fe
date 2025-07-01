@@ -734,10 +734,11 @@ const VerifyOTP = () => {
     setError("");
     setSuccess("");
     try {
+      const deviceId = getOrCreateDeviceId();
       const res = await fetch(`${environment.apiUrl}/auth/verify-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, deviceId }),
       });
       if (res.ok) {
         const data = await res.json();
