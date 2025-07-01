@@ -292,17 +292,41 @@ const Login = () => {
 };
 
 const Register = () => {
+  const [step, setStep] = useState(1);
   const [form, setForm] = useState({
+    full_name: "",
+    mobile: "",
     email: "",
     password: "",
-    full_name: "",
+    confirm_password: "",
     company_name: "",
+    company_phone: "",
     company_industry: "",
     company_address: "",
   });
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const navigate = useNavigate();
+
+  const labelStyle = {
+    display: "block",
+    width: "100%",
+    marginBottom: 5,
+    color: "#2d3a4a",
+    fontWeight: 500,
+    fontSize: 15,
+  };
+  const inputStyle = {
+    width: "100%",
+    padding: "0.85rem 1rem",
+    marginBottom: 8,
+    border: "1px solid #dbeafe",
+    borderRadius: 10,
+    fontSize: 16,
+    background: "#f7fafd",
+    transition: "border 0.2s",
+    boxSizing: "border-box",
+  };
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -312,6 +336,10 @@ const Register = () => {
     e.preventDefault();
     setError("");
     setSuccess("");
+    if (form.password !== form.confirm_password) {
+      setError("Passwords do not match");
+      return;
+    }
     try {
       const userRes = await fetch(`${environment.apiUrl}/auth/register`, {
         method: "POST",
@@ -321,7 +349,9 @@ const Register = () => {
           email: form.email,
           password: form.password,
           full_name: form.full_name,
+          mobile: form.mobile,
           company_name: form.company_name,
+          company_phone: form.company_phone,
           industry: form.company_industry,
           address: form.company_address,
         }),
@@ -371,235 +401,194 @@ const Register = () => {
             alignItems: "center",
           }}
         >
-          <label
-            htmlFor="register-email"
-            style={{
-              display: "block",
-              width: "100%",
-              marginBottom: 5,
-              color: "#2d3a4a",
-              fontWeight: 500,
-              fontSize: 15,
-            }}
-          >
-            Email
-          </label>
-          <input
-            id="register-email"
-            name="email"
-            type="email"
-            placeholder="Enter your email"
-            value={form.email}
-            onChange={handleChange}
-            required
-            style={{
-              width: "100%",
-              padding: "0.85rem 1rem",
-              marginBottom: 8,
-              border: "1px solid #dbeafe",
-              borderRadius: 10,
-              fontSize: 16,
-              background: "#f7fafd",
-              transition: "border 0.2s",
-              boxSizing: "border-box",
-            }}
-          />
-          <label
-            htmlFor="register-password"
-            style={{
-              display: "block",
-              width: "100%",
-              marginBottom: 5,
-              color: "#2d3a4a",
-              fontWeight: 500,
-              fontSize: 15,
-            }}
-          >
-            Password
-          </label>
-          <input
-            id="register-password"
-            name="password"
-            type="password"
-            placeholder="Enter your password"
-            value={form.password}
-            onChange={handleChange}
-            required
-            style={{
-              width: "100%",
-              padding: "0.85rem 1rem",
-              marginBottom: 8,
-              border: "1px solid #dbeafe",
-              borderRadius: 10,
-              fontSize: 16,
-              background: "#f7fafd",
-              transition: "border 0.2s",
-              boxSizing: "border-box",
-            }}
-          />
-          <label
-            htmlFor="register-fullname"
-            style={{
-              display: "block",
-              width: "100%",
-              marginBottom: 5,
-              color: "#2d3a4a",
-              fontWeight: 500,
-              fontSize: 15,
-            }}
-          >
-            Full Name
-          </label>
-          <input
-            id="register-fullname"
-            name="full_name"
-            type="text"
-            placeholder="Enter your full name"
-            value={form.full_name}
-            onChange={handleChange}
-            required
-            style={{
-              width: "100%",
-              padding: "0.85rem 1rem",
-              marginBottom: 8,
-              border: "1px solid #dbeafe",
-              borderRadius: 10,
-              fontSize: 16,
-              background: "#f7fafd",
-              transition: "border 0.2s",
-              boxSizing: "border-box",
-            }}
-          />
-          <label
-            htmlFor="register-company-name"
-            style={{
-              display: "block",
-              width: "100%",
-              marginBottom: 5,
-              color: "#2d3a4a",
-              fontWeight: 500,
-              fontSize: 15,
-            }}
-          >
-            Company Name
-          </label>
-          <input
-            id="register-company-name"
-            name="company_name"
-            type="text"
-            placeholder="Enter company name"
-            value={form.company_name}
-            onChange={handleChange}
-            required
-            style={{
-              width: "100%",
-              padding: "0.85rem 1rem",
-              marginBottom: 8,
-              border: "1px solid #dbeafe",
-              borderRadius: 10,
-              fontSize: 16,
-              background: "#f7fafd",
-              transition: "border 0.2s",
-              boxSizing: "border-box",
-            }}
-          />
-          <label
-            htmlFor="register-company-industry"
-            style={{
-              display: "block",
-              width: "100%",
-              marginBottom: 5,
-              color: "#2d3a4a",
-              fontWeight: 500,
-              fontSize: 15,
-            }}
-          >
-            Industry
-          </label>
-          <select
-            id="register-company-industry"
-            name="company_industry"
-            value={form.company_industry}
-            onChange={handleChange}
-            required
-            style={{
-              width: "100%",
-              padding: "0.85rem 1rem",
-              marginBottom: 8,
-              border: "1px solid #dbeafe",
-              borderRadius: 10,
-              fontSize: 16,
-              background: "#f7fafd",
-              transition: "border 0.2s",
-              boxSizing: "border-box",
-            }}
-          >
-            <option value="" disabled>
-              Select industry
-            </option>
-            {industryOptions.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-          <label
-            htmlFor="register-company-address"
-            style={{
-              display: "block",
-              width: "100%",
-              marginBottom: 5,
-              color: "#2d3a4a",
-              fontWeight: 500,
-              fontSize: 15,
-            }}
-          >
-            Address
-          </label>
-          <input
-            id="register-company-address"
-            name="company_address"
-            type="text"
-            placeholder="Enter company address"
-            value={form.company_address}
-            onChange={handleChange}
-            required
-            style={{
-              width: "100%",
-              padding: "0.85rem 1rem",
-              marginBottom: 10,
-              border: "1px solid #dbeafe",
-              borderRadius: 10,
-              fontSize: 16,
-              background: "#f7fafd",
-              transition: "border 0.2s",
-              boxSizing: "border-box",
-            }}
-          />
-          <button
-            type="submit"
-            style={{
-              width: "100%",
-              padding: "1rem 0",
-              background: "#4f8cff",
-              color: "#fff",
-              border: "none",
-              borderRadius: 10,
-              fontSize: 17,
-              fontWeight: 500,
-              cursor: "pointer",
-              marginBottom: 0,
-              transition: "background 0.2s",
-            }}
-          >
-            Register
-          </button>
+          {step === 1 && (
+            <>
+              <div
+                style={{
+                  width: "100%",
+                  fontWeight: 700,
+                  fontSize: 20,
+                  color: "#2d3a4a",
+                  marginBottom: 16,
+                  textAlign: "left",
+                }}
+              >
+                Personal Info
+              </div>
+              <label htmlFor="register-fullname" style={labelStyle}>
+                Full Name
+              </label>
+              <input
+                id="register-fullname"
+                name="full_name"
+                type="text"
+                placeholder="Enter your full name"
+                value={form.full_name}
+                onChange={handleChange}
+                required
+                style={inputStyle}
+              />
+              <label htmlFor="register-mobile" style={labelStyle}>
+                Mobile
+              </label>
+              <input
+                id="register-mobile"
+                name="mobile"
+                type="text"
+                placeholder="Enter your mobile number"
+                value={form.mobile}
+                onChange={handleChange}
+                required
+                style={inputStyle}
+              />
+              <label htmlFor="register-email" style={labelStyle}>
+                Email
+              </label>
+              <input
+                id="register-email"
+                name="email"
+                type="email"
+                placeholder="Enter your email"
+                value={form.email}
+                onChange={handleChange}
+                required
+                style={inputStyle}
+              />
+              <label htmlFor="register-password" style={labelStyle}>
+                Password
+              </label>
+              <input
+                id="register-password"
+                name="password"
+                type="password"
+                placeholder="Enter your password"
+                value={form.password}
+                onChange={handleChange}
+                required
+                style={inputStyle}
+              />
+              <label htmlFor="register-confirm-password" style={labelStyle}>
+                Confirm Password
+              </label>
+              <input
+                id="register-confirm-password"
+                name="confirm_password"
+                type="password"
+                placeholder="Confirm your password"
+                value={form.confirm_password}
+                onChange={handleChange}
+                required
+                style={inputStyle}
+              />
+              <button
+                type="button"
+                className="w-full mt-4 mb-2 py-2 bg-blue-500 text-white rounded-lg font-semibold text-lg hover:bg-blue-600 transition"
+                onClick={() => setStep(2)}
+              >
+                Next
+              </button>
+            </>
+          )}
+          {step === 2 && (
+            <>
+              <div
+                style={{
+                  width: "100%",
+                  fontWeight: 700,
+                  fontSize: 20,
+                  color: "#2d3a4a",
+                  marginBottom: 16,
+                  textAlign: "left",
+                }}
+              >
+                Company Info
+              </div>
+              <label htmlFor="register-company-name" style={labelStyle}>
+                Company Name
+              </label>
+              <input
+                id="register-company-name"
+                name="company_name"
+                type="text"
+                placeholder="Enter company name"
+                value={form.company_name}
+                onChange={handleChange}
+                required
+                style={inputStyle}
+              />
+              <label htmlFor="register-company-address" style={labelStyle}>
+                Company Address
+              </label>
+              <input
+                id="register-company-address"
+                name="company_address"
+                type="text"
+                placeholder="Enter company address"
+                value={form.company_address}
+                onChange={handleChange}
+                required
+                style={inputStyle}
+              />
+              <label htmlFor="register-company-phone" style={labelStyle}>
+                Company Phone
+              </label>
+              <input
+                id="register-company-phone"
+                name="company_phone"
+                type="text"
+                placeholder="Enter company phone"
+                value={form.company_phone}
+                onChange={handleChange}
+                required
+                style={inputStyle}
+              />
+              <label htmlFor="register-company-industry" style={labelStyle}>
+                Industry
+              </label>
+              <select
+                id="register-company-industry"
+                name="company_industry"
+                value={form.company_industry}
+                onChange={handleChange}
+                required
+                style={inputStyle}
+              >
+                <option value="">Select industry</option>
+                {industryOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+              <div className="flex w-full justify-between mt-2 mb-2">
+                <button
+                  type="button"
+                  className="text-blue-600 underline text-base font-semibold hover:text-blue-800 focus:outline-none"
+                  onClick={() => setStep(1)}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    padding: 0,
+                    cursor: "pointer",
+                  }}
+                >
+                  Previous
+                </button>
+                <button
+                  type="submit"
+                  className="py-2 px-6 bg-blue-500 text-white rounded-lg font-semibold text-lg hover:bg-blue-600 transition"
+                >
+                  Register
+                </button>
+              </div>
+            </>
+          )}
           {error && <div className="auth-error">{error}</div>}
           {success && <div className="auth-success">{success}</div>}
         </form>
-        <div style={{ marginTop: 10, fontSize: 15, textAlign: "center" }}>
-          Already have an account?
-          <Link to="/login" className="auth-link" style={{ marginLeft: 4 }}>
+        <div style={{ width: "100%", textAlign: "center", marginTop: 16 }}>
+          Already have an account?{" "}
+          <Link to="/login" className="auth-link">
             Login
           </Link>
         </div>
@@ -1275,6 +1264,10 @@ const Profile = () => {
   const [user, setUser] = React.useState(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
+  const [editPersonal, setEditPersonal] = React.useState(false);
+  const [editCompany, setEditCompany] = React.useState(false);
+  const [personalForm, setPersonalForm] = React.useState(null);
+  const [companyForm, setCompanyForm] = React.useState(null);
   const navigate = useNavigate();
   React.useEffect(() => {
     fetch(`${environment.apiUrl}/me`, {
@@ -1283,6 +1276,17 @@ const Profile = () => {
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
       .then((data) => {
         setUser(data);
+        setPersonalForm({
+          full_name: data.full_name || "",
+          email: data.email || "",
+          mobile_phone: data.mobile_phone || "",
+        });
+        setCompanyForm({
+          name: data.company?.name || "",
+          company_address: data.company?.company_address || "",
+          company_phone: data.company?.company_phone || "",
+          industry: data.company?.industry || "",
+        });
         setLoading(false);
       })
       .catch(() => {
@@ -1290,74 +1294,356 @@ const Profile = () => {
         setLoading(false);
       });
   }, []);
+  const labelClass = "text-gray-500 text-sm font-medium";
+  const valueClass = "text-slate-800 font-semibold";
+  const naClass = "text-gray-400 font-semibold";
+
+  // Save handlers with API calls
+  const handleSavePersonal = async () => {
+    try {
+      const res = await fetch(`${environment.apiUrl}/me`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          full_name: personalForm.full_name,
+          email: personalForm.email,
+          mobile_phone: personalForm.mobile_phone,
+        }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setUser((u) => ({ ...u, ...updated }));
+        setEditPersonal(false);
+      } else {
+        alert("Failed to update personal info.");
+      }
+    } catch {
+      alert("Failed to update personal info.");
+    }
+  };
+  const handleSaveCompany = async () => {
+    try {
+      const companyId = user.company?.id;
+      if (!companyId) {
+        alert("No company ID found.");
+        return;
+      }
+      const res = await fetch(`${environment.apiUrl}/company/${companyId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          name: companyForm.name,
+          company_address: companyForm.company_address,
+          company_phone: companyForm.company_phone,
+          industry: companyForm.industry,
+        }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setUser((u) => ({ ...u, company: { ...u.company, ...updated } }));
+        setEditCompany(false);
+      } else {
+        alert("Failed to update company info.");
+      }
+    } catch {
+      alert("Failed to update company info.");
+    }
+  };
+
   return (
     <div className="w-full flex flex-col items-center justify-center">
       <h2 className="text-3xl font-extrabold text-slate-800 mb-8 tracking-tight">
         Profile
       </h2>
-      <div className="w-full max-w-xl mx-auto bg-white rounded-xl shadow p-6 mb-8">
+      <div className="w-full max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8 bg-transparent">
         {loading ? (
           <div>Loading...</div>
         ) : error ? (
           <div className="text-red-500">{error}</div>
         ) : user ? (
-          <div className="space-y-6">
-            <div className="flex items-center space-x-4">
-              <div className="w-16 h-16 rounded-full bg-blue-100 flex items-center justify-center text-2xl font-bold text-blue-700">
-                {user.full_name
-                  ? user.full_name
-                      .split(" ")
-                      .map((n) => n[0])
-                      .join("")
-                  : "U"}
-              </div>
-              <div>
-                <div className="text-xl font-semibold text-slate-800">
-                  {user.full_name}
-                </div>
-                <div className="text-slate-500">{user.email}</div>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <div className="text-slate-500 text-sm">Role</div>
-                <div className="font-medium text-slate-700">
-                  {user.role_name || "N/A"}
-                </div>
-              </div>
-              <div>
-                <div className="text-slate-500 text-sm">Company</div>
-                <div className="font-medium text-slate-700">
-                  {user.company_name || "N/A"}
-                </div>
-              </div>
-              <div>
-                <div className="text-slate-500 text-sm">Active</div>
-                <span
-                  className={`px-2 py-1 rounded-full text-xs font-medium ${
-                    user.is_active
-                      ? "bg-green-100 text-green-700"
-                      : "bg-gray-200 text-gray-600"
-                  }`}
-                >
-                  {user.is_active ? "Active" : "Inactive"}
+          <>
+            {/* Personal Info Card */}
+            <div className="bg-white rounded-2xl shadow-lg p-0 flex flex-col items-stretch min-w-[320px] border border-slate-100 relative">
+              <div className="flex items-center gap-2 px-6 py-4 border-b border-slate-100 bg-slate-50 rounded-t-2xl justify-between">
+                <span className="flex items-center gap-2">
+                  <span className="text-2xl">👤</span>
+                  <span className="text-lg font-bold text-slate-700 tracking-wide">
+                    Personal Info
+                  </span>
                 </span>
-              </div>
-              <div>
-                <div className="text-slate-500 text-sm">Password</div>
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-slate-700">********</span>
+                {!editPersonal && (
                   <button
-                    className="text-blue-600 text-xs underline hover:text-blue-800 focus:outline-none"
-                    onClick={() => navigate("/forgot-password")}
-                    type="button"
+                    className="text-gray-400 hover:text-blue-600 text-xl"
+                    onClick={() => setEditPersonal(true)}
+                    title="Edit Personal Info"
                   >
-                    Forgot password?
+                    ✏️
                   </button>
+                )}
+              </div>
+              <div className="flex flex-col items-center px-8 py-6">
+                <div className="w-20 h-20 rounded-full bg-blue-100 flex items-center justify-center text-3xl font-bold text-blue-700 shadow-md mb-4">
+                  {user.full_name
+                    ? user.full_name
+                        .split(" ")
+                        .map((n) => n[0])
+                        .join("")
+                    : "U"}
                 </div>
+                {editPersonal ? (
+                  <>
+                    <input
+                      className="text-2xl font-extrabold text-slate-800 mb-1 w-full text-center border-b border-slate-200 focus:outline-none focus:border-blue-400"
+                      value={personalForm.full_name}
+                      onChange={(e) =>
+                        setPersonalForm((f) => ({
+                          ...f,
+                          full_name: e.target.value,
+                        }))
+                      }
+                    />
+                    <input
+                      className="text-slate-500 mb-4 w-full text-center border-b border-slate-200 focus:outline-none focus:border-blue-400"
+                      value={personalForm.email}
+                      onChange={(e) =>
+                        setPersonalForm((f) => ({
+                          ...f,
+                          email: e.target.value,
+                        }))
+                      }
+                    />
+                  </>
+                ) : (
+                  <>
+                    <div className="text-2xl font-extrabold text-slate-800 mb-1">
+                      {user.full_name}
+                    </div>
+                    <div className="text-slate-500 mb-4">{user.email}</div>
+                  </>
+                )}
+                <div className="w-full flex flex-col gap-2 mt-2">
+                  <div className="flex items-center gap-2">
+                    <span className={labelClass}>Mobile:</span>
+                    {editPersonal ? (
+                      <input
+                        className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-32"
+                        value={personalForm.mobile_phone}
+                        onChange={(e) =>
+                          setPersonalForm((f) => ({
+                            ...f,
+                            mobile_phone: e.target.value,
+                          }))
+                        }
+                      />
+                    ) : (
+                      <span
+                        className={user.mobile_phone ? valueClass : naClass}
+                      >
+                        {user.mobile_phone || "N/A"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={labelClass}>Company:</span>
+                    <span
+                      className={
+                        user.company?.name || user.company_name
+                          ? valueClass
+                          : naClass
+                      }
+                    >
+                      {user.company?.name || user.company_name || "N/A"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={labelClass}>Password:</span>
+                    <span className={valueClass}>********</span>
+                    <button
+                      className="text-blue-600 text-xs underline hover:text-blue-800 focus:outline-none ml-2"
+                      onClick={() => navigate("/forgot-password")}
+                      type="button"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={labelClass}>Active:</span>
+                    <span
+                      className={`px-2 py-1 rounded-full text-xs font-semibold ${
+                        user.is_active
+                          ? "bg-green-100 text-green-700"
+                          : "bg-gray-200 text-gray-600"
+                      }`}
+                    >
+                      {user.is_active ? "Active" : "Inactive"}
+                    </span>
+                  </div>
+                </div>
+                {editPersonal && (
+                  <div className="flex gap-2 mt-6">
+                    <button
+                      className="px-4 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
+                      onClick={handleSavePersonal}
+                    >
+                      Save
+                    </button>
+                    <button
+                      className="px-4 py-1 bg-gray-200 text-slate-700 rounded hover:bg-gray-300"
+                      onClick={() => {
+                        setEditPersonal(false);
+                        setPersonalForm({
+                          full_name: user.full_name,
+                          email: user.email,
+                          mobile_phone: user.mobile_phone,
+                        });
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
+            {/* Company Info Card */}
+            <div className="bg-white rounded-2xl shadow-lg p-0 flex flex-col items-stretch min-w-[320px] border border-slate-100 relative">
+              <div className="flex items-center gap-2 px-6 py-4 border-b border-slate-100 bg-slate-50 rounded-t-2xl justify-between">
+                <span className="flex items-center gap-2">
+                  <span className="text-2xl">🏢</span>
+                  <span className="text-lg font-bold text-slate-700 tracking-wide">
+                    Company Info
+                  </span>
+                </span>
+                {!editCompany && (
+                  <button
+                    className="text-gray-400 hover:text-blue-600 text-xl"
+                    onClick={() => setEditCompany(true)}
+                    title="Edit Company Info"
+                  >
+                    ✏️
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-col gap-3 px-8 py-6">
+                <div className="flex items-center gap-2">
+                  <span className="text-lg">🏢</span>
+                  <span className={labelClass}>Name:</span>
+                  {editCompany ? (
+                    <input
+                      className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-32"
+                      value={companyForm.name}
+                      onChange={(e) =>
+                        setCompanyForm((f) => ({ ...f, name: e.target.value }))
+                      }
+                    />
+                  ) : (
+                    <span className={companyForm.name ? valueClass : naClass}>
+                      {companyForm.name || "N/A"}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-lg">📍</span>
+                  <span className={labelClass}>Company Address:</span>
+                  {editCompany ? (
+                    <input
+                      className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-40"
+                      value={companyForm.company_address}
+                      onChange={(e) =>
+                        setCompanyForm((f) => ({
+                          ...f,
+                          company_address: e.target.value,
+                        }))
+                      }
+                    />
+                  ) : (
+                    <span
+                      className={
+                        companyForm.company_address ? valueClass : naClass
+                      }
+                    >
+                      {companyForm.company_address || "N/A"}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-lg">☎️</span>
+                  <span className={labelClass}>Company Phone:</span>
+                  {editCompany ? (
+                    <input
+                      className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-32"
+                      value={companyForm.company_phone}
+                      onChange={(e) =>
+                        setCompanyForm((f) => ({
+                          ...f,
+                          company_phone: e.target.value,
+                        }))
+                      }
+                    />
+                  ) : (
+                    <span
+                      className={
+                        companyForm.company_phone ? valueClass : naClass
+                      }
+                    >
+                      {companyForm.company_phone || "N/A"}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-lg">🏷️</span>
+                  <span className={labelClass}>Industry:</span>
+                  {editCompany ? (
+                    <input
+                      className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-32"
+                      value={companyForm.industry}
+                      onChange={(e) =>
+                        setCompanyForm((f) => ({
+                          ...f,
+                          industry: e.target.value,
+                        }))
+                      }
+                    />
+                  ) : (
+                    <span
+                      className={companyForm.industry ? valueClass : naClass}
+                    >
+                      {companyForm.industry || "N/A"}
+                    </span>
+                  )}
+                </div>
+                {editCompany && (
+                  <div className="flex gap-2 mt-6">
+                    <button
+                      className="px-4 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
+                      onClick={handleSaveCompany}
+                    >
+                      Save
+                    </button>
+                    <button
+                      className="px-4 py-1 bg-gray-200 text-slate-700 rounded hover:bg-gray-300"
+                      onClick={() => {
+                        setEditCompany(false);
+                        setCompanyForm({
+                          name: user.company?.name || "",
+                          company_address: user.company?.company_address || "",
+                          company_phone: user.company?.company_phone || "",
+                          industry: user.company?.industry || "",
+                        });
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
         ) : null}
       </div>
     </div>
