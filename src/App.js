@@ -291,6 +291,23 @@ const Login = () => {
   );
 };
 
+const RegisterSuccess = () => (
+  <CenteredPage>
+    <div className="bg-white rounded-xl shadow p-8 max-w-md w-full flex flex-col items-center">
+      <div className="text-green-500 text-5xl mb-4">✔️</div>
+      <h2 className="text-2xl font-bold mb-2 text-slate-800">
+        Registration Successful!
+      </h2>
+      <div className="text-slate-700 mb-4 text-center">
+        Please check your email to verify your account before logging in.
+      </div>
+      <Link to="/login" className="mt-2 text-blue-600 underline">
+        Go to Login
+      </Link>
+    </div>
+  </CenteredPage>
+);
+
 const Register = () => {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
@@ -357,14 +374,9 @@ const Register = () => {
         }),
       });
       if (userRes.ok) {
-        setSuccess(
-          "Registration successful! Please check your email to verify your account."
-        );
-      } else {
-        const data = await userRes.json().catch(() => ({}));
-        setError(
-          data.detail ? JSON.stringify(data.detail) : "Registration failed"
-        );
+        setSuccess("");
+        navigate("/register-success");
+        return;
       }
     } catch (err) {
       setError("Network error");
@@ -480,10 +492,25 @@ const Register = () => {
                 required
                 style={inputStyle}
               />
+              {form.password &&
+                form.confirm_password &&
+                form.password !== form.confirm_password && (
+                  <div className="text-red-500 text-sm mb-2 w-full text-left">
+                    Passwords do not match
+                  </div>
+                )}
               <button
                 type="button"
-                className="w-full mt-4 mb-2 py-2 bg-blue-500 text-white rounded-lg font-semibold text-lg hover:bg-blue-600 transition"
+                className="w-full mt-4 mb-2 py-2 bg-blue-500 text-white rounded-lg font-semibold text-lg hover:bg-blue-600 transition disabled:bg-gray-300 disabled:text-gray-500"
                 onClick={() => setStep(2)}
+                disabled={
+                  !form.full_name ||
+                  !form.mobile ||
+                  !form.email ||
+                  !form.password ||
+                  !form.confirm_password ||
+                  form.password !== form.confirm_password
+                }
               >
                 Next
               </button>
@@ -1709,6 +1736,7 @@ function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/register-success" element={<RegisterSuccess />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/verify-otp" element={<VerifyOTP />} />
         <Route path="/reset-password" element={<ResetPassword />} />
