@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HomeIcon, UsersIcon, UserIcon, ClipboardIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon } from '@heroicons/react/24/outline';
 import { useAuth } from './App.js';
@@ -16,6 +16,19 @@ const Layout = ({ children, pageTitle }) => {
   const [showDropdown, setShowDropdown] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
+  const dropdownRef = useRef(null);
+
+  // Close profile dropdown when clicking outside
+  useEffect(() => {
+    if (!showDropdown) return;
+    function handleClickOutside(event) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setShowDropdown(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showDropdown]);
 
   if (!user) return children;
 
@@ -61,7 +74,7 @@ const Layout = ({ children, pageTitle }) => {
             {pageTitle || "Dashboard"}
           </div>
           {/* Right: Profile */}
-          <div className="relative ml-auto">
+          <div className="relative ml-auto" ref={dropdownRef}>
             <button
               className="w-11 h-11 rounded-full bg-slate-200 flex items-center justify-center text-blue-600 font-semibold text-xl focus:outline-none"
               onClick={() => setShowDropdown((v) => !v)}

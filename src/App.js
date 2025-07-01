@@ -288,8 +288,9 @@ const Register = () => {
         }),
       });
       if (userRes.ok) {
-        setSuccess("Registration successful! Please login.");
-        setTimeout(() => navigate("/login"), 1500);
+        setSuccess(
+          "Registration successful! Please check your email to verify your account."
+        );
       } else {
         const data = await userRes.json().catch(() => ({}));
         setError(
@@ -1230,6 +1231,153 @@ const Dashboard = () => (
   </div>
 );
 
+// Add Profile page
+const Profile = () => {
+  const [user, setUser] = React.useState(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState("");
+  const navigate = useNavigate();
+  React.useEffect(() => {
+    fetch(`${environment.apiUrl}/me`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+    })
+      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
+      .then((data) => {
+        setUser(data);
+        setLoading(false);
+      })
+      .catch(() => {
+        setError("Failed to load profile");
+        setLoading(false);
+      });
+  }, []);
+  return (
+    <div className="w-full flex flex-col items-center justify-center">
+      <h2 className="text-3xl font-extrabold text-slate-800 mb-8 tracking-tight">
+        Profile
+      </h2>
+      <div className="w-full max-w-xl mx-auto bg-white rounded-xl shadow p-6 mb-8">
+        {loading ? (
+          <div>Loading...</div>
+        ) : error ? (
+          <div className="text-red-500">{error}</div>
+        ) : user ? (
+          <div className="space-y-6">
+            <div className="flex items-center space-x-4">
+              <div className="w-16 h-16 rounded-full bg-blue-100 flex items-center justify-center text-2xl font-bold text-blue-700">
+                {user.full_name
+                  ? user.full_name
+                      .split(" ")
+                      .map((n) => n[0])
+                      .join("")
+                  : "U"}
+              </div>
+              <div>
+                <div className="text-xl font-semibold text-slate-800">
+                  {user.full_name}
+                </div>
+                <div className="text-slate-500">{user.email}</div>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <div className="text-slate-500 text-sm">Role</div>
+                <div className="font-medium text-slate-700">
+                  {user.role_name || "N/A"}
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-500 text-sm">Company</div>
+                <div className="font-medium text-slate-700">
+                  {user.company_name || "N/A"}
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-500 text-sm">Active</div>
+                <span
+                  className={`px-2 py-1 rounded-full text-xs font-medium ${
+                    user.is_active
+                      ? "bg-green-100 text-green-700"
+                      : "bg-gray-200 text-gray-600"
+                  }`}
+                >
+                  {user.is_active ? "Active" : "Inactive"}
+                </span>
+              </div>
+              <div>
+                <div className="text-slate-500 text-sm">Password</div>
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-slate-700">********</span>
+                  <button
+                    className="text-blue-600 text-xs underline hover:text-blue-800 focus:outline-none"
+                    onClick={() => navigate("/forgot-password")}
+                    type="button"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+};
+
+const VerifyEmail = () => {
+  const [status, setStatus] = React.useState("loading");
+  const [message, setMessage] = React.useState("");
+  const location = useLocation();
+  React.useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const token = params.get("token");
+    if (!token) {
+      setStatus("error");
+      setMessage("No verification token provided.");
+      return;
+    }
+    fetch(
+      `https://noteddevapi.objectif.solutions/api/v1/auth/verify-email?token=${encodeURIComponent(
+        token
+      )}`
+    )
+      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (ok) {
+          setStatus("success");
+          setMessage(
+            "Your email has been successfully verified! You can now log in."
+          );
+        } else {
+          setStatus("error");
+          setMessage(data.detail || "Verification failed.");
+        }
+      })
+      .catch(() => {
+        setStatus("error");
+        setMessage("Verification failed.");
+      });
+  }, [location.search]);
+  return (
+    <CenteredPage>
+      <div className="bg-white rounded-xl shadow p-8 max-w-md w-full flex flex-col items-center">
+        <h2 className="text-2xl font-bold mb-4">Verify Email</h2>
+        {status === "loading" ? (
+          <div>Verifying...</div>
+        ) : status === "success" ? (
+          <div className="text-green-600 font-semibold mb-2">{message}</div>
+        ) : (
+          <div className="text-red-500 font-semibold mb-2">{message}</div>
+        )}
+        <Link to="/login" className="mt-4 text-blue-600 underline">
+          Go to Login
+        </Link>
+      </div>
+    </CenteredPage>
+  );
+};
+
 function App() {
   return (
     <AuthProvider>
@@ -1239,6 +1387,7 @@ function App() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/verify-otp" element={<VerifyOTP />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
         <Route
           path="/dashboard"
           element={
@@ -1292,6 +1441,16 @@ function App() {
                     Reports content goes here.
                   </div>
                 </div>
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <PrivateRoute>
+              <Layout pageTitle="Profile">
+                <Profile />
               </Layout>
             </PrivateRoute>
           }
