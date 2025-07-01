@@ -126,12 +126,8 @@ const Login = () => {
           navigate("/patients");
         }
       } else {
-        if ([401, 403, 422].includes(res.status)) {
-          setError("Invalid email or password");
-        } else {
-          const data = await res.json().catch(() => ({}));
-          setError(data.detail ? JSON.stringify(data.detail) : "Login failed");
-        }
+        const data = await res.json().catch(() => ({}));
+        setError(data.detail || "An error occurred. Please try again.");
       }
     } catch (err) {
       setError("Network error");
