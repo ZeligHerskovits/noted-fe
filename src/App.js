@@ -86,6 +86,7 @@ const CenteredPage = ({ children }) => (
 const Login = () => {
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
+  const [resendStatus, setResendStatus] = useState("");
   const navigate = useNavigate();
   const { setUser } = useAuth();
 
@@ -96,6 +97,7 @@ const Login = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setResendStatus("");
     try {
       const deviceId = getOrCreateDeviceId();
       const res = await fetch(`${environment.apiUrl}/auth/login`, {
@@ -232,7 +234,44 @@ const Login = () => {
           >
             Login
           </button>
-          {error && <div className="auth-error">{error}</div>}
+          {error && (
+            <div className="auth-error">
+              {error}
+              {error === "Account not verified. Please check your email." && (
+                <div className="mt-2 text-xs">
+                  <button
+                    type="button"
+                    className="text-blue-600 underline hover:text-blue-800 ml-1"
+                    onClick={async () => {
+                      setResendStatus("");
+                      try {
+                        const res = await fetch(
+                          `${environment.apiUrl}/auth/resend-verification`,
+                          {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ email: form.email }),
+                          }
+                        );
+                        if (res.ok) {
+                          setResendStatus("Verification email sent!");
+                        } else {
+                          setResendStatus("Failed to send verification email.");
+                        }
+                      } catch {
+                        setResendStatus("Failed to send verification email.");
+                      }
+                    }}
+                  >
+                    Resend verification email
+                  </button>
+                  {resendStatus && (
+                    <div className="text-green-600 mt-1">{resendStatus}</div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </form>
         <Link
           to="/forgot-password"
