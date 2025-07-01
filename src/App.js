@@ -19,6 +19,7 @@ import {
   Bars3Icon,
   ChevronDoubleLeftIcon,
   ChevronDoubleRightIcon,
+  BuildingOffice2Icon,
 } from "@heroicons/react/24/outline";
 import Layout from "./Layout";
 import Patients from "./Patients";
@@ -989,6 +990,7 @@ const Users = () => {
   const [users, setUsers] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
+  const [search, setSearch] = React.useState("");
   React.useEffect(() => {
     fetch(`${environment.apiUrl}/users`, {
       headers: { Authorization: `Bearer ${getToken()}` },
@@ -1003,40 +1005,85 @@ const Users = () => {
         setLoading(false);
       });
   }, []);
+  // Filter users by search
+  const filteredUsers = users.filter(
+    (u) =>
+      u.full_name?.toLowerCase().includes(search.toLowerCase()) ||
+      u.email?.toLowerCase().includes(search.toLowerCase())
+  );
   return (
     <div className="w-full flex flex-col items-center justify-center">
-      <h2 className="text-2xl font-bold text-center mb-8">Users</h2>
-      <div className="w-full max-w-5xl bg-white rounded-2xl shadow-lg p-8 min-h-[20vh] flex flex-col items-center justify-center">
+      <h2 className="text-3xl font-extrabold text-slate-800 mb-8 tracking-tight">
+        Users
+      </h2>
+      <div className="w-full max-w-6xl mx-auto bg-white rounded-xl shadow p-6 mb-8">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-4">
+          <div className="text-2xl font-bold text-slate-800 mb-2 md:mb-0">
+            Users
+          </div>
+          <input
+            type="text"
+            placeholder="Search by name or email..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full md:w-72 border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 bg-slate-50"
+          />
+        </div>
         {loading ? (
           <div>Loading...</div>
         ) : error ? (
           <div className="text-red-500">{error}</div>
         ) : (
-          <div className="overflow-x-auto w-full">
-            <table className="min-w-full border border-slate-200">
+          <div className="overflow-x-auto rounded-xl">
+            <table className="min-w-full text-sm">
               <thead>
-                <tr className="bg-slate-100">
-                  <th className="px-3 py-2 border">ID</th>
-                  <th className="px-3 py-2 border">Email</th>
-                  <th className="px-3 py-2 border">Full Name</th>
-                  <th className="px-3 py-2 border">Role</th>
-                  <th className="px-3 py-2 border">Company</th>
-                  <th className="px-3 py-2 border">Active</th>
-                  <th className="px-3 py-2 border">Created At</th>
+                <tr className="bg-slate-100 text-slate-700">
+                  <th className="px-4 py-3 text-left font-semibold">
+                    Full Name
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold">Email</th>
+                  <th className="px-4 py-3 text-left font-semibold">Role</th>
+                  <th className="px-4 py-3 text-left font-semibold">Company</th>
+                  <th className="px-4 py-3 text-left font-semibold">Active</th>
+                  <th className="px-4 py-3 text-left font-semibold">
+                    Created At
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {users.map((u) => (
-                  <tr key={u.id} className="even:bg-slate-50">
-                    <td className="px-3 py-2 border">{u.id}</td>
-                    <td className="px-3 py-2 border">{u.email}</td>
-                    <td className="px-3 py-2 border">{u.full_name}</td>
-                    <td className="px-3 py-2 border">{u.role_id}</td>
-                    <td className="px-3 py-2 border">{u.company_id}</td>
-                    <td className="px-3 py-2 border">
-                      {u.is_active ? "Yes" : "No"}
+                {filteredUsers.map((u, idx) => (
+                  <tr
+                    key={u.id}
+                    className={`border-b last:border-0 transition-colors ${
+                      idx % 2 === 0 ? "bg-white" : "bg-gray-50"
+                    } hover:bg-blue-50`}
+                  >
+                    <td className="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">
+                      {u.full_name}
                     </td>
-                    <td className="px-3 py-2 border">{u.created_at}</td>
+                    <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
+                      {u.email}
+                    </td>
+                    <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
+                      {u.role_name || u.role_id}
+                    </td>
+                    <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
+                      {u.company_name || u.company_id}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`px-2 py-1 rounded-full text-xs font-medium ${
+                          u.is_active
+                            ? "bg-green-100 text-green-700"
+                            : "bg-gray-200 text-gray-600"
+                        }`}
+                      >
+                        {u.is_active ? "Active" : "Inactive"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
+                      {u.created_at}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1053,6 +1100,7 @@ const Companies = () => {
   const [companies, setCompanies] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
+  const [search, setSearch] = React.useState("");
   React.useEffect(() => {
     fetch(`${environment.apiUrl}/companies`, {
       headers: { Authorization: `Bearer ${getToken()}` },
@@ -1067,34 +1115,70 @@ const Companies = () => {
         setLoading(false);
       });
   }, []);
+  // Filter companies by search
+  const filteredCompanies = companies.filter(
+    (c) =>
+      c.name?.toLowerCase().includes(search.toLowerCase()) ||
+      c.industry?.toLowerCase().includes(search.toLowerCase()) ||
+      c.address?.toLowerCase().includes(search.toLowerCase())
+  );
   return (
     <div className="w-full flex flex-col items-center justify-center">
-      <h2 className="text-2xl font-bold text-center mb-8">Companies</h2>
-      <div className="w-full max-w-5xl bg-white rounded-2xl shadow-lg p-8 min-h-[20vh] flex flex-col items-center justify-center">
+      <h2 className="text-3xl font-extrabold text-slate-800 mb-8 tracking-tight">
+        Companies
+      </h2>
+      <div className="w-full max-w-6xl mx-auto bg-white rounded-xl shadow p-6 mb-8">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-4">
+          <div className="text-2xl font-bold text-slate-800 mb-2 md:mb-0">
+            Companies
+          </div>
+          <input
+            type="text"
+            placeholder="Search by name, industry, or address..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full md:w-72 border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 bg-slate-50"
+          />
+        </div>
         {loading ? (
           <div>Loading...</div>
         ) : error ? (
           <div className="text-red-500">{error}</div>
         ) : (
-          <div className="overflow-x-auto w-full">
-            <table className="min-w-full border border-slate-200">
+          <div className="overflow-x-auto rounded-xl">
+            <table className="min-w-full text-sm">
               <thead>
-                <tr className="bg-slate-100">
-                  <th className="px-3 py-2 border">ID</th>
-                  <th className="px-3 py-2 border">Name</th>
-                  <th className="px-3 py-2 border">Industry</th>
-                  <th className="px-3 py-2 border">Address</th>
-                  <th className="px-3 py-2 border">Created At</th>
+                <tr className="bg-slate-100 text-slate-700">
+                  <th className="px-4 py-3 text-left font-semibold">Name</th>
+                  <th className="px-4 py-3 text-left font-semibold">
+                    Industry
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold">Address</th>
+                  <th className="px-4 py-3 text-left font-semibold">
+                    Created At
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {companies.map((c) => (
-                  <tr key={c.id} className="even:bg-slate-50">
-                    <td className="px-3 py-2 border">{c.id}</td>
-                    <td className="px-3 py-2 border">{c.name}</td>
-                    <td className="px-3 py-2 border">{c.industry}</td>
-                    <td className="px-3 py-2 border">{c.address}</td>
-                    <td className="px-3 py-2 border">{c.created_at}</td>
+                {filteredCompanies.map((c, idx) => (
+                  <tr
+                    key={c.id}
+                    className={`border-b last:border-0 transition-colors ${
+                      idx % 2 === 0 ? "bg-white" : "bg-gray-50"
+                    } hover:bg-blue-50`}
+                  >
+                    <td className="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">
+                      {c.name}
+                    </td>
+                    <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
+                      {c.industry}
+                    </td>
+                    <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
+                      {c.address}
+                    </td>
+                    <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
+                      {c.created_at}
+                    </td>
                   </tr>
                 ))}
               </tbody>
