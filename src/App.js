@@ -1380,7 +1380,10 @@ const Profile = () => {
           : null,
         user_type: personalForm.user_type ? personalForm.user_type : null,
       };
-      const res = await fetch(`${environment.apiUrl}/me`, {
+      const url = userId
+        ? `${environment.apiUrl}/users/${userId}`
+        : `${environment.apiUrl}/me`;
+      const res = await fetch(url, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
