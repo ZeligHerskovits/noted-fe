@@ -1364,9 +1364,16 @@ const Profile = () => {
   const handleSavePersonal = async () => {
     setPersonalError("");
     try {
+      // Use the original email if it was not changed
+      const emailToSend =
+        personalForm.email &&
+        personalForm.email.trim().toLowerCase() !==
+          user.email.trim().toLowerCase()
+          ? personalForm.email.trim()
+          : user.email;
       const payload = {
         full_name: personalForm.full_name,
-        email: personalForm.email,
+        email: emailToSend,
         is_active: personalForm.is_active,
         mobile_phone: personalForm.mobile_phone
           ? personalForm.mobile_phone
