@@ -49,8 +49,11 @@ const Layout = ({ children, pageTitle }) => {
         {/* Menu */}
         <nav className={`flex flex-col gap-2 w-full items-center ${collapsed ? 'mt-2' : 'mt-0'}`}>
           {menu.filter(item => {
-            if (item.label === 'Users' || item.label === 'Companies') {
-              return user && user.role_id === 1;
+            if (item.label === 'Users') {
+              return user && (user.role_id === 1 || user.role_id === 3);
+            }
+            if (item.label === 'Companies') {
+              return user && user.role_id === 3;
             }
             return true;
           }).map(({ to, label, icon: Icon }) => (

@@ -7,6 +7,7 @@ import {
   Link,
   useNavigate,
   useLocation,
+  useParams,
 } from "react-router-dom";
 import logo from "./logo.svg";
 import "./App.css";
@@ -24,6 +25,17 @@ import {
 import Layout from "./Layout";
 import Patients from "./Patients";
 import { getOrCreateDeviceId } from "./utils";
+
+const industryOptions = [
+  "Technology",
+  "Healthcare",
+  "Finance",
+  "Education",
+  "Retail",
+  "Energy",
+  "Nonprofit",
+  "Other",
+];
 
 // Placeholder components for each page
 function AuthCard({ title, children }) {
@@ -304,6 +316,17 @@ const RegisterSuccess = () => (
   </CenteredPage>
 );
 
+const emrOptions = [
+  "Epic",
+  "Cerner",
+  "Athena",
+  "eClinicalWorks",
+  "Meditech",
+  "Allscripts",
+  "NextGen",
+  "Other",
+];
+
 const Register = () => {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
@@ -313,9 +336,8 @@ const Register = () => {
     password: "",
     confirm_password: "",
     company_name: "",
-    company_phone: "",
     company_industry: "",
-    company_address: "",
+    emr: "",
   });
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -364,9 +386,8 @@ const Register = () => {
           full_name: form.full_name,
           mobile: form.mobile,
           company_name: form.company_name,
-          company_phone: form.company_phone,
           industry: form.company_industry,
-          address: form.company_address,
+          emr: form.emr,
         }),
       });
       if (userRes.ok) {
@@ -385,14 +406,7 @@ const Register = () => {
     "Finance",
     "Education",
     "Retail",
-    "Manufacturing",
-    "Real Estate",
-    "Transportation",
-    "Hospitality",
-    "Construction",
     "Energy",
-    "Media",
-    "Government",
     "Nonprofit",
     "Other",
   ];
@@ -539,32 +553,6 @@ const Register = () => {
                 required
                 style={inputStyle}
               />
-              <label htmlFor="register-company-address" style={labelStyle}>
-                Company Address
-              </label>
-              <input
-                id="register-company-address"
-                name="company_address"
-                type="text"
-                placeholder="Enter company address"
-                value={form.company_address}
-                onChange={handleChange}
-                required
-                style={inputStyle}
-              />
-              <label htmlFor="register-company-phone" style={labelStyle}>
-                Company Phone
-              </label>
-              <input
-                id="register-company-phone"
-                name="company_phone"
-                type="text"
-                placeholder="Enter company phone"
-                value={form.company_phone}
-                onChange={handleChange}
-                required
-                style={inputStyle}
-              />
               <label htmlFor="register-company-industry" style={labelStyle}>
                 Industry
               </label>
@@ -578,6 +566,24 @@ const Register = () => {
               >
                 <option value="">Select industry</option>
                 {industryOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+              <label htmlFor="register-company-emr" style={labelStyle}>
+                EMR
+              </label>
+              <select
+                id="register-company-emr"
+                name="emr"
+                value={form.emr}
+                onChange={handleChange}
+                required
+                style={inputStyle}
+              >
+                <option value="">Select EMR</option>
+                {emrOptions.map((opt) => (
                   <option key={opt} value={opt}>
                     {opt}
                   </option>
@@ -776,7 +782,7 @@ const VerifyOTP = () => {
   const [success, setSuccess] = useState("");
   const [resendMsg, setResendMsg] = useState("");
   const navigate = useNavigate();
-  const { setUser } = useAuth();
+  const auth = useAuth();
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -805,7 +811,7 @@ const VerifyOTP = () => {
         });
         if (meRes.ok) {
           const userData = await meRes.json();
-          setUser(userData);
+          auth.setUser(userData);
         }
         setSuccess("OTP verified! You can now proceed.");
         setTimeout(() => navigate("/patients"), 1200);
@@ -1033,7 +1039,7 @@ function PrivateRoute({ children, adminOnly }) {
   const { user, loading } = useAuth();
   if (loading) return <div>Loading...</div>;
   if (!user) return <Navigate to="/login" />;
-  if (adminOnly && user.role_id !== 1) return <Navigate to="/patients" />;
+  if (adminOnly && user.role_id !== 3) return <Navigate to="/patients" />;
   return children;
 }
 
@@ -1043,6 +1049,7 @@ const Users = () => {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
   const [search, setSearch] = React.useState("");
+  const navigate = useNavigate();
   React.useEffect(() => {
     fetch(`${environment.apiUrl}/users`, {
       headers: { Authorization: `Bearer ${getToken()}` },
@@ -1058,13 +1065,26 @@ const Users = () => {
       });
   }, []);
   // Filter users by search
-  const filteredUsers = users.filter(
-    (u) =>
-      u.full_name?.toLowerCase().includes(search.toLowerCase()) ||
-      u.email?.toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredUsers = users.filter((u) => {
+    const searchTerm = search.toLowerCase();
+    return (
+      (u.full_name || "").toLowerCase().includes(searchTerm) ||
+      (u.email || "").toLowerCase().includes(searchTerm) ||
+      (u.role_name || u.role_id || "")
+        .toString()
+        .toLowerCase()
+        .includes(searchTerm) ||
+      (u.company_name || u.company_id || "")
+        .toString()
+        .toLowerCase()
+        .includes(searchTerm) ||
+      (u.user_type || "").toLowerCase().includes(searchTerm) ||
+      (u.is_active ? "active" : "inactive").includes(searchTerm) ||
+      (u.created_at || "").toLowerCase().includes(searchTerm)
+    );
+  });
   return (
-    <div className="w-full flex flex-col items-center justify-center">
+    <div className="w-full flex flex-col items-start justify-center">
       <h2 className="text-3xl font-extrabold text-slate-800 mb-8 tracking-tight">
         Users
       </h2>
@@ -1109,6 +1129,8 @@ const Users = () => {
                     className={`border-b last:border-0 transition-colors ${
                       idx % 2 === 0 ? "bg-white" : "bg-gray-50"
                     } hover:bg-blue-50`}
+                    onClick={() => navigate(`/user/${u.id}`)}
+                    style={{ cursor: "pointer" }}
                   >
                     <td className="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">
                       {u.full_name}
@@ -1153,6 +1175,7 @@ const Companies = () => {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
   const [search, setSearch] = React.useState("");
+  const navigate = useNavigate();
   React.useEffect(() => {
     fetch(`${environment.apiUrl}/companies`, {
       headers: { Authorization: `Bearer ${getToken()}` },
@@ -1168,14 +1191,17 @@ const Companies = () => {
       });
   }, []);
   // Filter companies by search
-  const filteredCompanies = companies.filter(
-    (c) =>
-      c.name?.toLowerCase().includes(search.toLowerCase()) ||
-      c.industry?.toLowerCase().includes(search.toLowerCase()) ||
-      c.address?.toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredCompanies = companies.filter((c) => {
+    const searchTerm = search.toLowerCase();
+    return (
+      (c.name || "").toLowerCase().includes(searchTerm) ||
+      (c.industry || "").toLowerCase().includes(searchTerm) ||
+      (c.address || "").toLowerCase().includes(searchTerm) ||
+      (c.created_at || "").toLowerCase().includes(searchTerm)
+    );
+  });
   return (
-    <div className="w-full flex flex-col items-center justify-center">
+    <div className="w-full flex flex-col items-start justify-center">
       <h2 className="text-3xl font-extrabold text-slate-800 mb-8 tracking-tight">
         Companies
       </h2>
@@ -1218,6 +1244,8 @@ const Companies = () => {
                     className={`border-b last:border-0 transition-colors ${
                       idx % 2 === 0 ? "bg-white" : "bg-gray-50"
                     } hover:bg-blue-50`}
+                    onClick={() => navigate(`/companies/${c.id}`)}
+                    style={{ cursor: "pointer" }}
                   >
                     <td className="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">
                       {c.name}
@@ -1284,6 +1312,7 @@ const Dashboard = () => (
 
 // Add Profile page
 const Profile = () => {
+  const { userId } = useParams();
   const [user, setUser] = React.useState(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
@@ -1291,9 +1320,17 @@ const Profile = () => {
   const [editCompany, setEditCompany] = React.useState(false);
   const [personalForm, setPersonalForm] = React.useState(null);
   const [companyForm, setCompanyForm] = React.useState(null);
+  const [showDeleteModal, setShowDeleteModal] = React.useState(false);
+  const [resettingPw, setResettingPw] = React.useState(false);
+  const [resetPwMsg, setResetPwMsg] = React.useState("");
   const navigate = useNavigate();
+  const auth = useAuth();
+
   React.useEffect(() => {
-    fetch(`${environment.apiUrl}/me`, {
+    const url = userId
+      ? `${environment.apiUrl}/users/${userId}`
+      : `${environment.apiUrl}/me`;
+    fetch(url, {
       headers: { Authorization: `Bearer ${getToken()}` },
     })
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
@@ -1303,12 +1340,13 @@ const Profile = () => {
           full_name: data.full_name || "",
           email: data.email || "",
           mobile_phone: data.mobile_phone || "",
+          is_active: data.is_active,
+          user_type: data.user_type || "",
         });
         setCompanyForm({
-          name: data.company?.name || "",
-          company_address: data.company?.company_address || "",
-          company_phone: data.company?.company_phone || "",
-          industry: data.company?.industry || "",
+          name: data.company?.name || data.company_name || "",
+          company_industry: data.company?.industry || data.industry || "",
+          emr: data.company?.emr || data.emr || "",
         });
         setLoading(false);
       })
@@ -1316,37 +1354,45 @@ const Profile = () => {
         setError("Failed to load profile");
         setLoading(false);
       });
-  }, []);
+  }, [userId]);
+
   const labelClass = "text-gray-500 text-sm font-medium";
   const valueClass = "text-slate-800 font-semibold";
   const naClass = "text-gray-400 font-semibold";
 
-  // Save handlers with API calls
+  const [personalError, setPersonalError] = React.useState("");
   const handleSavePersonal = async () => {
+    setPersonalError("");
     try {
+      const payload = {
+        full_name: personalForm.full_name,
+        email: personalForm.email,
+        is_active: personalForm.is_active,
+        mobile_phone: personalForm.mobile_phone
+          ? personalForm.mobile_phone
+          : null,
+        user_type: personalForm.user_type ? personalForm.user_type : null,
+      };
       const res = await fetch(`${environment.apiUrl}/me`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${getToken()}`,
         },
-        body: JSON.stringify({
-          full_name: personalForm.full_name,
-          email: personalForm.email,
-          mobile_phone: personalForm.mobile_phone,
-        }),
+        body: JSON.stringify(payload),
       });
       if (res.ok) {
         const updated = await res.json();
         setUser((u) => ({ ...u, ...updated }));
         setEditPersonal(false);
       } else {
-        alert("Failed to update personal info.");
+        setPersonalError("Failed to update personal info.");
       }
     } catch {
-      alert("Failed to update personal info.");
+      setPersonalError("Failed to update personal info.");
     }
   };
+
   const handleSaveCompany = async () => {
     try {
       const companyId = user.company?.id;
@@ -1362,9 +1408,8 @@ const Profile = () => {
         },
         body: JSON.stringify({
           name: companyForm.name,
-          company_address: companyForm.company_address,
-          company_phone: companyForm.company_phone,
-          industry: companyForm.industry,
+          industry: companyForm.company_industry,
+          emr: companyForm.emr,
         }),
       });
       if (res.ok) {
@@ -1379,11 +1424,64 @@ const Profile = () => {
     }
   };
 
+  const handleDeleteUser = async () => {
+    if (
+      !window.confirm(
+        "Are you sure you want to delete this user? This action cannot be undone."
+      )
+    )
+      return;
+    try {
+      const res = await fetch(`${environment.apiUrl}/users/${user.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (res.ok) {
+        navigate("/users");
+      } else {
+        alert("Failed to delete user.");
+      }
+    } catch {
+      alert("Failed to delete user.");
+    }
+  };
+
   return (
-    <div className="w-full flex flex-col items-center justify-center">
-      <h2 className="text-3xl font-extrabold text-slate-800 mb-8 tracking-tight">
+    <div className="w-full flex flex-col items-start justify-center">
+      <h2 className="text-3xl font-extrabold text-slate-800 mb-8 tracking-tight text-center w-full">
         Profile
       </h2>
+      {/* Modal for delete confirmation */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 flex items-center justify-center z-50 bg-black bg-opacity-30">
+          <div className="bg-white rounded-xl shadow-lg p-8 max-w-sm w-full flex flex-col items-center">
+            <div className="text-xl font-bold mb-4 text-red-600">
+              Are you sure?
+            </div>
+            <div className="mb-6 text-slate-700 text-center">
+              Are you sure you want to delete this user? This action cannot be
+              undone.
+            </div>
+            <div className="flex gap-4">
+              <button
+                className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 font-semibold"
+                onClick={async () => {
+                  setShowDeleteModal(false);
+                  await handleDeleteUser();
+                }}
+              >
+                Delete
+              </button>
+              <button
+                className="px-4 py-2 bg-gray-200 text-slate-700 rounded hover:bg-gray-300 font-semibold"
+                onClick={() => setShowDeleteModal(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="w-full max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8 bg-transparent">
         {loading ? (
           <div>Loading...</div>
@@ -1400,15 +1498,25 @@ const Profile = () => {
                     Personal Info
                   </span>
                 </span>
-                {!editPersonal && (
-                  <button
-                    className="text-gray-400 hover:text-blue-600 text-xl"
-                    onClick={() => setEditPersonal(true)}
-                    title="Edit Personal Info"
-                  >
-                    ✏️
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  {!editPersonal && (
+                    <button
+                      className="text-gray-400 hover:text-blue-600 text-xl"
+                      onClick={() => setEditPersonal(true)}
+                      title="Edit Personal Info"
+                    >
+                      ✏️
+                    </button>
+                  )}
+                  {auth.user?.role_id === 3 && (
+                    <button
+                      className="px-3 py-1 bg-red-600 text-white rounded-lg shadow hover:bg-red-700 font-semibold text-sm ml-2"
+                      onClick={() => setShowDeleteModal(true)}
+                    >
+                      Delete User
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="flex flex-col items-center px-8 py-6">
                 <div className="w-20 h-20 rounded-full bg-blue-100 flex items-center justify-center text-3xl font-bold text-blue-700 shadow-md mb-4">
@@ -1430,6 +1538,8 @@ const Profile = () => {
                           full_name: e.target.value,
                         }))
                       }
+                      maxLength={100}
+                      style={{ background: "transparent" }}
                     />
                     <input
                       className="text-slate-500 mb-4 w-full text-center border-b border-slate-200 focus:outline-none focus:border-blue-400"
@@ -1489,47 +1599,132 @@ const Profile = () => {
                     <span className={valueClass}>********</span>
                     <button
                       className="text-blue-600 text-xs underline hover:text-blue-800 focus:outline-none ml-2"
-                      onClick={() => navigate("/forgot-password")}
                       type="button"
+                      disabled={resettingPw}
+                      onClick={async () => {
+                        setResettingPw(true);
+                        setResetPwMsg("");
+                        try {
+                          const res = await fetch(
+                            `${environment.apiUrl}/auth/forgot-password`,
+                            {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              credentials: "include",
+                              body: JSON.stringify({ email: user.email }),
+                            }
+                          );
+                          if (res.ok) {
+                            setResetPwMsg("Reset link sent to your email.");
+                          } else {
+                            const data = await res.json();
+                            setResetPwMsg(
+                              data.detail
+                                ? JSON.stringify(data.detail)
+                                : "Request failed"
+                            );
+                          }
+                        } catch (err) {
+                          setResetPwMsg("Network error");
+                        } finally {
+                          setResettingPw(false);
+                        }
+                      }}
                     >
                       Forgot password?
                     </button>
+                    {resetPwMsg && (
+                      <span className="block text-xs mt-1 ml-2 text-green-600">
+                        {resetPwMsg}
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={labelClass}>Active:</span>
-                    <span
-                      className={`px-2 py-1 rounded-full text-xs font-semibold ${
-                        user.is_active
-                          ? "bg-green-100 text-green-700"
-                          : "bg-gray-200 text-gray-600"
-                      }`}
-                    >
-                      {user.is_active ? "Active" : "Inactive"}
-                    </span>
+                    {editPersonal && auth.user?.role_id === 3 ? (
+                      <select
+                        className="block w-40 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                        value={personalForm.is_active ? "true" : "false"}
+                        onChange={(e) =>
+                          setPersonalForm((f) => ({
+                            ...f,
+                            is_active: e.target.value === "true",
+                          }))
+                        }
+                      >
+                        <option value="true">Active</option>
+                        <option value="false">Inactive</option>
+                      </select>
+                    ) : (
+                      <span
+                        className={`px-2 py-1 rounded-full text-xs font-medium ${
+                          user.is_active
+                            ? "bg-green-100 text-green-700"
+                            : "bg-gray-200 text-gray-600"
+                        }`}
+                      >
+                        {user.is_active ? "Active" : "Inactive"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={labelClass}>User Type:</span>
+                    {editPersonal ? (
+                      <select
+                        className="block w-40 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                        value={personalForm.user_type}
+                        onChange={(e) =>
+                          setPersonalForm((f) => ({
+                            ...f,
+                            user_type: e.target.value,
+                          }))
+                        }
+                      >
+                        <option value="">Select user type</option>
+                        {industryOptions.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className={user.user_type ? valueClass : naClass}>
+                        {user.user_type || "N/A"}
+                      </span>
+                    )}
                   </div>
                 </div>
                 {editPersonal && (
-                  <div className="flex gap-2 mt-6">
-                    <button
-                      className="px-4 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
-                      onClick={handleSavePersonal}
-                    >
-                      Save
-                    </button>
-                    <button
-                      className="px-4 py-1 bg-gray-200 text-slate-700 rounded hover:bg-gray-300"
-                      onClick={() => {
-                        setEditPersonal(false);
-                        setPersonalForm({
-                          full_name: user.full_name,
-                          email: user.email,
-                          mobile_phone: user.mobile_phone,
-                        });
-                      }}
-                    >
-                      Cancel
-                    </button>
-                  </div>
+                  <>
+                    <div className="flex gap-2 mt-6">
+                      <button
+                        className="px-4 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
+                        onClick={handleSavePersonal}
+                      >
+                        Save
+                      </button>
+                      <button
+                        className="px-4 py-1 bg-gray-200 text-slate-700 rounded hover:bg-gray-300"
+                        onClick={() => {
+                          setEditPersonal(false);
+                          setPersonalForm({
+                            full_name: user.full_name,
+                            email: user.email,
+                            mobile_phone: user.mobile_phone,
+                            is_active: user.is_active,
+                            user_type: user.user_type || "",
+                          });
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    {personalError && (
+                      <div className="text-red-500 text-sm mt-2 w-full text-center">
+                        {personalError}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -1553,116 +1748,139 @@ const Profile = () => {
                 )}
               </div>
               <div className="flex flex-col gap-3 px-8 py-6">
-                <div className="flex items-center gap-2">
-                  <span className="text-lg">🏢</span>
-                  <span className={labelClass}>Name:</span>
-                  {editCompany ? (
-                    <input
-                      className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-32"
-                      value={companyForm.name}
-                      onChange={(e) =>
-                        setCompanyForm((f) => ({ ...f, name: e.target.value }))
-                      }
-                    />
-                  ) : (
-                    <span className={companyForm.name ? valueClass : naClass}>
-                      {companyForm.name || "N/A"}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-lg">📍</span>
-                  <span className={labelClass}>Company Address:</span>
-                  {editCompany ? (
-                    <input
-                      className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-40"
-                      value={companyForm.company_address}
-                      onChange={(e) =>
-                        setCompanyForm((f) => ({
-                          ...f,
-                          company_address: e.target.value,
-                        }))
-                      }
-                    />
-                  ) : (
-                    <span
-                      className={
-                        companyForm.company_address ? valueClass : naClass
-                      }
-                    >
-                      {companyForm.company_address || "N/A"}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-lg">☎️</span>
-                  <span className={labelClass}>Company Phone:</span>
-                  {editCompany ? (
-                    <input
-                      className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-32"
-                      value={companyForm.company_phone}
-                      onChange={(e) =>
-                        setCompanyForm((f) => ({
-                          ...f,
-                          company_phone: e.target.value,
-                        }))
-                      }
-                    />
-                  ) : (
-                    <span
-                      className={
-                        companyForm.company_phone ? valueClass : naClass
-                      }
-                    >
-                      {companyForm.company_phone || "N/A"}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-lg">🏷️</span>
-                  <span className={labelClass}>Industry:</span>
-                  {editCompany ? (
-                    <input
-                      className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-32"
-                      value={companyForm.industry}
-                      onChange={(e) =>
-                        setCompanyForm((f) => ({
-                          ...f,
-                          industry: e.target.value,
-                        }))
-                      }
-                    />
-                  ) : (
-                    <span
-                      className={companyForm.industry ? valueClass : naClass}
-                    >
-                      {companyForm.industry || "N/A"}
-                    </span>
-                  )}
-                </div>
-                {editCompany && (
-                  <div className="flex gap-2 mt-6">
-                    <button
-                      className="px-4 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
-                      onClick={handleSaveCompany}
-                    >
-                      Save
-                    </button>
-                    <button
-                      className="px-4 py-1 bg-gray-200 text-slate-700 rounded hover:bg-gray-300"
-                      onClick={() => {
-                        setEditCompany(false);
-                        setCompanyForm({
-                          name: user.company?.name || "",
-                          company_address: user.company?.company_address || "",
-                          company_phone: user.company?.company_phone || "",
-                          industry: user.company?.industry || "",
-                        });
-                      }}
-                    >
-                      Cancel
-                    </button>
-                  </div>
+                {editCompany ? (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">🏢</span>
+                      <span className={labelClass}>Name:</span>
+                      <input
+                        className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-40"
+                        value={companyForm.name}
+                        onChange={(e) =>
+                          setCompanyForm((f) => ({
+                            ...f,
+                            name: e.target.value,
+                          }))
+                        }
+                        maxLength={100}
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">💻</span>
+                      <span className={labelClass}>EMR:</span>
+                      <select
+                        className="block w-40 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                        value={companyForm.emr}
+                        onChange={(e) =>
+                          setCompanyForm((f) => ({ ...f, emr: e.target.value }))
+                        }
+                      >
+                        <option value="">Select EMR</option>
+                        <option value="Epic">Epic</option>
+                        <option value="Cerner">Cerner</option>
+                        <option value="Athena">Athena</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">🏷️</span>
+                      <span className={labelClass}>Industry:</span>
+                      <select
+                        className="block w-40 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                        value={companyForm.company_industry}
+                        onChange={(e) =>
+                          setCompanyForm((f) => ({
+                            ...f,
+                            company_industry: e.target.value,
+                          }))
+                        }
+                      >
+                        <option value="">Select Industry</option>
+                        <option value="Healthcare">Healthcare</option>
+                        <option value="Dental">Dental</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">📍</span>
+                      <span className={labelClass}>Address:</span>
+                      <span className={naClass}>N/A</span>
+                    </div>
+                    <div className="col-span-2 flex gap-2 mt-6 justify-center">
+                      <button
+                        className="px-4 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
+                        onClick={handleSaveCompany}
+                      >
+                        Save
+                      </button>
+                      <button
+                        className="px-4 py-1 bg-gray-200 text-slate-700 rounded hover:bg-gray-300"
+                        onClick={() => {
+                          setEditCompany(false);
+                          setCompanyForm({
+                            name: user.company?.name || "",
+                            company_industry: user.company?.industry || "",
+                            emr: user.company?.emr || "",
+                          });
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">🏢</span>
+                      <span className={labelClass}>Name:</span>
+                      <span
+                        className={
+                          user.company?.name || user.company_name
+                            ? valueClass
+                            : naClass
+                        }
+                      >
+                        {user.company?.name || user.company_name || "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">💻</span>
+                      <span className={labelClass}>EMR:</span>
+                      <span
+                        className={
+                          user.company?.emr || user.emr ? valueClass : naClass
+                        }
+                      >
+                        {user.company?.emr || user.emr || "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">🏷️</span>
+                      <span className={labelClass}>Industry:</span>
+                      <span
+                        className={
+                          user.company?.industry || user.industry
+                            ? valueClass
+                            : naClass
+                        }
+                      >
+                        {user.company?.industry || user.industry || "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">📍</span>
+                      <span className={labelClass}>Address:</span>
+                      <span
+                        className={
+                          user.company?.address || user.address
+                            ? valueClass
+                            : naClass
+                        }
+                      >
+                        {user.company?.address || user.address || "N/A"}
+                      </span>
+                    </div>
+                  </>
                 )}
               </div>
             </div>
@@ -1726,6 +1944,279 @@ const VerifyEmail = () => {
   );
 };
 
+function CompanyDetails() {
+  const { companyId } = useParams();
+  const [company, setCompany] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [editMode, setEditMode] = useState(false);
+  const [editForm, setEditForm] = useState({
+    name: "",
+    industry: "",
+    emr: "",
+    address: "",
+  });
+  const [editLoading, setEditLoading] = useState(false);
+  const [editError, setEditError] = useState("");
+  const navigate = useNavigate();
+  const labelClass = "text-gray-500 text-sm font-medium";
+
+  useEffect(() => {
+    setLoading(true);
+    fetch(`${environment.apiUrl}/companies/${companyId}`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+    })
+      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
+      .then((data) => {
+        setCompany(data);
+        setEditForm({
+          name: data.name || "",
+          industry: data.industry || "",
+          emr: data.emr || "",
+          address: data.address || "",
+        });
+        setLoading(false);
+      })
+      .catch(() => {
+        setError("Failed to load company details");
+        setLoading(false);
+      });
+  }, [companyId]);
+
+  if (loading) return <div className="text-center py-8">Loading...</div>;
+  if (error)
+    return <div className="text-center text-red-500 py-8">{error}</div>;
+  if (!company) return null;
+
+  return (
+    <div className="w-full flex flex-col items-start justify-center">
+      <div className="bg-white rounded-xl shadow-md p-8 mb-6 w-full max-w-2xl border border-slate-100 relative">
+        <button
+          className="absolute top-6 right-6 text-gray-400 hover:text-blue-600 text-xl"
+          title="Edit Company Info"
+          onClick={() => setEditMode(true)}
+          style={{ display: editMode ? "none" : "block" }}
+        >
+          ✏️
+        </button>
+        <div className="text-2xl font-bold text-slate-800 text-center w-full mb-4">
+          {editMode ? (
+            <input
+              className="text-2xl font-bold text-slate-800 text-center w-full bg-transparent border-b border-slate-200 focus:outline-none focus:border-blue-400"
+              value={editForm.name}
+              onChange={(e) =>
+                setEditForm((f) => ({ ...f, name: e.target.value }))
+              }
+              maxLength={100}
+              style={{ background: "transparent" }}
+            />
+          ) : (
+            company.name
+          )}
+        </div>
+        {editMode ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🏭</span>
+              <span className={labelClass}>Industry:</span>
+              <span className="ml-1 text-slate-800">
+                <select
+                  className="block w-40 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                  value={editForm.industry}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, industry: e.target.value }))
+                  }
+                >
+                  <option value="">Select industry</option>
+                  {industryOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🏥</span>
+              <span className={labelClass}>EMR:</span>
+              <span className="ml-1 text-slate-800">
+                <select
+                  className="block w-40 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                  value={editForm.emr}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, emr: e.target.value }))
+                  }
+                >
+                  <option value="">Select EMR</option>
+                  {emrOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-lg">📍</span>
+              <span className={labelClass}>Address:</span>
+              <span className="ml-1 text-slate-800">
+                <input
+                  className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-32"
+                  value={editForm.address}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, address: e.target.value }))
+                  }
+                />
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🏭</span>
+              <span className={labelClass}>Industry:</span>
+              <span className="ml-1 text-slate-800">
+                {company.industry || "—"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🏥</span>
+              <span className={labelClass}>EMR:</span>
+              <span className="ml-1 text-slate-800">{company.emr || "—"}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-lg">📍</span>
+              <span className={labelClass}>Address:</span>
+              <span className="ml-1 text-slate-800">
+                {company.address || "—"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-lg">📅</span>
+              <span className={labelClass}>Created At:</span>
+              <span className="ml-1 text-slate-800">
+                {company.created_at
+                  ? new Date(company.created_at).toLocaleDateString()
+                  : "—"}
+              </span>
+            </div>
+          </div>
+        )}
+        {editMode && (
+          <div className="flex gap-2 mt-6 justify-center">
+            <button
+              className="px-4 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
+              onClick={async (e) => {
+                e.preventDefault();
+                setEditLoading(true);
+                setEditError("");
+                try {
+                  const res = await fetch(
+                    `${environment.apiUrl}/company/${companyId}`,
+                    {
+                      method: "PUT",
+                      headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${getToken()}`,
+                      },
+                      body: JSON.stringify(editForm),
+                    }
+                  );
+                  if (!res.ok) throw new Error("Failed to update company");
+                  const updated = await res.json();
+                  setCompany((c) => ({ ...c, ...updated }));
+                  setEditMode(false);
+                } catch (err) {
+                  setEditError("Failed to update company");
+                } finally {
+                  setEditLoading(false);
+                }
+              }}
+              disabled={editLoading}
+            >
+              {editLoading ? "Saving..." : "Save"}
+            </button>
+            <button
+              className="px-4 py-1 bg-gray-200 text-slate-700 rounded hover:bg-gray-300"
+              onClick={() => setEditMode(false)}
+              disabled={editLoading}
+            >
+              Cancel
+            </button>
+          </div>
+        )}
+        {editError && (
+          <div className="col-span-2 text-red-500 text-sm text-center">
+            {editError}
+          </div>
+        )}
+      </div>
+      <div className="w-full max-w-4xl bg-white rounded-xl shadow-md p-6 border border-slate-100 mb-6">
+        <h3 className="text-xl font-bold mb-4 text-slate-800">Users</h3>
+        {company.users && company.users.length > 0 ? (
+          <div className="overflow-x-auto rounded-xl">
+            <table className="min-w-full text-sm border-separate border-spacing-0">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700">
+                  <th className="px-4 py-2 text-left font-semibold">
+                    Full Name
+                  </th>
+                  <th className="px-4 py-2 text-left font-semibold">Email</th>
+                  <th className="px-4 py-2 text-left font-semibold">Role</th>
+                  <th className="px-4 py-2 text-left font-semibold">Active</th>
+                  <th className="px-4 py-2 text-left font-semibold">
+                    User Type
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {company.users.map((u, idx) => (
+                  <tr
+                    key={u.id}
+                    className={`${
+                      idx % 2 === 0 ? "bg-white" : "bg-gray-50"
+                    } hover:bg-blue-50 cursor-pointer`}
+                    onClick={() => navigate(`/user/${u.id}`)}
+                  >
+                    <td className="px-4 py-2 text-left text-slate-900 font-medium align-middle">
+                      {u.full_name || "John Doe"}
+                    </td>
+                    <td className="px-4 py-2 text-left text-slate-700 align-middle">
+                      {u.email || "—"}
+                    </td>
+                    <td className="px-4 py-2 text-left text-slate-700 align-middle">
+                      {u.role_name || u.role_id || "—"}
+                    </td>
+                    <td className="px-4 py-2 text-left align-middle">
+                      <span
+                        className={`px-2 py-1 rounded-full text-xs font-medium ${
+                          u.is_active
+                            ? "bg-green-100 text-green-700"
+                            : "bg-gray-200 text-gray-600"
+                        }`}
+                      >
+                        {u.is_active ? "Active" : "Inactive"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2 text-left text-slate-700 align-middle">
+                      {u.user_type
+                        ? u.user_type.charAt(0).toUpperCase() +
+                          u.user_type.slice(1)
+                        : "Standard"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="text-slate-500">No users found for this company.</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -1778,6 +2269,16 @@ function App() {
           }
         />
         <Route
+          path="/companies/:companyId"
+          element={
+            <PrivateRoute adminOnly>
+              <Layout pageTitle="Company Details">
+                <CompanyDetails />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
           path="/reports"
           element={
             <PrivateRoute>
@@ -1790,6 +2291,16 @@ function App() {
                     Reports content goes here.
                   </div>
                 </div>
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/user/:userId"
+          element={
+            <PrivateRoute>
+              <Layout pageTitle="Profile">
+                <Profile />
               </Layout>
             </PrivateRoute>
           }

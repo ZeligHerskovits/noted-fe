@@ -4,104 +4,134 @@ import { environment } from "./environment";
 import { useAuth } from "./App";
 
 const API_URL = `${environment.apiUrl}/api/patients`;
-const initialForm = { first_name: '', last_name: '', date_of_birth: '', phone: '', email: '', address: '' };
+const initialForm = { first_name: '', last_name: '', date_of_birth: '', phone: '', email: '', address: '', collateral_first_name: '', collateral_last_name: '', collateral_email: '' };
 
 function PatientModal({ open, onClose, onSave, form, setForm, loading, error, isEdit }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30">
-      <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md relative">
-        <button
-          className="absolute top-3 right-3 text-slate-400 hover:text-slate-700"
-          onClick={onClose}
-          aria-label="Close"
-        >
-          <XMarkIcon className="w-6 h-6" />
-        </button>
-        <h2 className="text-xl font-bold mb-6 text-center">{isEdit ? 'Edit Patient' : 'New Patient'}</h2>
-        <form
-          onSubmit={e => {
-            e.preventDefault();
-            onSave();
-          }}
-          className="flex flex-col gap-4"
-        >
-          <div>
-            <label className="block mb-1 font-medium">First Name</label>
-            <input
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
-              value={form.first_name}
-              onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))}
-              required
-              maxLength={100}
-            />
-          </div>
-          <div>
-            <label className="block mb-1 font-medium">Last Name</label>
-            <input
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
-              value={form.last_name}
-              onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))}
-              required
-              maxLength={100}
-            />
-          </div>
-          <div>
-            <label className="block mb-1 font-medium">Date of Birth</label>
-            <input
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
-              type="date"
-              value={form.date_of_birth}
-              onChange={e => setForm(f => ({ ...f, date_of_birth: e.target.value }))}
-              required
-            />
-          </div>
-          <div>
-            <label className="block mb-1 font-medium">Phone</label>
-            <input
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
-              value={form.phone}
-              onChange={e => {
-                // Only allow numbers
-                const val = e.target.value.replace(/[^0-9]/g, '');
-                setForm(f => ({ ...f, phone: val }));
-              }}
-              required
-              maxLength={20}
-              inputMode="numeric"
-              pattern="[0-9]*"
-            />
-          </div>
-          <div>
-            <label className="block mb-1 font-medium">Email</label>
-            <input
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
-              type="email"
-              value={form.email}
-              onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-              required
-              maxLength={255}
-            />
-          </div>
-          <div>
-            <label className="block mb-1 font-medium">Address</label>
-            <textarea
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-y min-h-[60px]"
-              value={form.address}
-              onChange={e => setForm(f => ({ ...f, address: e.target.value }))}
-              required
-              maxLength={500}
-            />
-          </div>
-          {error && <div className="text-red-500 text-sm text-center">{error}</div>}
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm relative my-8">
+        <div className="py-8 px-8 max-h-[calc(90vh-80px)] overflow-y-auto">
           <button
-            type="submit"
-            className="mt-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg transition disabled:opacity-60"
-            disabled={loading}
+            className="absolute top-3 right-3 text-slate-400 hover:text-slate-700"
+            onClick={onClose}
+            aria-label="Close"
           >
-            {loading ? (isEdit ? 'Saving...' : 'Adding...') : (isEdit ? 'Save Changes' : 'Add Patient')}
+            <XMarkIcon className="w-6 h-6" />
           </button>
-        </form>
+          <h2 className="text-xl font-bold mb-6 text-center">{isEdit ? 'Edit Patient' : 'New Patient'}</h2>
+          <form
+            onSubmit={e => {
+              e.preventDefault();
+              onSave();
+            }}
+            className="flex flex-col gap-2"
+          >
+            <div>
+              <label className="block mb-1 font-medium">First Name</label>
+              <input
+                className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                value={form.first_name}
+                onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))}
+                required
+                maxLength={100}
+              />
+            </div>
+            <div>
+              <label className="block mb-1 font-medium">Last Name</label>
+              <input
+                className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                value={form.last_name}
+                onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))}
+                required
+                maxLength={100}
+              />
+            </div>
+            <div>
+              <label className="block mb-1 font-medium">Date of Birth</label>
+              <input
+                className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                type="date"
+                value={form.date_of_birth}
+                onChange={e => setForm(f => ({ ...f, date_of_birth: e.target.value }))}
+                required
+              />
+            </div>
+            <div>
+              <label className="block mb-1 font-medium">Phone</label>
+              <input
+                className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                value={form.phone}
+                onChange={e => {
+                  // Only allow numbers
+                  const val = e.target.value.replace(/[^0-9]/g, '');
+                  setForm(f => ({ ...f, phone: val }));
+                }}
+                maxLength={20}
+                inputMode="numeric"
+                pattern="[0-9]*"
+              />
+            </div>
+            <div>
+              <label className="block mb-1 font-medium">Email</label>
+              <input
+                className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                type="email"
+                value={form.email}
+                onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                maxLength={255}
+              />
+            </div>
+            <div>
+              <label className="block mb-1 font-medium">Address</label>
+              <textarea
+                className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-y min-h-[60px]"
+                value={form.address}
+                onChange={e => setForm(f => ({ ...f, address: e.target.value }))}
+                maxLength={500}
+              />
+            </div>
+            <div className="mt-2 mb-2 border-t pt-2">
+              <div className="font-bold mb-2 text-slate-700 text-center mt-4">Collateral</div>
+              <div className="mb-1">
+                <label className="block mb-1 font-medium">First Name</label>
+                <input
+                  className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  value={form.collateral_first_name}
+                  onChange={e => setForm(f => ({ ...f, collateral_first_name: e.target.value }))}
+                  maxLength={100}
+                />
+              </div>
+              <div className="mb-1">
+                <label className="block mb-1 font-medium">Last Name</label>
+                <input
+                  className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  value={form.collateral_last_name}
+                  onChange={e => setForm(f => ({ ...f, collateral_last_name: e.target.value }))}
+                  maxLength={100}
+                />
+              </div>
+              <div>
+                <label className="block mb-1 font-medium">Email</label>
+                <input
+                  className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  type="email"
+                  value={form.collateral_email}
+                  onChange={e => setForm(f => ({ ...f, collateral_email: e.target.value }))}
+                  maxLength={255}
+                />
+              </div>
+            </div>
+            {error && <div className="text-red-500 text-sm text-center">{error}</div>}
+            <button
+              type="submit"
+              className="mt-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg transition disabled:opacity-60"
+              disabled={loading}
+            >
+              {loading ? (isEdit ? 'Saving...' : 'Adding...') : (isEdit ? 'Save Changes' : 'Add Patient')}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );
@@ -217,6 +247,9 @@ const Patients = () => {
       phone: patient.phone || '',
       email: patient.email || '',
       address: patient.address || '',
+      collateral_first_name: patient.collateral_first_name || '',
+      collateral_last_name: patient.collateral_last_name || '',
+      collateral_email: patient.collateral_email || '',
     });
     setEditId(patient.id);
     setFormError('');
@@ -227,25 +260,24 @@ const Patients = () => {
     setFormError("");
     setModalLoading(true);
     // Validation
-    if (!form.first_name.trim() || !form.last_name.trim() || !form.date_of_birth || !form.phone.trim() || !form.email.trim() || !form.address.trim()) {
-      setFormError("All fields are required.");
-      setModalLoading(false);
-      return;
-    }
-    if (!/^[0-9]+$/.test(form.phone)) {
-      setFormError("Phone must contain numbers only.");
-      setModalLoading(false);
-      return;
-    }
-    if (!form.email.includes('@')) {
-      setFormError("Email must be a valid email address.");
+    if (!form.first_name.trim() || !form.last_name.trim() || !form.date_of_birth) {
+      setFormError("First Name, Last Name, and Date of Birth are required.");
       setModalLoading(false);
       return;
     }
     // Convert date_of_birth to ISO datetime string
     const dobDate = form.date_of_birth ? new Date(form.date_of_birth) : null;
     const dobIso = dobDate ? dobDate.toISOString().split('T')[0] + 'T00:00:00' : '';
-    const formToSend = { ...form, date_of_birth: dobIso };
+    const formToSend = {
+      ...form,
+      date_of_birth: dobIso,
+      phone: form.phone.trim() === '' ? null : form.phone,
+      email: form.email.trim() === '' ? null : form.email,
+      address: form.address.trim() === '' ? null : form.address,
+      collateral_first_name: form.collateral_first_name.trim() === '' ? null : form.collateral_first_name,
+      collateral_last_name: form.collateral_last_name.trim() === '' ? null : form.collateral_last_name,
+      collateral_email: form.collateral_email.trim() === '' ? null : form.collateral_email,
+    };
     let res, data;
     try {
       if (editId) {
@@ -316,9 +348,19 @@ const Patients = () => {
   };
 
   // Filter patients by search
-  const filteredPatients = patients.filter(p =>
-    `${p.first_name} ${p.last_name}`.toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredPatients = patients.filter(p => {
+    const searchTerm = search.toLowerCase();
+    return (
+      (p.first_name || '').toLowerCase().includes(searchTerm) ||
+      (p.last_name || '').toLowerCase().includes(searchTerm) ||
+      (p.phone || '').toLowerCase().includes(searchTerm) ||
+      (p.email || '').toLowerCase().includes(searchTerm) ||
+      (p.address || '').toLowerCase().includes(searchTerm) ||
+      (p.collateral_first_name || '').toLowerCase().includes(searchTerm) ||
+      (p.collateral_last_name || '').toLowerCase().includes(searchTerm) ||
+      (p.collateral_email || '').toLowerCase().includes(searchTerm)
+    );
+  });
 
   // Pagination logic
   const totalPages = Math.ceil(filteredPatients.length / patientsPerPage);
