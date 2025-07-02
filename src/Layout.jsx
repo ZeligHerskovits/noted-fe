@@ -1,13 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { HomeIcon, UsersIcon, UserIcon, ClipboardIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon } from '@heroicons/react/24/outline';
+import { HomeIcon, UsersIcon, UserIcon, ClipboardIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, BuildingOffice2Icon } from '@heroicons/react/24/outline';
 import { useAuth } from './App.js';
 
 const menu = [
   { to: '/dashboard', label: 'Dashboard', icon: HomeIcon },
   { to: '/patients', label: 'Patients', icon: UsersIcon },
   { to: '/users', label: 'Users', icon: UserIcon },
-  { to: '/companies', label: 'Companies', icon: ClipboardIcon },
+  { to: '/companies', label: 'Companies', icon: BuildingOffice2Icon },
   { to: '/reports', label: 'Reports', icon: ClipboardIcon },
 ];
 
