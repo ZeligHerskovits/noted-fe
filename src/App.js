@@ -341,6 +341,7 @@ const Register = () => {
   });
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const navigate = useNavigate();
 
   const labelStyle = {
@@ -365,6 +366,24 @@ const Register = () => {
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const handleNext = () => {
+    const errs = {};
+    if (!form.full_name) errs.full_name = "Full name is required.";
+    if (!form.mobile) errs.mobile = "Mobile is required.";
+    if (!form.email) errs.email = "Email is required.";
+    if (!form.password) errs.password = "Password is required.";
+    if (!form.confirm_password)
+      errs.confirm_password = "Confirm password is required.";
+    if (
+      form.password &&
+      form.confirm_password &&
+      form.password !== form.confirm_password
+    )
+      errs.confirm_password = "Passwords do not match.";
+    setFieldErrors(errs);
+    if (Object.keys(errs).length === 0) setStep(2);
   };
 
   const handleSubmit = async (e) => {
@@ -394,6 +413,15 @@ const Register = () => {
         setSuccess("");
         navigate("/register-success");
         return;
+      } else {
+        let msg = "Registration failed.";
+        try {
+          const data = await userRes.json();
+          if (data && data.detail) {
+            msg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+          }
+        } catch {}
+        setError(msg);
       }
     } catch (err) {
       setError("Network error");
@@ -450,6 +478,11 @@ const Register = () => {
                 required
                 style={inputStyle}
               />
+              {fieldErrors.full_name && (
+                <div className="text-red-500 text-xs mb-2 w-full text-left">
+                  {fieldErrors.full_name}
+                </div>
+              )}
               <label htmlFor="register-mobile" style={labelStyle}>
                 Mobile
               </label>
@@ -463,6 +496,11 @@ const Register = () => {
                 required
                 style={inputStyle}
               />
+              {fieldErrors.mobile && (
+                <div className="text-red-500 text-xs mb-2 w-full text-left">
+                  {fieldErrors.mobile}
+                </div>
+              )}
               <label htmlFor="register-email" style={labelStyle}>
                 Email
               </label>
@@ -476,6 +514,11 @@ const Register = () => {
                 required
                 style={inputStyle}
               />
+              {fieldErrors.email && (
+                <div className="text-red-500 text-xs mb-2 w-full text-left">
+                  {fieldErrors.email}
+                </div>
+              )}
               <label htmlFor="register-password" style={labelStyle}>
                 Password
               </label>
@@ -489,6 +532,11 @@ const Register = () => {
                 required
                 style={inputStyle}
               />
+              {fieldErrors.password && (
+                <div className="text-red-500 text-xs mb-2 w-full text-left">
+                  {fieldErrors.password}
+                </div>
+              )}
               <label htmlFor="register-confirm-password" style={labelStyle}>
                 Confirm Password
               </label>
@@ -502,6 +550,11 @@ const Register = () => {
                 required
                 style={inputStyle}
               />
+              {fieldErrors.confirm_password && (
+                <div className="text-red-500 text-xs mb-2 w-full text-left">
+                  {fieldErrors.confirm_password}
+                </div>
+              )}
               {form.password &&
                 form.confirm_password &&
                 form.password !== form.confirm_password && (
@@ -512,15 +565,7 @@ const Register = () => {
               <button
                 type="button"
                 className="w-full mt-4 mb-2 py-2 bg-blue-500 text-white rounded-lg font-semibold text-lg hover:bg-blue-600 transition disabled:bg-gray-300 disabled:text-gray-500"
-                onClick={() => setStep(2)}
-                disabled={
-                  !form.full_name ||
-                  !form.mobile ||
-                  !form.email ||
-                  !form.password ||
-                  !form.confirm_password ||
-                  form.password !== form.confirm_password
-                }
+                onClick={handleNext}
               >
                 Next
               </button>
@@ -1323,6 +1368,8 @@ const Profile = () => {
   const [showDeleteModal, setShowDeleteModal] = React.useState(false);
   const [resettingPw, setResettingPw] = React.useState(false);
   const [resetPwMsg, setResetPwMsg] = React.useState("");
+  const [personalError, setPersonalError] = React.useState("");
+  const [companyError, setCompanyError] = React.useState("");
   const navigate = useNavigate();
   const auth = useAuth();
 
@@ -1360,7 +1407,6 @@ const Profile = () => {
   const valueClass = "text-slate-800 font-semibold";
   const naClass = "text-gray-400 font-semibold";
 
-  const [personalError, setPersonalError] = React.useState("");
   const handleSavePersonal = async () => {
     setPersonalError("");
     try {
@@ -1396,7 +1442,17 @@ const Profile = () => {
         setUser((u) => ({ ...u, ...updated }));
         setEditPersonal(false);
       } else {
-        setPersonalError("Failed to update personal info.");
+        let msg = "Failed to update personal info.";
+        try {
+          const data = await res.json();
+          if (data && data.detail) {
+            msg =
+              typeof data.detail === "string"
+                ? data.detail
+                : JSON.stringify(data.detail);
+          }
+        } catch {}
+        setPersonalError(msg);
       }
     } catch {
       setPersonalError("Failed to update personal info.");
@@ -1407,7 +1463,7 @@ const Profile = () => {
     try {
       const companyId = user.company?.id;
       if (!companyId) {
-        alert("No company ID found.");
+        setCompanyError("No company ID found.");
         return;
       }
       const res = await fetch(`${environment.apiUrl}/company/${companyId}`, {
@@ -1426,11 +1482,19 @@ const Profile = () => {
         const updated = await res.json();
         setUser((u) => ({ ...u, company: { ...u.company, ...updated } }));
         setEditCompany(false);
+        setCompanyError("");
       } else {
-        alert("Failed to update company info.");
+        let msg = "Failed to update company info.";
+        try {
+          const data = await res.json();
+          if (data && data.detail) {
+            msg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+          }
+        } catch {}
+        setCompanyError(msg);
       }
     } catch {
-      alert("Failed to update company info.");
+      setCompanyError("Failed to update company info.");
     }
   };
 
@@ -1832,11 +1896,15 @@ const Profile = () => {
                             company_industry: user.company?.industry || "",
                             emr: user.company?.emr || "",
                           });
+                          setCompanyError("");
                         }}
                       >
                         Cancel
                       </button>
                     </div>
+                    {companyError && (
+                      <div className="text-red-500 text-sm mt-2 w-full text-center">{companyError}</div>
+                    )}
                   </>
                 ) : (
                   <>
