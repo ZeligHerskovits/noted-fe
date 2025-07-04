@@ -418,7 +418,10 @@ const Register = () => {
         try {
           const data = await userRes.json();
           if (data && data.detail) {
-            msg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+            msg =
+              typeof data.detail === "string"
+                ? data.detail
+                : JSON.stringify(data.detail);
           }
         } catch {}
         setError(msg);
@@ -1280,6 +1283,7 @@ const Companies = () => {
                   <th className="px-4 py-3 text-left font-semibold">
                     Created At
                   </th>
+                  <th className="px-4 py-3 text-left font-semibold">Active</th>
                 </tr>
               </thead>
               <tbody>
@@ -1303,6 +1307,17 @@ const Companies = () => {
                     </td>
                     <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
                       {c.created_at}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`px-2 py-1 rounded-full text-xs font-medium ${
+                          c.is_active
+                            ? "bg-green-100 text-green-700"
+                            : "bg-gray-200 text-gray-600"
+                        }`}
+                      >
+                        {c.is_active ? "Active" : "Inactive"}
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -1364,7 +1379,13 @@ const Profile = () => {
   const [editPersonal, setEditPersonal] = React.useState(false);
   const [editCompany, setEditCompany] = React.useState(false);
   const [personalForm, setPersonalForm] = React.useState(null);
-  const [companyForm, setCompanyForm] = React.useState(null);
+  const [companyForm, setCompanyForm] = React.useState({
+    name: "",
+    company_industry: "",
+    emr: "",
+    address: "",
+    is_active: true,
+  });
   const [showDeleteModal, setShowDeleteModal] = React.useState(false);
   const [resettingPw, setResettingPw] = React.useState(false);
   const [resetPwMsg, setResetPwMsg] = React.useState("");
@@ -1394,6 +1415,11 @@ const Profile = () => {
           name: data.company?.name || data.company_name || "",
           company_industry: data.company?.industry || data.industry || "",
           emr: data.company?.emr || data.emr || "",
+          address: data.company?.address || data.address || "",
+          is_active:
+            typeof data.company?.is_active === "boolean"
+              ? data.company.is_active
+              : true,
         });
         setLoading(false);
       })
@@ -1476,6 +1502,8 @@ const Profile = () => {
           name: companyForm.name,
           industry: companyForm.company_industry,
           emr: companyForm.emr,
+          address: companyForm.address,
+          is_active: companyForm.is_active,
         }),
       });
       if (res.ok) {
@@ -1488,7 +1516,10 @@ const Profile = () => {
         try {
           const data = await res.json();
           if (data && data.detail) {
-            msg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+            msg =
+              typeof data.detail === "string"
+                ? data.detail
+                : JSON.stringify(data.detail);
           }
         } catch {}
         setCompanyError(msg);
@@ -1811,7 +1842,7 @@ const Profile = () => {
                     Company Info
                   </span>
                 </span>
-                {!editCompany && (
+                {!editCompany && auth.user.role_id === 3 && (
                   <button
                     className="text-gray-400 hover:text-blue-600 text-xl"
                     onClick={() => setEditCompany(true)}
@@ -1878,7 +1909,34 @@ const Profile = () => {
                     <div className="flex items-center gap-2">
                       <span className="text-lg">📍</span>
                       <span className={labelClass}>Address:</span>
-                      <span className={naClass}>N/A</span>
+                      <input
+                        className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-32"
+                        value={companyForm.address}
+                        onChange={(e) =>
+                          setCompanyForm((f) => ({
+                            ...f,
+                            address: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 ml-7">
+                      <span className={labelClass}>Active:</span>
+                      {auth.user?.role_id === 3 ? (
+                        <select
+                          className="block w-28 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                          value={companyForm.is_active ? "true" : "false"}
+                          onChange={(e) =>
+                            setCompanyForm((f) => ({
+                              ...f,
+                              is_active: e.target.value === "true",
+                            }))
+                          }
+                        >
+                          <option value="true">Active</option>
+                          <option value="false">Inactive</option>
+                        </select>
+                      ) : null}
                     </div>
                     <div className="col-span-2 flex gap-2 mt-6 justify-center">
                       <button
@@ -1895,6 +1953,8 @@ const Profile = () => {
                             name: user.company?.name || "",
                             company_industry: user.company?.industry || "",
                             emr: user.company?.emr || "",
+                            address: user.company?.address || "",
+                            is_active: user.company?.is_active || true,
                           });
                           setCompanyError("");
                         }}
@@ -1903,7 +1963,9 @@ const Profile = () => {
                       </button>
                     </div>
                     {companyError && (
-                      <div className="text-red-500 text-sm mt-2 w-full text-center">{companyError}</div>
+                      <div className="text-red-500 text-sm mt-2 w-full text-center">
+                        {companyError}
+                      </div>
                     )}
                   </>
                 ) : (
@@ -1957,6 +2019,34 @@ const Profile = () => {
                       >
                         {user.company?.address || user.address || "N/A"}
                       </span>
+                    </div>
+                    <div className="flex items-center gap-2 ml-7">
+                      <span className={labelClass}>Active:</span>
+                      {editCompany && user.role_id === 3 ? (
+                        <select
+                          className="block w-28 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                          value={companyForm.is_active ? "true" : "false"}
+                          onChange={(e) =>
+                            setCompanyForm((f) => ({
+                              ...f,
+                              is_active: e.target.value === "true",
+                            }))
+                          }
+                        >
+                          <option value="true">Active</option>
+                          <option value="false">Inactive</option>
+                        </select>
+                      ) : (
+                        <span
+                          className={`px-2 py-1 rounded-full text-xs font-medium ${
+                            user.company?.is_active
+                              ? "bg-green-100 text-green-700"
+                              : "bg-gray-200 text-gray-600"
+                          }`}
+                        >
+                          {user.company?.is_active ? "Active" : "Inactive"}
+                        </span>
+                      )}
                     </div>
                   </>
                 )}
@@ -2033,11 +2123,13 @@ function CompanyDetails() {
     industry: "",
     emr: "",
     address: "",
+    is_active: true,
   });
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState("");
   const navigate = useNavigate();
   const labelClass = "text-gray-500 text-sm font-medium";
+  const { user } = useAuth();
 
   useEffect(() => {
     setLoading(true);
@@ -2052,6 +2144,8 @@ function CompanyDetails() {
           industry: data.industry || "",
           emr: data.emr || "",
           address: data.address || "",
+          is_active:
+            typeof data.is_active === "boolean" ? data.is_active : true,
         });
         setLoading(false);
       })
@@ -2068,7 +2162,7 @@ function CompanyDetails() {
 
   return (
     <div className="w-full flex flex-col items-start justify-center">
-      <div className="bg-white rounded-xl shadow-md p-8 mb-6 w-full max-w-2xl border border-slate-100 relative">
+      <div className="bg-white rounded-xl shadow-md p-8 mb-6 w-full max-w-3xl border border-slate-100 relative">
         <button
           className="absolute top-6 right-6 text-gray-400 hover:text-blue-600 text-xl"
           title="Edit Company Info"
@@ -2093,19 +2187,19 @@ function CompanyDetails() {
           )}
         </div>
         {editMode ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div className="flex items-center gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-x-24 gap-y-8 mb-4">
+            <div className="flex items-center gap-4">
               <span className="text-lg">🏭</span>
               <span className={labelClass}>Industry:</span>
               <span className="ml-1 text-slate-800">
                 <select
-                  className="block w-40 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                  className="block w-36 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
                   value={editForm.industry}
                   onChange={(e) =>
                     setEditForm((f) => ({ ...f, industry: e.target.value }))
                   }
                 >
-                  <option value="">Select industry</option>
+                  <option value="">Select Industry</option>
                   {industryOptions.map((opt) => (
                     <option key={opt} value={opt}>
                       {opt}
@@ -2114,12 +2208,12 @@ function CompanyDetails() {
                 </select>
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-4 ml-24">
               <span className="text-lg">🏥</span>
               <span className={labelClass}>EMR:</span>
               <span className="ml-1 text-slate-800">
                 <select
-                  className="block w-40 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                  className="block w-36 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
                   value={editForm.emr}
                   onChange={(e) =>
                     setEditForm((f) => ({ ...f, emr: e.target.value }))
@@ -2134,7 +2228,8 @@ function CompanyDetails() {
                 </select>
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div></div>
+            <div className="flex items-center gap-4">
               <span className="text-lg">📍</span>
               <span className={labelClass}>Address:</span>
               <span className="ml-1 text-slate-800">
@@ -2147,9 +2242,37 @@ function CompanyDetails() {
                 />
               </span>
             </div>
+            <div className="flex items-center gap-4 ml-24">
+              <span className={labelClass}>Active:</span>
+              {user.role_id === 3 ? (
+                <select
+                  className="block w-28 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                  value={editForm.is_active ? "true" : "false"}
+                  onChange={(e) =>
+                    setEditForm((f) => ({
+                      ...f,
+                      is_active: e.target.value === "true",
+                    }))
+                  }
+                >
+                  <option value="true">Active</option>
+                  <option value="false">Inactive</option>
+                </select>
+              ) : (
+                <span
+                  className={`px-2 py-1 rounded-full text-xs font-medium ${
+                    company.is_active
+                      ? "bg-green-100 text-green-700"
+                      : "bg-gray-200 text-gray-600"
+                  }`}
+                >
+                  {company.is_active ? "Active" : "Inactive"}
+                </span>
+              )}
+            </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-x-40 gap-y-8 mb-4">
             <div className="flex items-center gap-2">
               <span className="text-lg">🏭</span>
               <span className={labelClass}>Industry:</span>
@@ -2162,6 +2285,7 @@ function CompanyDetails() {
               <span className={labelClass}>EMR:</span>
               <span className="ml-1 text-slate-800">{company.emr || "—"}</span>
             </div>
+            <div></div>
             <div className="flex items-center gap-2">
               <span className="text-lg">📍</span>
               <span className={labelClass}>Address:</span>
@@ -2170,12 +2294,25 @@ function CompanyDetails() {
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-lg">📅</span>
-              <span className={labelClass}>Created At:</span>
+              <span className={labelClass + " whitespace-nowrap"}>
+                Created At:
+              </span>
               <span className="ml-1 text-slate-800">
                 {company.created_at
                   ? new Date(company.created_at).toLocaleDateString()
                   : "—"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className={labelClass}>Active:</span>
+              <span
+                className={`px-2 py-1 rounded-full text-xs font-medium ${
+                  company.is_active
+                    ? "bg-green-100 text-green-700"
+                    : "bg-gray-200 text-gray-600"
+                }`}
+              >
+                {company.is_active ? "Active" : "Inactive"}
               </span>
             </div>
           </div>
@@ -2197,7 +2334,10 @@ function CompanyDetails() {
                         "Content-Type": "application/json",
                         Authorization: `Bearer ${getToken()}`,
                       },
-                      body: JSON.stringify(editForm),
+                      body: JSON.stringify({
+                        ...editForm,
+                        is_active: editForm.is_active,
+                      }),
                     }
                   );
                   if (!res.ok) throw new Error("Failed to update company");
