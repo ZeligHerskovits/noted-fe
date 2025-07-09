@@ -21,9 +21,12 @@ import {
   ChevronDoubleLeftIcon,
   ChevronDoubleRightIcon,
   BuildingOffice2Icon,
+  DocumentTextIcon,
 } from "@heroicons/react/24/outline";
 import Layout from "./Layout";
 import Patients from "./Patients";
+import EMRTypes from "./EMRTypes";
+import EMRTypeDetails from "./EMRTypeDetails";
 import { getOrCreateDeviceId } from "./utils";
 
 const industryOptions = [
@@ -1036,7 +1039,7 @@ const ResetPassword = () => {
 function setToken(token) {
   localStorage.setItem("token", token);
 }
-function getToken() {
+export function getToken() {
   return localStorage.getItem("token");
 }
 
@@ -2509,6 +2512,26 @@ function App() {
                     Reports content goes here.
                   </div>
                 </div>
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/emr-types"
+          element={
+            <PrivateRoute>
+              <Layout pageTitle="EMR Types">
+                <EMRTypes />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/emr-types/:id"
+          element={
+            <PrivateRoute>
+              <Layout pageTitle="EMR Type Details">
+                <EMRTypeDetails />
               </Layout>
             </PrivateRoute>
           }

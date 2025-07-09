@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { HomeIcon, UsersIcon, UserIcon, ClipboardIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, BuildingOffice2Icon } from '@heroicons/react/24/outline';
+import { HomeIcon, UsersIcon, UserIcon, ClipboardIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, BuildingOffice2Icon, DocumentTextIcon } from '@heroicons/react/24/outline';
 import { useAuth } from './App.js';
 
 const menu = [
@@ -9,6 +9,7 @@ const menu = [
   { to: '/users', label: 'Users', icon: UserIcon },
   { to: '/companies', label: 'Companies', icon: BuildingOffice2Icon },
   { to: '/reports', label: 'Reports', icon: ClipboardIcon },
+  { to: '/emr-types', label: 'EMR Types', icon: DocumentTextIcon },
 ];
 
 const Layout = ({ children, pageTitle }) => {
