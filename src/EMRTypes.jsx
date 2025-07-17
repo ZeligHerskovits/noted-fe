@@ -32,6 +32,8 @@ const EMRTypes = () => {
   const [emrTypeToDelete, setEmrTypeToDelete] = useState(null);
   // Add keptFiles state for edit mode
   const [keptFiles, setKeptFiles] = useState([]);
+  // Add originalFiles state to track what files were there initially
+  const [originalFiles, setOriginalFiles] = useState([]);
 
   // Fetch EMR Types
   const fetchEmrTypes = async () => {
@@ -122,9 +124,12 @@ const EMRTypes = () => {
       formDataToSend.append("session_type", formData.session_type);
       formDataToSend.append("documentation_methods", formData.documentation_methods);
       
-      formData.files.forEach((file, index) => {
-        formDataToSend.append(`files`, file);
-      });
+      // For create
+      if (formData.files.length > 0) {
+        formData.files.forEach((file, index) => {
+          formDataToSend.append(`files`, file);
+        });
+      }
 
       const response = await fetch(`${environment.apiUrl}/emr-types/`, {
         method: "POST",
@@ -164,14 +169,21 @@ const EMRTypes = () => {
       formDataToSend.append("name", formData.name);
       formDataToSend.append("session_type", formData.session_type);
       formDataToSend.append("documentation_methods", formData.documentation_methods);
-      // Append kept existing files as JSON (if backend expects them as JSON)
-      if (keptFiles.length > 0) {
-        formDataToSend.append("kept_files", JSON.stringify(keptFiles));
+      
+      // Check if any files were removed by comparing keptFiles with originalFiles
+      const filesWereRemoved = keptFiles.length < originalFiles.length;
+      
+      // Only send clear_files: true if files were actually removed
+      if (filesWereRemoved) {
+        formDataToSend.append("clear_files", "true");
       }
-      // Append new files
-      formData.files.forEach((file) => {
-        formDataToSend.append("files", file);
-      });
+      
+      // Only send new files if user added them
+      if (formData.files.length > 0) {
+        formData.files.forEach((file) => {
+          formDataToSend.append("files", file);
+        });
+      }
 
       const response = await fetch(`${environment.apiUrl}/emr-types/${selectedEmrType.id}`, {
         method: "PUT",
@@ -186,6 +198,7 @@ const EMRTypes = () => {
         setSelectedEmrType(null);
         setFormData({ name: "", session_type: "", documentation_methods: "", files: [] });
         setKeptFiles([]);
+        setOriginalFiles([]);
         fetchEmrTypes();
       } else {
         const data = await response.json();
@@ -234,7 +247,9 @@ const EMRTypes = () => {
       documentation_methods: emrType.documentation_methods || "",
       files: [],
     });
-    setKeptFiles(emrType.files ? [...emrType.files] : []);
+    const files = emrType.files ? [...emrType.files] : [];
+    setKeptFiles(files);
+    setOriginalFiles(files); // Store original files to compare later
     setShowEditModal(true);
   };
 
@@ -247,6 +262,8 @@ const EMRTypes = () => {
   const resetForm = () => {
     setFormData({ name: "", session_type: "", documentation_methods: "", files: [] });
     setFormError("");
+    setKeptFiles([]);
+    setOriginalFiles([]);
   };
 
   if (loading) {
