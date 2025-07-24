@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { environment } from "./environment";
 import { getToken } from "./App";
-import { ArrowLeftIcon, PaperClipIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, PaperClipIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import ReactJson from "react-json-view";
 
 const EMRTypeDetails = () => {
@@ -28,6 +28,13 @@ const EMRTypeDetails = () => {
   const [finalizeLoading, setFinalizeLoading] = useState(false);
   const [finalizeError, setFinalizeError] = useState("");
   const [showFinalizeErrorModal, setShowFinalizeErrorModal] = useState(false);
+  
+  // Add state for instruction modal
+  const [showInstructionModal, setShowInstructionModal] = useState(false);
+  const [editingInstruction, setEditingInstruction] = useState("");
+  const [editingIndex, setEditingIndex] = useState(null);
+  const [editingKey, setEditingKey] = useState("");
+  const [savingModalInstruction, setSavingModalInstruction] = useState(false);
 
   useEffect(() => {
     const fetchEmrType = async () => {
@@ -281,6 +288,63 @@ const EMRTypeDetails = () => {
     }
   };
 
+  // Function to open instruction modal
+  const openInstructionModal = (index, key, currentInstructions) => {
+    setEditingIndex(index);
+    setEditingKey(key);
+    setEditingInstruction(currentInstructions || "");
+    setShowInstructionModal(true);
+  };
+
+  // Function to save instruction from modal
+  const saveModalInstruction = async () => {
+    setSavingModalInstruction(true);
+    try {
+      const response = await fetch(`${environment.apiUrl}/emr-types/${id}/instructions`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          key: editingKey,
+          instructions: editingInstruction
+        }),
+      });
+      
+      if (response.ok) {
+        // Auto-call GET to refresh instructions
+        const getResponse = await fetch(`${environment.apiUrl}/emr-types/${id}/results?instructions_only=true`, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
+        });
+        
+        if (getResponse.ok) {
+          const updatedData = await getResponse.json();
+          // Update the analysis results with new instructions
+          const updatedResults = analysisResults.map(result => {
+            const updated = updatedData.find(item => item.key === result.key);
+            return updated ? { ...result, instructions: updated.instructions } : result;
+          });
+          setAnalysisResults(updatedResults);
+        }
+        
+        // Close the modal
+        setShowInstructionModal(false);
+        setEditingInstruction("");
+        setEditingIndex(null);
+        setEditingKey("");
+      } else {
+        console.error("Failed to save instructions");
+      }
+    } catch (err) {
+      console.error("Error saving instructions:", err);
+    } finally {
+      setSavingModalInstruction(false);
+    }
+  };
+
   if (loading) {
     return <div className="text-center text-slate-500 py-12">Loading EMR type...</div>;
   }
@@ -448,111 +512,25 @@ const EMRTypeDetails = () => {
                           </td>
                           <td className="px-4 py-4 text-sm text-slate-700">
                             <div className="relative">
-                              {!openPanels[index] ? (
-                                <div className="flex items-center justify-between p-3 border border-slate-300 rounded-lg bg-slate-50 h-12">
-                                  <span className={`text-sm truncate flex-1 mr-2 ${item.instructions ? 'text-slate-600' : 'text-gray-400'}`} style={{ color: item.instructions ? '' : '#9CA3AF' }}>
-                                    {item.instructions ? 
-                                      (item.instructions.length > 25 ? 
-                                        item.instructions.substring(0, 25) + "..." : 
-                                        item.instructions
-                                      ) : 
-                                      "Enter instructions for this field..."
-                                    }
-                                  </span>
-                                  <button
-                                    className="ml-2 p-1 text-slate-400 hover:text-slate-600"
-                                    onClick={() => {
-                                      const newOpenPanels = { ...openPanels };
-                                      newOpenPanels[index] = true;
-                                      setOpenPanels(newOpenPanels);
-                                    }}
-                                  >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                    </svg>
-                                  </button>
-                                </div>
-                              ) : (
-                                <div className="border border-slate-300 rounded-lg p-3 bg-white">
-          <textarea
-                                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none mb-3"
-                                    style={{ '--tw-placeholder-color': '#9CA3AF' }}
-                                    placeholder="Enter instructions for this field..."
-                                    rows="3"
-                                    defaultValue={item.instructions || ""}
-                                    data-index={index}
-                                  />
-                                  <div className="flex items-center justify-end gap-2">
-                                    <button
-                                      className="p-1 text-green-600 hover:text-green-700"
-                                      onClick={async () => {
-                                        try {
-                                          // Get the instructions from textarea
-                                          const textarea = document.querySelector(`textarea[data-index="${index}"]`);
-                                          const instructions = textarea ? textarea.value : "";
-                                          
-                                          // PUT to save instructions
-                                          const response = await fetch(`${environment.apiUrl}/emr-types/${id}/instructions`, {
-                                            method: "PUT",
-                                            headers: {
-                                              "Content-Type": "application/json",
-                                              Authorization: `Bearer ${getToken()}`,
-                                            },
-                                            body: JSON.stringify({
-                                              key: item.key,
-                                              instructions: instructions
-                                            }),
-                                          });
-                                          
-                                          if (response.ok) {
-                                            // Auto-call GET to refresh instructions
-                                            const getResponse = await fetch(`${environment.apiUrl}/emr-types/${id}/results?instructions_only=true`, {
-                                              headers: {
-                                                Authorization: `Bearer ${getToken()}`,
-                                              },
-                                            });
-                                            
-                                            if (getResponse.ok) {
-                                              const updatedData = await getResponse.json();
-                                              // Update the analysis results with new instructions
-                                              const updatedResults = analysisResults.map(result => {
-                                                const updated = updatedData.find(item => item.key === result.key);
-                                                return updated ? { ...result, instructions: updated.instructions } : result;
-                                              });
-                                              setAnalysisResults(updatedResults);
-                                            }
-                                            
-                                            // Close the panel
-                                            const newOpenPanels = { ...openPanels };
-                                            newOpenPanels[index] = false;
-                                            setOpenPanels(newOpenPanels);
-                                          } else {
-                                            console.error("Failed to save instructions");
-                                          }
-                                        } catch (err) {
-                                          console.error("Error saving instructions:", err);
-                                        }
-                                      }}
-                                    >
-                                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                      </svg>
-                                    </button>
-                                    <button
-                                      className="p-1 text-slate-400 hover:text-slate-600"
-                                      onClick={() => {
-                                        const newOpenPanels = { ...openPanels };
-                                        newOpenPanels[index] = false;
-                                        setOpenPanels(newOpenPanels);
-                                      }}
-                                    >
-                                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                      </svg>
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
+                              <div className="flex items-center justify-between p-3 border border-slate-300 rounded-lg bg-slate-50 h-12">
+                                <span className={`text-sm truncate flex-1 mr-2 ${item.instructions ? 'text-slate-600' : 'text-gray-400'}`} style={{ color: item.instructions ? '' : '#9CA3AF' }}>
+                                  {item.instructions ? 
+                                    (item.instructions.length > 25 ? 
+                                      item.instructions.substring(0, 25) + "..." : 
+                                      item.instructions
+                                    ) : 
+                                    "Enter instructions for this field..."
+                                  }
+                                </span>
+                                <button
+                                  className="ml-2 p-1 text-slate-400 hover:text-slate-600"
+                                  onClick={() => openInstructionModal(index, item.key, item.instructions)}
+                                >
+                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                  </svg>
+                                </button>
+                              </div>
                             </div>
                           </td>
                         </tr>
@@ -700,6 +678,78 @@ const EMRTypeDetails = () => {
                 className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {/* Instruction Modal */}
+      {showInstructionModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl p-6 w-full max-w-2xl mx-4 max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-slate-800">Edit Instructions</h2>
+              <button
+                onClick={() => {
+                  setShowInstructionModal(false);
+                  setEditingInstruction("");
+                  setEditingIndex(null);
+                  setEditingKey("");
+                }}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <XMarkIcon className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-slate-700 mb-2">
+                Instructions for: <span className="font-semibold">{editingKey}</span>
+              </label>
+              <textarea
+                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none"
+                placeholder="Enter instructions for this field..."
+                rows="12"
+                value={editingInstruction}
+                onChange={(e) => setEditingInstruction(e.target.value)}
+                style={{ '--tw-placeholder-color': '#9CA3AF' }}
+              />
+            </div>
+            
+            <div className="flex items-center justify-end gap-3">
+              <button
+                onClick={() => {
+                  setShowInstructionModal(false);
+                  setEditingInstruction("");
+                  setEditingIndex(null);
+                  setEditingKey("");
+                }}
+                className="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveModalInstruction}
+                disabled={savingModalInstruction}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+              >
+                {savingModalInstruction ? (
+                  <>
+                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    Save
+                  </>
+                )}
               </button>
             </div>
           </div>
