@@ -35,6 +35,12 @@ const EMRTypeDetails = () => {
   const [editingIndex, setEditingIndex] = useState(null);
   const [editingKey, setEditingKey] = useState("");
   const [savingModalInstruction, setSavingModalInstruction] = useState(false);
+  
+  // Add state for filtering analysis results
+  const [filterText, setFilterText] = useState("");
+  
+  // Add state for status dropdown
+  const [editingStatusIndex, setEditingStatusIndex] = useState(null);
 
   useEffect(() => {
     const fetchEmrType = async () => {
@@ -142,6 +148,18 @@ const EMRTypeDetails = () => {
         
         // Step 2: GET results after analysis is complete
         await fetchResults();
+        
+        // Step 3: Refresh EMR type data to get updated status
+        const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
+        });
+        
+        if (updatedResponse.ok) {
+          const updatedData = await updatedResponse.json();
+          setEmrType(updatedData);
+        }
       } else {
         const data = await analyzeResponse.json().catch(() => ({}));
         setAnalyzeError(data.detail || "Failed to start analysis.");
@@ -206,6 +224,18 @@ const EMRTypeDetails = () => {
         } else {
           const resultsError = await resultsResponse.json().catch(() => ({}));
           setReportError(resultsError.detail || "Failed to fetch response.");
+        }
+        
+        // Step 3: Refresh EMR type data to get updated status
+        const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
+        });
+        
+        if (updatedResponse.ok) {
+          const updatedData = await updatedResponse.json();
+          setEmrType(updatedData);
         }
       } else {
         const data = await response.json().catch(() => ({}));
@@ -277,6 +307,18 @@ const EMRTypeDetails = () => {
       });
       if (response.ok) {
         setOriginalInstruction(instruction);
+        
+        // Refresh EMR type data to get updated status
+        const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
+        });
+        
+        if (updatedResponse.ok) {
+          const updatedData = await updatedResponse.json();
+          setEmrType(updatedData);
+        }
       } else {
         const data = await response.json().catch(() => ({}));
         setSaveError(data.detail || "Failed to save instructions.");
@@ -295,6 +337,83 @@ const EMRTypeDetails = () => {
     setEditingInstruction(currentInstructions || "");
     setShowInstructionModal(true);
   };
+
+  // Function to filter analysis results
+  const filteredAnalysisResults = analysisResults ? analysisResults.filter(item => {
+    if (!filterText) return true;
+    const searchText = filterText.toLowerCase();
+    return (
+      item.key?.toLowerCase().includes(searchText) ||
+      item.value?.toLowerCase().includes(searchText) ||
+      item.instructions?.toLowerCase().includes(searchText) ||
+      item.status?.toLowerCase().includes(searchText)
+    );
+  }) : [];
+  
+  // Function to handle status editing
+  const handleStatusClick = (index) => {
+    setEditingStatusIndex(editingStatusIndex === index ? null : index);
+  };
+  
+  // Function to select status option
+  const selectStatus = async (index, newStatus) => {
+    try {
+      const item = filteredAnalysisResults[index];
+      const response = await fetch(`${environment.apiUrl}/emr-types/${id}/status`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          key: item.key,
+          status: newStatus
+        }),
+      });
+      
+      if (response.ok) {
+        // Update the local state to reflect the change
+        const updatedResults = analysisResults.map((result, i) => {
+          if (result.key === item.key) {
+            return { ...result, status: newStatus };
+          }
+          return result;
+        });
+        setAnalysisResults(updatedResults);
+        console.log(`Status updated successfully for ${item.key} to: ${newStatus}`);
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        console.error("Failed to update status:", errorData);
+        // You could add error handling here (show a toast notification, etc.)
+      }
+    } catch (err) {
+      console.error("Network error updating status:", err);
+      // You could add error handling here (show a toast notification, etc.)
+    } finally {
+      setEditingStatusIndex(null);
+    }
+  };
+  
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      // Don't close if clicking on the status button itself
+      if (event.target.closest('.status-button')) {
+        return;
+      }
+      
+      if (editingStatusIndex !== null) {
+        setEditingStatusIndex(null);
+      }
+    };
+    
+    document.addEventListener('click', handleClickOutside);
+    return () => {
+      document.removeEventListener('click', handleClickOutside);
+    };
+  }, [editingStatusIndex]);
+  
+
 
   // Function to save instruction from modal
   const saveModalInstruction = async () => {
@@ -328,6 +447,18 @@ const EMRTypeDetails = () => {
             return updated ? { ...result, instructions: updated.instructions } : result;
           });
           setAnalysisResults(updatedResults);
+        }
+        
+        // Refresh EMR type data to get updated status
+        const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
+        });
+        
+        if (updatedResponse.ok) {
+          const updatedData = await updatedResponse.json();
+          setEmrType(updatedData);
         }
         
         // Close the modal
@@ -474,7 +605,7 @@ const EMRTypeDetails = () => {
         </div>
         
         {/* Main content: Analysis Results only */}
-        <div className="flex flex-col h-full max-w-2xl">
+        <div className="flex flex-col h-full max-w-4xl">
           {analyzeError && (
             <div className="text-red-600 text-sm mb-4">{analyzeError}</div>
           )}
@@ -485,25 +616,52 @@ const EMRTypeDetails = () => {
           {/* Analysis Results Section */}
           {analysisResults && (
             <div className="mb-4">
-              <h3 className="text-lg font-semibold text-slate-700 mb-3">Analysis Results</h3>
-              <div className="bg-white border border-slate-200 rounded-lg">
-                                  <table className="w-full divide-y divide-slate-200">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-lg font-semibold text-slate-700">Analysis Results</h3>
+                <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="Filter results..."
+                      value={filterText}
+                      onChange={(e) => setFilterText(e.target.value)}
+                      className="pl-8 pr-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                    <svg className="absolute left-2.5 top-2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  </div>
+                  {filterText && (
+                    <button
+                      onClick={() => setFilterText("")}
+                      className="text-slate-400 hover:text-slate-600 p-1"
+                    >
+                      <XMarkIcon className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+                            <div className="bg-white border border-slate-200 rounded-lg">
+                  <table className="w-full divide-y divide-slate-200 border-r border-slate-200">
                     <thead className="bg-slate-50">
                       <tr>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-1/4">
+                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-1/5">
                           Key
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-1/3">
+                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-2/5">
                           Value
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-2/5">
                           Instructions
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-32">
+                          Status
                         </th>
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-slate-200">
-                      {analysisResults.map((item, index) => (
-                        <tr key={index} className="hover:bg-slate-50">
+                      {filteredAnalysisResults.map((item, index) => (
+                        <tr key={index} className={`hover:bg-slate-50 ${editingStatusIndex === index ? 'relative z-30' : ''}`}>
                           <td className="px-4 py-4 whitespace-nowrap text-sm font-medium text-slate-900">
                             {item.key}
                           </td>
@@ -531,6 +689,60 @@ const EMRTypeDetails = () => {
                                   </svg>
                                 </button>
                               </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 whitespace-nowrap text-sm">
+                            <div className="relative z-20">
+                              <button
+                                onClick={() => handleStatusClick(index)}
+                                className={`status-button inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer hover:opacity-80 transition-opacity ${
+                                  (item.status || '').toLowerCase() === 'found' ? 'bg-green-100 text-green-800 border border-green-300' :
+                                  (item.status || '').toLowerCase() === 'not found' ? 'bg-purple-100 text-purple-800 border border-purple-300' :
+                                  (item.status || '').toLowerCase() === 'ignore' ? 'bg-red-100 text-red-800 border border-red-300' :
+                                  'bg-gray-100 text-gray-800 border border-gray-300'
+                                }`}
+                              >
+                                {(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not Found' : 
+                               (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
+                                <svg className="ml-1 w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                </svg>
+                              </button>
+                              
+                              {/* Dropdown Menu */}
+                              {editingStatusIndex === index && (
+                                <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-[9999] min-w-32">
+                                  <div className="py-1">
+                                    <button
+                                      onClick={() => selectStatus(index, 'found')}
+                                      className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                                        (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'found' ? 'bg-green-50' : ''
+                                      }`}
+                                    >
+                                      <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                                      Found
+                                    </button>
+                                    <button
+                                      onClick={() => selectStatus(index, 'not found')}
+                                      className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                                        (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'bg-purple-50' : ''
+                                      }`}
+                                    >
+                                      <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
+                                      Not Found
+                                    </button>
+                                    <button
+                                      onClick={() => selectStatus(index, 'ignore')}
+                                      className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                                        (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'ignore' ? 'bg-red-50' : ''
+                                      }`}
+                                    >
+                                      <span className="w-2 h-2 bg-red-500 rounded-full"></span>
+                                      Ignore
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           </td>
                         </tr>
