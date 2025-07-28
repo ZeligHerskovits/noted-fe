@@ -695,16 +695,20 @@ const EMRTypeDetails = () => {
                             <div className="relative z-20">
                               <button
                                 onClick={() => handleStatusClick(index)}
-                                className={`status-button inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer hover:opacity-80 transition-opacity ${
+                                className={`status-button inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer hover:opacity-80 transition-opacity max-w-20 ${
                                   (item.status || '').toLowerCase() === 'found' ? 'bg-green-100 text-green-800 border border-green-300' :
-                                  (item.status || '').toLowerCase() === 'not found' ? 'bg-purple-100 text-purple-800 border border-purple-300' :
-                                  (item.status || '').toLowerCase() === 'ignore' ? 'bg-red-100 text-red-800 border border-red-300' :
+                                  (item.status || '').toLowerCase() === 'not found' ? 'bg-red-100 text-red-800 border border-red-300' :
+                                  (item.status || '').toLowerCase() === 'ignore' ? 'bg-gray-100 text-gray-800 border border-gray-300' :
                                   'bg-gray-100 text-gray-800 border border-gray-300'
                                 }`}
-                              >
-                                {(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not Found' : 
+                                title={(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not Found' : 
                                (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
-                                <svg className="ml-1 w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              >
+                                <span className="truncate">
+                                  {(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not F...' : 
+                                 (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
+                                </span>
+                                <svg className="ml-1 w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                                 </svg>
                               </button>
@@ -725,19 +729,19 @@ const EMRTypeDetails = () => {
                                     <button
                                       onClick={() => selectStatus(index, 'not found')}
                                       className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                        (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'bg-purple-50' : ''
+                                        (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'bg-red-50' : ''
                                       }`}
                                     >
-                                      <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
+                                      <span className="w-2 h-2 bg-red-500 rounded-full"></span>
                                       Not Found
                                     </button>
                                     <button
                                       onClick={() => selectStatus(index, 'ignore')}
                                       className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                        (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'ignore' ? 'bg-red-50' : ''
+                                        (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'ignore' ? 'bg-gray-50' : ''
                                       }`}
                                     >
-                                      <span className="w-2 h-2 bg-red-500 rounded-full"></span>
+                                      <span className="w-2 h-2 bg-gray-500 rounded-full"></span>
                                       Ignore
                                     </button>
                                   </div>

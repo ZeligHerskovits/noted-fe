@@ -56,6 +56,9 @@ const Layout = ({ children, pageTitle }) => {
             if (item.label === 'Companies') {
               return user && user.role_id === 3;
             }
+            if (item.label === 'EMR Types') {
+              return user && user.role_id === 3; // Only super admin (role_id === 3) can see EMR Types
+            }
             return true;
           }).map(({ to, label, icon: Icon }) => (
             <Link
