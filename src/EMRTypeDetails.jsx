@@ -41,6 +41,15 @@ const EMRTypeDetails = () => {
   
   // Add state for status dropdown
   const [editingStatusIndex, setEditingStatusIndex] = useState(null);
+  
+  // Add state for status filter
+  const [statusFilter, setStatusFilter] = useState("");
+  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
+  
+  // Add state for row selection
+  const [selectedRows, setSelectedRows] = useState(new Set());
+  const [selectAll, setSelectAll] = useState(false);
+  const [showSuccessMessage, setShowSuccessMessage] = useState(false);
 
   useEffect(() => {
     const fetchEmrType = async () => {
@@ -340,14 +349,25 @@ const EMRTypeDetails = () => {
 
   // Function to filter analysis results
   const filteredAnalysisResults = analysisResults ? analysisResults.filter(item => {
-    if (!filterText) return true;
-    const searchText = filterText.toLowerCase();
-    return (
-      item.key?.toLowerCase().includes(searchText) ||
-      item.value?.toLowerCase().includes(searchText) ||
-      item.instructions?.toLowerCase().includes(searchText) ||
-      item.status?.toLowerCase().includes(searchText)
-    );
+    // Text filter
+    if (filterText) {
+      const searchText = filterText.toLowerCase();
+      const matchesText = (
+        item.key?.toLowerCase().includes(searchText) ||
+        item.value?.toLowerCase().includes(searchText) ||
+        item.instructions?.toLowerCase().includes(searchText) ||
+        item.status?.toLowerCase().includes(searchText)
+      );
+      if (!matchesText) return false;
+    }
+    
+    // Status filter
+    if (statusFilter) {
+      const currentStatus = (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase();
+      if (currentStatus !== statusFilter.toLowerCase()) return false;
+    }
+    
+    return true;
   }) : [];
   
   // Function to handle status editing
@@ -372,25 +392,99 @@ const EMRTypeDetails = () => {
       });
       
       if (response.ok) {
-        // Update the local state to reflect the change
-        const updatedResults = analysisResults.map((result, i) => {
-          if (result.key === item.key) {
-            return { ...result, status: newStatus };
-          }
-          return result;
+        // Refresh the analysis results to get updated data
+        const getResponse = await fetch(`${environment.apiUrl}/emr-types/${id}/results`, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
         });
-        setAnalysisResults(updatedResults);
-        console.log(`Status updated successfully for ${item.key} to: ${newStatus}`);
+        
+        if (getResponse.ok) {
+          const updatedData = await getResponse.json();
+          setAnalysisResults(updatedData);
+          console.log(`Status updated successfully for ${item.key} to: ${newStatus}`);
+          
+          // Show success message
+          setShowSuccessMessage(true);
+          setTimeout(() => setShowSuccessMessage(false), 3000);
+        }
       } else {
         const errorData = await response.json().catch(() => ({}));
         console.error("Failed to update status:", errorData);
-        // You could add error handling here (show a toast notification, etc.)
       }
     } catch (err) {
       console.error("Network error updating status:", err);
-      // You could add error handling here (show a toast notification, etc.)
     } finally {
       setEditingStatusIndex(null);
+    }
+  };
+
+  // Handle row selection
+  const handleRowSelect = (index) => {
+    const newSelectedRows = new Set(selectedRows);
+    if (newSelectedRows.has(index)) {
+      newSelectedRows.delete(index);
+    } else {
+      newSelectedRows.add(index);
+    }
+    setSelectedRows(newSelectedRows);
+    setSelectAll(newSelectedRows.size === filteredAnalysisResults.length);
+  };
+
+  // Handle select all
+  const handleSelectAll = () => {
+    if (selectAll) {
+      setSelectedRows(new Set());
+      setSelectAll(false);
+    } else {
+      const allIndices = new Set(filteredAnalysisResults.map((_, index) => index));
+      setSelectedRows(allIndices);
+      setSelectAll(true);
+    }
+  };
+
+  // Bulk update status
+  const handleBulkStatusUpdate = async (newStatus) => {
+    try {
+      const selectedItems = Array.from(selectedRows).map(index => filteredAnalysisResults[index]);
+      
+      // Update each selected item
+      for (const item of selectedItems) {
+        const response = await fetch(`${environment.apiUrl}/emr-types/${id}/status`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${getToken()}`,
+          },
+          body: JSON.stringify({
+            key: item.key,
+            status: newStatus
+          }),
+        });
+      }
+      
+      // Refresh the analysis results to get updated data
+      const getResponse = await fetch(`${environment.apiUrl}/emr-types/${id}/results`, {
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
+      
+              if (getResponse.ok) {
+          const updatedData = await getResponse.json();
+          setAnalysisResults(updatedData);
+          
+          // Show success message
+          setShowSuccessMessage(true);
+          setTimeout(() => setShowSuccessMessage(false), 3000);
+        }
+      
+      // Clear selection after bulk update
+      setSelectedRows(new Set());
+      setSelectAll(false);
+      console.log(`Bulk status update completed for ${selectedItems.length} items to: ${newStatus}`);
+    } catch (err) {
+      console.error("Network error updating bulk status:", err);
     }
   };
   
@@ -402,8 +496,17 @@ const EMRTypeDetails = () => {
         return;
       }
       
+      // Don't close if clicking on the status filter button itself
+      if (event.target.closest('.status-filter-button')) {
+        return;
+      }
+      
       if (editingStatusIndex !== null) {
         setEditingStatusIndex(null);
+      }
+      
+      if (statusDropdownOpen) {
+        setStatusDropdownOpen(false);
       }
     };
     
@@ -411,7 +514,7 @@ const EMRTypeDetails = () => {
     return () => {
       document.removeEventListener('click', handleClickOutside);
     };
-  }, [editingStatusIndex]);
+  }, [editingStatusIndex, statusDropdownOpen]);
   
 
 
@@ -615,9 +718,30 @@ const EMRTypeDetails = () => {
           
           {/* Analysis Results Section */}
           {analysisResults && (
-            <div className="mb-4">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-lg font-semibold text-slate-700">Analysis Results</h3>
+                          <div className="mb-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-4">
+                    <h3 className="text-lg font-semibold text-slate-700">Analysis Results</h3>
+                    {selectedRows.size > 0 && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-slate-600 bg-slate-100 px-2 py-1 rounded">
+                          {selectedRows.size} selected
+                        </span>
+                        <button
+                          onClick={() => handleBulkStatusUpdate('confirmed')}
+                          className="px-3 py-1 text-xs bg-purple-100 text-purple-800 border border-purple-300 rounded-lg hover:bg-purple-200 transition-colors font-medium"
+                        >
+                          Mark Confirmed
+                        </button>
+                        <button
+                          onClick={() => handleBulkStatusUpdate('ignore')}
+                          className="px-3 py-1 text-xs bg-gray-100 text-gray-800 border border-gray-300 rounded-lg hover:bg-gray-200 transition-colors font-medium"
+                        >
+                          Mark Ignore
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 <div className="flex items-center gap-2">
                   <div className="relative">
                     <input
@@ -639,38 +763,145 @@ const EMRTypeDetails = () => {
                       <XMarkIcon className="w-4 h-4" />
                     </button>
                   )}
+                  <div className="relative">
+                    <button
+                      onClick={() => setStatusDropdownOpen(!statusDropdownOpen)}
+                      className={`status-filter-button pl-2 pr-2 py-1.5 text-xs border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer w-20 flex items-center justify-between ${
+                        statusFilter === 'found' ? 'bg-green-50 border-green-300 hover:bg-green-100' :
+                        statusFilter === 'not found' ? 'bg-red-50 border-red-300 hover:bg-red-100' :
+                        statusFilter === 'ignore' ? 'bg-gray-50 border-gray-300 hover:bg-gray-100' :
+                        statusFilter === 'confirmed' ? 'bg-purple-50 border-purple-300 hover:bg-purple-100' :
+                        'bg-slate-50 border-slate-300 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className={`truncate flex-1 mr-1 text-left ${
+                        statusFilter === 'found' ? 'text-green-800' :
+                        statusFilter === 'not found' ? 'text-red-800' :
+                        statusFilter === 'ignore' ? 'text-gray-800' :
+                        statusFilter === 'confirmed' ? 'text-purple-800' :
+                        'text-slate-700'
+                      }`}>
+                        {statusFilter === 'found' ? 'Found' :
+                         statusFilter === 'not found' ? 'Not Found' :
+                         statusFilter === 'ignore' ? 'Ignore' :
+                         statusFilter === 'confirmed' ? 'Confirmed' :
+                         'All'}
+                      </span>
+                      <svg className="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </button>
+                    {statusDropdownOpen && (
+                      <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-50 min-w-32">
+                        <div className="py-1">
+                          <button
+                            onClick={() => { setStatusFilter(""); setStatusDropdownOpen(false); }}
+                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                              !statusFilter ? 'bg-blue-50' : ''
+                            }`}
+                          >
+                            All
+                          </button>
+                          <button
+                            onClick={() => { setStatusFilter("found"); setStatusDropdownOpen(false); }}
+                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                              statusFilter === 'found' ? 'bg-green-50' : ''
+                            }`}
+                          >
+                            <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                            Found
+                          </button>
+                          <button
+                            onClick={() => { setStatusFilter("not found"); setStatusDropdownOpen(false); }}
+                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                              statusFilter === 'not found' ? 'bg-red-50' : ''
+                            }`}
+                          >
+                            <span className="w-2 h-2 bg-red-500 rounded-full flex-shrink-0"></span>
+                            <span className="whitespace-nowrap">Not Found</span>
+                          </button>
+                          <button
+                            onClick={() => { setStatusFilter("ignore"); setStatusDropdownOpen(false); }}
+                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                              statusFilter === 'ignore' ? 'bg-gray-50' : ''
+                            }`}
+                          >
+                            <span className="w-2 h-2 bg-gray-500 rounded-full"></span>
+                            Ignore
+                          </button>
+                          <button
+                            onClick={() => { setStatusFilter("confirmed"); setStatusDropdownOpen(false); }}
+                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                              statusFilter === 'confirmed' ? 'bg-purple-50' : ''
+                            }`}
+                          >
+                            <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
+                            Confirmed
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
-                            <div className="bg-white border border-slate-200 rounded-lg">
+                            {/* Success Message */}
+        {showSuccessMessage && (
+          <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
+            <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+            </svg>
+            <span className="text-sm font-medium text-green-700">Status updated successfully!</span>
+          </div>
+        )}
+        
+        <div className="bg-white border border-slate-200 rounded-lg">
                   <table className="w-full divide-y divide-slate-200 border-r border-slate-200">
                     <thead className="bg-slate-50">
                       <tr>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-1/5">
+                        <th className="px-4 py-3 text-center text-xs font-medium text-slate-500 uppercase tracking-wider w-12">
+                          <input
+                            type="checkbox"
+                            checked={selectAll}
+                            onChange={handleSelectAll}
+                            className="w-4 h-4 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 focus:ring-2 cursor-pointer"
+                          />
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-1/6">
                           Key
                         </th>
                         <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-2/5">
                           Value
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-2/5">
+                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-1/3">
                           Instructions
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-32">
-                          Status
-                        </th>
+                                                  <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-32">
+                           Status
+                          </th>
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-slate-200">
-                      {filteredAnalysisResults.map((item, index) => (
-                        <tr key={index} className={`hover:bg-slate-50 ${editingStatusIndex === index ? 'relative z-30' : ''}`}>
-                          <td className="px-4 py-4 whitespace-nowrap text-sm font-medium text-slate-900">
-                            {item.key}
+                                              {filteredAnalysisResults.map((item, index) => (
+                          <tr key={index} className={`hover:bg-slate-50 ${editingStatusIndex === index ? 'relative z-30' : ''}`}>
+                          <td className="px-4 py-3 text-center">
+                            <input
+                              type="checkbox"
+                              checked={selectedRows.has(index)}
+                              onChange={() => handleRowSelect(index)}
+                              className="w-4 h-4 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 focus:ring-2 cursor-pointer"
+                            />
                           </td>
-                          <td className="px-4 py-4 text-sm text-slate-700 break-words">
-                            {item.value}
+                          <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-slate-900 align-middle">
+                            {item.key.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ')}
                           </td>
-                          <td className="px-4 py-4 text-sm text-slate-700">
+                          <td className="px-4 py-3 text-sm text-slate-700 align-middle">
+                            <div className="break-words leading-tight">
+                              {item.value}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-slate-700 align-middle">
                             <div className="relative">
-                              <div className="flex items-center justify-between p-3 border border-slate-300 rounded-lg bg-slate-50 h-12">
+                              <div className="flex items-center justify-between p-2.5 border border-slate-300 rounded-lg bg-slate-50 h-11">
                                 <span className={`text-sm truncate flex-1 mr-2 ${item.instructions ? 'text-slate-600' : 'text-gray-400'}`} style={{ color: item.instructions ? '' : '#9CA3AF' }}>
                                   {item.instructions ? 
                                     (item.instructions.length > 25 ? 
@@ -691,7 +922,7 @@ const EMRTypeDetails = () => {
                               </div>
                             </div>
                           </td>
-                          <td className="px-4 py-4 whitespace-nowrap text-sm">
+                          <td className="px-4 py-3 whitespace-nowrap text-sm">
                             <div className="relative z-20">
                               <button
                                 onClick={() => handleStatusClick(index)}
@@ -699,13 +930,16 @@ const EMRTypeDetails = () => {
                                   (item.status || '').toLowerCase() === 'found' ? 'bg-green-100 text-green-800 border border-green-300' :
                                   (item.status || '').toLowerCase() === 'not found' ? 'bg-red-100 text-red-800 border border-red-300' :
                                   (item.status || '').toLowerCase() === 'ignore' ? 'bg-gray-100 text-gray-800 border border-gray-300' :
+                                  (item.status || '').toLowerCase() === 'confirmed' ? 'bg-purple-100 text-purple-800 border border-purple-300' :
                                   'bg-gray-100 text-gray-800 border border-gray-300'
                                 }`}
                                 title={(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not Found' : 
+                               (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Confirmed' :
                                (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
                               >
                                 <span className="truncate">
                                   {(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not F...' : 
+                                 (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Conf...' :
                                  (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
                                 </span>
                                 <svg className="ml-1 w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -743,6 +977,15 @@ const EMRTypeDetails = () => {
                                     >
                                       <span className="w-2 h-2 bg-gray-500 rounded-full"></span>
                                       Ignore
+                                    </button>
+                                    <button
+                                      onClick={() => selectStatus(index, 'confirmed')}
+                                      className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                                        (item.status || '').toLowerCase() === 'confirmed' ? 'bg-purple-50' : ''
+                                      }`}
+                                    >
+                                      <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
+                                      Confirmed
                                     </button>
                                   </div>
                                 </div>
