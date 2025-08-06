@@ -40,9 +40,6 @@ const EMRTypeDetails = () => {
   // Track if current user started the analysis
   const [userStartedAnalysis, setUserStartedAnalysis] = useState(false);
   
-  // Track if error is blocking type (409) vs non-blocking type (network error)
-  const [isBlockingError, setIsBlockingError] = useState(false);
-  
   // Add state for filtering analysis results
   const [filterText, setFilterText] = useState("");
   
@@ -253,30 +250,23 @@ const EMRTypeDetails = () => {
         }
       } else {
         const data = await analyzeResponse.json().catch(() => ({}));
-        const errorMessage = data.detail || "Failed to start analysis.";
-        setAnalyzeError(errorMessage);
-        
-        // Check if this is a blocking error (409 - already in progress)
-        if (errorMessage.includes("already in progress")) {
-          setIsBlockingError(true);
-          setAnalyzeProgress(null);
-          setUserStartedAnalysis(false); // Current user was not allowed to start
-          // Stop progress polling since analysis failed to start
-          if (progressInterval) {
-            clearInterval(progressInterval);
-            setProgressInterval(null);
-          }
-        } else {
-          // Non-blocking error (like network error) - continue with progress
-          setIsBlockingError(false);
-          // Keep userStartedAnalysis true so progress bar continues
+        setAnalyzeError(data.detail || "Failed to start analysis.");
+        setAnalyzeProgress(null);
+        setUserStartedAnalysis(false); // Current user was not allowed to start
+        // Stop progress polling since analysis failed to start
+        if (progressInterval) {
+          clearInterval(progressInterval);
+          setProgressInterval(null);
         }
       }
     } catch (err) {
       setAnalyzeError("Network error during analysis");
-      setIsBlockingError(false); // Network error is non-blocking
-      // Start progress polling even with network error - analysis might still be running on backend
-      startProgressPolling();
+      setAnalyzeProgress(null);
+      // Stop progress polling since analysis failed
+      if (progressInterval) {
+        clearInterval(progressInterval);
+        setProgressInterval(null);
+      }
     } finally {
       setAnalyzeLoading(false);
     }
@@ -315,13 +305,13 @@ const EMRTypeDetails = () => {
 
           // If analysis is complete, stop polling and show dropdown
           if (progressData.status === "completed" || progressData.progress >= 100) {
-            console.log("Analysis complete! userStartedAnalysis:", userStartedAnalysis, "isBlockingError:", isBlockingError);
+            console.log("Analysis complete! userStartedAnalysis:", userStartedAnalysis);
             clearInterval(interval);
             setProgressInterval(null);
             setAnalyzeProgress(null);
             
-            // Only show results if the current user started the analysis and no blocking error
-            if (userStartedAnalysis && !isBlockingError) {
+            // Only show results if the current user started the analysis
+            if (userStartedAnalysis) {
               console.log("Fetching chunks data for dropdown...");
               // Fetch chunks data to show in dropdown
               const chunksResponse = await fetch(`${environment.apiUrl}/emr-types/${id}?chunks_only=true`, {
@@ -333,6 +323,7 @@ const EMRTypeDetails = () => {
               if (chunksResponse.ok) {
                 const chunksData = await chunksResponse.json();
                 console.log("Chunks data received:", chunksData);
+                // Check if this is the chunks format or try different endpoint
                 if (chunksData.chunks_available && chunksData.all_chunks) {
                   console.log("Setting chunk response for dropdown");
                   setChunkResponse(chunksData);
@@ -340,7 +331,9 @@ const EMRTypeDetails = () => {
                   setSelectedChunks(new Set());
                   setAnalysisResults(null);
                 } else {
-                  console.log("No chunks available or all_chunks missing");
+                  console.log("Trying regular results endpoint instead...");
+                  // Try the regular results endpoint
+                  await fetchResults();
                 }
               } else {
                 console.log("Failed to fetch chunks data");
@@ -1053,7 +1046,7 @@ const EMRTypeDetails = () => {
           )}
           
           {/* Progress Bar Section */}
-          {analyzeProgress && (!analyzeError || !isBlockingError) && userStartedAnalysis && (
+          {analyzeProgress && !analyzeError && userStartedAnalysis && (
             <div className="mb-6 mt-8">
               {/* Progress Bar */}
               <div className="w-full bg-blue-200 rounded-full h-12 mb-3 border-2 border-blue-300 shadow-inner p-2 flex items-center">
