@@ -40,6 +40,9 @@ const EMRTypeDetails = () => {
   // Track if current user started the analysis
   const [userStartedAnalysis, setUserStartedAnalysis] = useState(false);
   
+  // Track if error is blocking type (409) vs non-blocking type (network error)
+  const [isBlockingError, setIsBlockingError] = useState(false);
+  
   // Add state for filtering analysis results
   const [filterText, setFilterText] = useState("");
   
@@ -250,23 +253,29 @@ const EMRTypeDetails = () => {
         }
       } else {
         const data = await analyzeResponse.json().catch(() => ({}));
-        setAnalyzeError(data.detail || "Failed to start analysis.");
-        setAnalyzeProgress(null);
-        setUserStartedAnalysis(false); // Current user was not allowed to start
-        // Stop progress polling since analysis failed to start
-        if (progressInterval) {
-          clearInterval(progressInterval);
-          setProgressInterval(null);
+        const errorMessage = data.detail || "Failed to start analysis.";
+        setAnalyzeError(errorMessage);
+        
+        // Check if this is a blocking error (409 - already in progress)
+        if (errorMessage.includes("already in progress")) {
+          setIsBlockingError(true);
+          setAnalyzeProgress(null);
+          setUserStartedAnalysis(false); // Current user was not allowed to start
+          // Stop progress polling since analysis failed to start
+          if (progressInterval) {
+            clearInterval(progressInterval);
+            setProgressInterval(null);
+          }
+        } else {
+          // Non-blocking error (like network error) - continue with progress
+          setIsBlockingError(false);
+          // Keep userStartedAnalysis true so progress bar continues
         }
       }
     } catch (err) {
       setAnalyzeError("Network error during analysis");
-      setAnalyzeProgress(null);
-      // Stop progress polling since analysis failed
-      if (progressInterval) {
-        clearInterval(progressInterval);
-        setProgressInterval(null);
-      }
+      setIsBlockingError(false); // Network error is non-blocking
+      // Don't stop progress polling for network errors - analysis might still be running
     } finally {
       setAnalyzeLoading(false);
     }
@@ -309,8 +318,8 @@ const EMRTypeDetails = () => {
             setProgressInterval(null);
             setAnalyzeProgress(null);
             
-            // Only show results if the current user started the analysis
-            if (userStartedAnalysis) {
+            // Only show results if the current user started the analysis and no blocking error
+            if (userStartedAnalysis && !isBlockingError) {
               // Fetch chunks data to show in dropdown
               const chunksResponse = await fetch(`${environment.apiUrl}/emr-types/${id}?chunks_only=true`, {
                 headers: {
@@ -1035,7 +1044,7 @@ const EMRTypeDetails = () => {
           )}
           
           {/* Progress Bar Section */}
-          {analyzeProgress && !analyzeError && userStartedAnalysis && (
+          {analyzeProgress && (!analyzeError || !isBlockingError) && userStartedAnalysis && (
             <div className="mb-6 mt-8">
               {/* Progress Bar */}
               <div className="w-full bg-blue-200 rounded-full h-12 mb-3 border-2 border-blue-300 shadow-inner p-2 flex items-center">
