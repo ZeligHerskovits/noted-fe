@@ -51,6 +51,20 @@ const EMRTypeDetails = () => {
   const [selectAll, setSelectAll] = useState(false);
   const [showSuccessMessage, setShowSuccessMessage] = useState(false);
 
+  // Add state for chunk-based response handling
+  const [chunkResponse, setChunkResponse] = useState(null);
+  const [selectedChunks, setSelectedChunks] = useState(new Set());
+  const [confirmLoading, setConfirmLoading] = useState(false);
+  const [confirmError, setConfirmError] = useState("");
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = React.useRef();
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteItem, setDeleteItem] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [showDeleteSuccess, setShowDeleteSuccess] = useState(false);
+  const [analyzeProgress, setAnalyzeProgress] = useState(null);
+  const [progressInterval, setProgressInterval] = useState(null);
+
   useEffect(() => {
     const fetchEmrType = async () => {
       setLoading(true);
@@ -79,6 +93,32 @@ const EMRTypeDetails = () => {
     // Clear any previous errors when component loads
     setReportError("");
   }, [id]);
+
+  // Handle clicking outside dropdown
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setDropdownOpen(false);
+      }
+    };
+
+    if (dropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [dropdownOpen]);
+
+  // Cleanup progress interval on unmount
+  useEffect(() => {
+    return () => {
+      if (progressInterval) {
+        clearInterval(progressInterval);
+      }
+    };
+  }, [progressInterval]);
 
   // Fetch analysis results on page load
   useEffect(() => {
@@ -137,11 +177,26 @@ const EMRTypeDetails = () => {
   }, [id]);
 
   const handleAnalyze = async () => {
+    console.log("=== handleAnalyze called ===");
     setAnalyzeLoading(true);
     setAnalyzeError("");
     setAnalysisResults(null);
+    setChunkResponse(null);
+    setSelectedChunks(new Set());
+    setConfirmError("");
+    setAnalyzeProgress({ progress: 0, status: "starting", message: "Starting analysis..." });
     
     try {
+      // Start progress polling IMMEDIATELY when analysis starts
+      console.log("Starting progress polling IMMEDIATELY...");
+      startProgressPolling();
+      
+      // Update UI status to "processing" immediately
+      setEmrType(prev => ({
+        ...prev,
+        status: "processing"
+      }));
+      
       // Step 1: POST to analyze endpoint
       const analyzeResponse = await fetch(`${environment.apiUrl}/ai/analyze-emr-type/${id}`, {
         method: "POST",
@@ -153,10 +208,22 @@ const EMRTypeDetails = () => {
 
       if (analyzeResponse.ok) {
         const analyzeData = await analyzeResponse.json();
-        console.log("Analysis response:", analyzeData); // Should be {"message": "Analysis completed successfully"}
+        console.log("Analysis response:", analyzeData);
+        console.log("chunks_available:", analyzeData.chunks_available);
+        console.log("message:", analyzeData.message);
         
-        // Step 2: GET results after analysis is complete
-        await fetchResults();
+        // Check if response contains chunks (new format)
+        if (analyzeData.chunks_available && analyzeData.all_chunks) {
+          setChunkResponse(analyzeData);
+          setDropdownOpen(false);
+          setSelectedChunks(new Set());
+          setAnalysisResults(null);
+          setAnalyzeProgress(null);
+        } else if (analyzeData.message === "Analysis completed successfully") {
+          // Step 2: GET results after analysis is complete (old format)
+          await fetchResults();
+          setAnalyzeProgress(null);
+        }
         
         // Step 3: Refresh EMR type data to get updated status
         const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
@@ -172,12 +239,82 @@ const EMRTypeDetails = () => {
       } else {
         const data = await analyzeResponse.json().catch(() => ({}));
         setAnalyzeError(data.detail || "Failed to start analysis.");
+        setAnalyzeProgress(null);
       }
     } catch (err) {
       setAnalyzeError("Network error during analysis");
+      setAnalyzeProgress(null);
     } finally {
       setAnalyzeLoading(false);
     }
+  };
+
+  const startProgressPolling = () => {
+    console.log("startProgressPolling called");
+    
+    // Clear any existing interval
+    if (progressInterval) {
+      clearInterval(progressInterval);
+    }
+
+    const interval = setInterval(async () => {
+      console.log("Polling progress...");
+      try {
+        const response = await fetch(`${environment.apiUrl}/ai/analyze-progress/${id}`, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
+        });
+
+        if (response.ok) {
+          const progressData = await response.json();
+          console.log("Progress data received:", progressData);
+          setAnalyzeProgress(progressData);
+
+          // If analysis is complete, stop polling and show dropdown
+          if (progressData.status === "completed" || progressData.progress >= 100) {
+            clearInterval(interval);
+            setProgressInterval(null);
+            setAnalyzeProgress(null);
+            
+            // Fetch chunks data to show in dropdown
+            const chunksResponse = await fetch(`${environment.apiUrl}/emr-types/${id}?chunks_only=true`, {
+              headers: {
+                Authorization: `Bearer ${getToken()}`,
+              },
+            });
+            
+            if (chunksResponse.ok) {
+              const chunksData = await chunksResponse.json();
+              if (chunksData.chunks_available && chunksData.all_chunks) {
+                setChunkResponse(chunksData);
+                setDropdownOpen(false);
+                setSelectedChunks(new Set());
+                setAnalysisResults(null);
+              }
+            }
+            
+            // Refresh EMR type data
+            const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
+              headers: {
+                Authorization: `Bearer ${getToken()}`,
+              },
+            });
+            
+            if (updatedResponse.ok) {
+              const updatedData = await updatedResponse.json();
+              setEmrType(updatedData);
+            }
+          }
+        } else {
+          console.error("Failed to fetch progress");
+        }
+      } catch (error) {
+        console.error("Error fetching progress:", error);
+      }
+    }, 2000); // Poll every 2 seconds
+
+    setProgressInterval(interval);
   };
 
   const fetchResults = async () => {
@@ -191,11 +328,21 @@ const EMRTypeDetails = () => {
       
       if (response.ok) {
         const data = await response.json();
+        console.log("Analysis results data:", data);
+        // Ensure data is safe to render
+        if (data && typeof data === 'object' && !Array.isArray(data)) {
+          console.error("Analysis results is an object, not an array:", data);
+          setAnalyzeError("Invalid analysis results format");
+          return;
+        }
         setAnalysisResults(data);
       } else {
+        const errorData = await response.json().catch(() => ({}));
+        console.error("Failed to fetch analysis results:", errorData);
         setAnalyzeError("Failed to fetch analysis results");
       }
     } catch (err) {
+      console.error("Network error fetching results:", err);
       setAnalyzeError("Network error fetching results");
     } finally {
       setLoadingResults(false);
@@ -259,6 +406,136 @@ const EMRTypeDetails = () => {
     } finally {
       setLoadingReport(false);
     }
+  };
+
+  const handleConfirmChunk = async () => {
+    if (selectedChunks.size === 0) {
+      setConfirmError("Please select at least one response from the dropdown first.");
+      return;
+    }
+
+    setConfirmLoading(true);
+    setConfirmError("");
+    
+    try {
+      // Send all selected chunks to backend
+      const selectedChunkArray = Array.from(selectedChunks).map(chunkIndex => {
+        const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === chunkIndex);
+        return {
+          selected_chunk_index: chunk.chunk_index,
+          selected_chunk_response: chunk.response,
+          selected_chunk_label: chunk.label || null
+        };
+      });
+
+      const response = await fetch(`${environment.apiUrl}/ai/save-selected-chunk/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          emr_type_id: id,
+          selected_chunks: selectedChunkArray
+        }),
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        console.log("Chunks saved successfully:", data);
+        
+        // Clear chunk response and selected chunks
+        setChunkResponse(null);
+        setSelectedChunks(new Set());
+        setDropdownOpen(false);
+        
+        // Fetch and display the analysis results after saving
+        await fetchResults();
+        
+        // Refresh EMR type data to get updated status
+        const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
+        });
+        
+        if (updatedResponse.ok) {
+          const updatedData = await updatedResponse.json();
+          setEmrType(updatedData);
+        }
+      } else {
+        const data = await response.json().catch(() => ({}));
+        const errorMessage = data.detail || data.error || data.msg || "Failed to save selected chunks.";
+        setConfirmError(errorMessage);
+      }
+    } catch (err) {
+      setConfirmError("Network error");
+    } finally {
+      setConfirmLoading(false);
+    }
+  };
+
+  const handleDeleteClick = (item) => {
+    setDeleteItem(item);
+    setShowDeleteConfirm(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteItem) return;
+
+    setDeleteLoading(true);
+
+    try {
+      const response = await fetch(`${environment.apiUrl}/ai/delete-result/`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          emr_type_id: id,
+          key: deleteItem.key,
+          value: deleteItem.value
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        // Refresh the results after successful deletion
+        await fetchResults();
+        
+        // Refresh EMR type data
+        const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
+        });
+        
+        if (updatedResponse.ok) {
+          const updatedData = await updatedResponse.json();
+          setEmrType(updatedData);
+        }
+        
+        setShowDeleteConfirm(false);
+        setDeleteItem(null);
+        setShowDeleteSuccess(true);
+        setTimeout(() => setShowDeleteSuccess(false), 3000); // Hide after 3 seconds
+      } else {
+        console.error('Delete failed:', data);
+        alert(data.message || 'Failed to delete item');
+      }
+    } catch (error) {
+      console.error('Error deleting item:', error);
+      alert('Failed to delete item');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  const handleDeleteCancel = () => {
+    setShowDeleteConfirm(false);
+    setDeleteItem(null);
   };
 
   const handleFinalize = async () => {
@@ -348,7 +625,7 @@ const EMRTypeDetails = () => {
   };
 
   // Function to filter analysis results
-  const filteredAnalysisResults = analysisResults ? analysisResults.filter(item => {
+  const filteredAnalysisResults = analysisResults && Array.isArray(analysisResults) ? analysisResults.filter(item => {
     // Text filter
     if (filterText) {
       const searchText = filterText.toLowerCase();
@@ -583,7 +860,7 @@ const EMRTypeDetails = () => {
     return <div className="text-center text-slate-500 py-12">Loading EMR type...</div>;
   }
   if (error) {
-    return <div className="text-center text-red-500 py-12">{error}</div>;
+    return <div className="text-center text-red-500 py-12">{typeof error === 'string' ? error : JSON.stringify(error)}</div>;
   }
   if (!emrType) {
     return <div className="text-center text-slate-500 py-12">EMR type not found.</div>;
@@ -710,14 +987,41 @@ const EMRTypeDetails = () => {
         {/* Main content: Analysis Results only */}
         <div className="flex flex-col h-full max-w-4xl">
           {analyzeError && (
-            <div className="text-red-600 text-sm mb-4">{analyzeError}</div>
+            <div className="text-red-600 text-sm mb-4">{typeof analyzeError === 'string' ? analyzeError : JSON.stringify(analyzeError)}</div>
           )}
           {loadingResults && (
             <div className="text-slate-500 text-sm mb-4">Loading results...</div>
           )}
           
-          {/* Analysis Results Section */}
-          {analysisResults && (
+          {/* Progress Bar Section */}
+          {analyzeProgress && (
+            <div className="mb-6 mt-8">
+              {/* Progress Bar */}
+              <div className="w-full bg-blue-200 rounded-full h-12 mb-3 border-2 border-blue-300 shadow-inner p-2 flex items-center">
+                <div 
+                  className="h-8 rounded-full transition-all duration-300 ease-out relative"
+                  style={{
+                    width: `${analyzeProgress.progress}%`,
+                    background: `linear-gradient(90deg, hsl(220, 80%, 60%) 0%, hsl(220, 70%, 40%) 50%, hsl(220, 60%, 30%) 100%)`
+                  }}
+                >
+                  {/* Much bigger dark blue indicator on the right edge */}
+                  <div 
+                    className="absolute right-0 top-1/2 transform -translate-y-1/2 w-8 h-8 bg-blue-700 rounded-full shadow-sm"
+                    style={{ right: analyzeProgress.progress === 100 ? '0px' : '-10px' }}
+                  ></div>
+                </div>
+              </div>
+              
+              {/* Progress Message */}
+              <div className="text-sm text-slate-600 text-center">
+                {analyzeProgress.message}
+              </div>
+            </div>
+          )}
+          
+          {/* Analysis Results Section - Only show when chunks are not available */}
+          {analysisResults && Array.isArray(analysisResults) && !chunkResponse && (
                           <div className="mb-4">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-4">
@@ -866,13 +1170,19 @@ const EMRTypeDetails = () => {
                             className="w-4 h-4 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 focus:ring-2 cursor-pointer"
                           />
                         </th>
+                        <th className="px-4 py-3 text-center text-xs font-medium text-slate-500 uppercase tracking-wider" style={{ width: '40px' }}>
+                          
+                        </th>
                         <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-1/6">
                           Key
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-2/5">
+                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-1/3">
                           Value
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-1/3">
+                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-1/6">
+                          Label
+                        </th>
+                        <th className="px-4 py-3 text-center text-xs font-medium text-slate-500 uppercase tracking-wider" style={{ width: '40px' }}>
                           Instructions
                         </th>
                                                   <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-32">
@@ -891,35 +1201,49 @@ const EMRTypeDetails = () => {
                               className="w-4 h-4 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 focus:ring-2 cursor-pointer"
                             />
                           </td>
+                                                <td className="px-4 py-3 text-center">
+                        <button
+                          className="p-1 text-red-400 hover:text-red-600 transition-colors"
+                          onClick={() => handleDeleteClick(item)}
+                          title="Delete row"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
+                      </td>
                           <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-slate-900 align-middle">
-                            {item.key.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ')}
+                            {typeof item.key === 'string' ? item.key.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ') : 
+                             typeof item.key === 'object' ? JSON.stringify(item.key) : 
+                             String(item.key || '')}
                           </td>
                           <td className="px-4 py-3 text-sm text-slate-700 align-middle">
                             <div className="break-words leading-tight">
-                              {item.value}
+                              {typeof item.value === 'string' ? item.value : 
+                               typeof item.value === 'object' ? JSON.stringify(item.value) : 
+                               String(item.value || '')}
                             </div>
                           </td>
                           <td className="px-4 py-3 text-sm text-slate-700 align-middle">
-                            <div className="relative">
-                              <div className="flex items-center justify-between p-2.5 border border-slate-300 rounded-lg bg-slate-50 h-11">
-                                <span className={`text-sm truncate flex-1 mr-2 ${item.instructions ? 'text-slate-600' : 'text-gray-400'}`} style={{ color: item.instructions ? '' : '#9CA3AF' }}>
-                                  {item.instructions ? 
-                                    (item.instructions.length > 25 ? 
-                                      item.instructions.substring(0, 25) + "..." : 
-                                      item.instructions
-                                    ) : 
-                                    "Enter instructions for this field..."
-                                  }
-                                </span>
-                                <button
-                                  className="ml-2 p-1 text-slate-400 hover:text-slate-600"
-                                  onClick={() => openInstructionModal(index, item.key, item.instructions)}
-                                >
-                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                  </svg>
-                                </button>
-                              </div>
+                            <div className="text-slate-500 italic">
+                              {typeof item.label === 'string' ? item.label : ""}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-slate-700 align-middle">
+                            <div className="flex justify-center">
+                              <button
+                                className={`p-2 rounded-lg transition-colors ${
+                                  item.instructions 
+                                    ? 'text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100' 
+                                    : 'text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100'
+                                }`}
+                                onClick={() => openInstructionModal(index, item.key, item.instructions)}
+                                title={item.instructions ? "Edit instructions" : "Add instructions"}
+                              >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                              </button>
                             </div>
                           </td>
                           <td className="px-4 py-3 whitespace-nowrap text-sm">
@@ -1001,10 +1325,137 @@ const EMRTypeDetails = () => {
           )}
           
           {analyzeError && (
-            <div className="text-red-600 text-sm mb-4">{analyzeError}</div>
+            <div className="text-red-600 text-sm mb-4">{typeof analyzeError === 'string' ? analyzeError : JSON.stringify(analyzeError)}</div>
           )}
           {loadingResults && (
             <div className="text-slate-500 text-sm mb-4">Loading results...</div>
+          )}
+          
+          {/* Chunk Response Dropdown Section - Main Content Area */}
+          {chunkResponse && chunkResponse.all_chunks && (
+            <div className="mb-6">
+              <div className="flex items-center gap-2 mb-4">
+                <label className="block text-lg font-semibold text-slate-700">
+                  Select Response ({chunkResponse.chunks_available} available):
+                </label>
+              </div>
+              
+              <div className="flex items-center gap-3 mb-4">
+                <div className="flex-1 relative" ref={dropdownRef}>
+                  <div
+                    className="w-full px-4 py-3 border border-slate-300 rounded-lg text-base bg-white cursor-pointer flex items-center justify-between"
+                    onClick={() => setDropdownOpen(!dropdownOpen)}
+                  >
+                    <span className={selectedChunks.size > 0 ? "text-slate-900" : "text-slate-500"}>
+                      {selectedChunks.size > 0 
+                        ? `${selectedChunks.size} response${selectedChunks.size > 1 ? 's' : ''} selected` 
+                        : "Select responses..."}
+                    </span>
+                    <svg className={`w-5 h-5 text-slate-400 transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </div>
+                  
+                  {dropdownOpen && (
+                    <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-300 rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
+                      {chunkResponse.all_chunks.map((chunk) => {
+                        // Format the response data for display
+                        const formattedData = chunk.response
+                          .split('\n')
+                          .filter(line => line.trim())
+                          .map(line => {
+                            const [key, ...valueParts] = line.split(':');
+                            if (key && valueParts.length > 0) {
+                              const value = valueParts.join(':').trim();
+                              return `${key.trim()}: ${value}`;
+                            }
+                            return line.trim();
+                          })
+                          .join(' | ');
+                        
+                        // Truncate if too long
+                        const displayText = formattedData.length > 80 
+                          ? formattedData.substring(0, 80) + '...' 
+                          : formattedData;
+                        
+                        const isSelected = selectedChunks.has(chunk.chunk_index);
+                        return (
+                          <div
+                            key={chunk.chunk_index}
+                            className={`px-4 py-3 hover:bg-slate-50 cursor-pointer border-b border-slate-100 last:border-b-0 ${isSelected ? 'bg-blue-50' : ''}`}
+                            onClick={() => {
+                              const newSelected = new Set(selectedChunks);
+                              if (isSelected) {
+                                newSelected.delete(chunk.chunk_index);
+                              } else {
+                                newSelected.add(chunk.chunk_index);
+                              }
+                              setSelectedChunks(newSelected);
+                            }}
+                            title={formattedData} // Full data on hover
+                          >
+                            <div className="flex items-center gap-3">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => {}} // Handled by onClick
+                                className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+                              />
+                              <div className="flex-1">
+                                <div className="font-medium text-slate-900 mb-1">
+                                  Response {chunk.chunk_number}
+                                </div>
+                                <div className="text-sm text-slate-600">
+                                  {displayText}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                
+                <button
+                  className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-base font-semibold disabled:opacity-60"
+                  onClick={handleConfirmChunk}
+                  disabled={selectedChunks.size === 0 || confirmLoading}
+                >
+                  {confirmLoading ? "Confirming..." : "Confirm"}
+                </button>
+              </div>
+              
+              {confirmError && (
+                <div className="text-red-600 text-sm mb-4">{typeof confirmError === 'string' ? confirmError : JSON.stringify(confirmError)}</div>
+              )}
+              
+              {selectedChunks.size > 0 && (
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 mb-4">
+                  <div className="text-base font-medium text-slate-700 mb-3">
+                    Selected Responses Preview ({selectedChunks.size} selected):
+                  </div>
+                  <div className="space-y-3 max-h-60 overflow-y-auto">
+                    {Array.from(selectedChunks).map((chunkIndex) => {
+                      const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === chunkIndex);
+                      if (!chunk) return null;
+                      return (
+                        <div key={chunkIndex} className="border-l-4 border-blue-500 pl-3">
+                          <div className="font-medium text-slate-800 mb-1">
+                            Response {chunk.chunk_number}:
+                          </div>
+                          <div className="text-slate-700 whitespace-pre-wrap break-words text-sm">
+                            {typeof chunk.response === 'string' ? chunk.response : 
+                             typeof chunk.response === 'object' ? JSON.stringify(chunk.response) : 
+                             String(chunk.response || '')}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -1055,7 +1506,7 @@ const EMRTypeDetails = () => {
                   console.error('JSON parsing error:', error);
                   return (
                     <div className="text-slate-700 whitespace-pre-wrap break-words">
-                      {report}
+                      {typeof report === 'string' ? report : JSON.stringify(report)}
                     </div>
                   );
                 }
@@ -1092,7 +1543,7 @@ const EMRTypeDetails = () => {
               </button>
             </div>
             
-            <p className="text-red-700 font-medium mb-6">{reportError}</p>
+            <p className="text-red-700 font-medium mb-6">{typeof reportError === 'string' ? reportError : JSON.stringify(reportError)}</p>
             
             <div className="flex justify-end">
               <button
@@ -1129,7 +1580,7 @@ const EMRTypeDetails = () => {
               </button>
             </div>
             
-            <p className="text-red-700 font-medium mb-6">{finalizeError}</p>
+            <p className="text-red-700 font-medium mb-6">{typeof finalizeError === 'string' ? finalizeError : JSON.stringify(finalizeError)}</p>
             
             <div className="flex justify-end">
               <button
@@ -1212,6 +1663,78 @@ const EMRTypeDetails = () => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-slate-800">Confirm Delete</h2>
+              <button
+                onClick={handleDeleteCancel}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            
+            <div className="mb-6">
+              <p className="text-slate-700 mb-2">Are you sure you want to delete this item?</p>
+              <div className="bg-slate-50 p-3 rounded-lg">
+                <p className="text-sm text-slate-600">
+                  <span className="font-medium">Key:</span> {deleteItem?.key}
+                </p>
+                <p className="text-sm text-slate-600">
+                  <span className="font-medium">Value:</span> {deleteItem?.value}
+                </p>
+              </div>
+            </div>
+            
+            <div className="flex items-center justify-end gap-3">
+              <button
+                onClick={handleDeleteCancel}
+                className="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteConfirm}
+                disabled={deleteLoading}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+              >
+                {deleteLoading ? (
+                  <>
+                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    Delete
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Success Notification */}
+      {showDeleteSuccess && (
+        <div className="fixed top-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg z-50 flex items-center gap-2 animate-in slide-in-from-top-2">
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+          </svg>
+          <span className="font-medium">Item deleted successfully!</span>
         </div>
       )}
     </div>
