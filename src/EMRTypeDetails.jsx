@@ -275,7 +275,10 @@ const EMRTypeDetails = () => {
     } catch (err) {
       setAnalyzeError("Network error during analysis");
       setIsBlockingError(false); // Network error is non-blocking
-      // Don't stop progress polling for network errors - analysis might still be running
+      // Start progress polling even with network error - analysis might still be running on backend
+      if (!progressInterval) {
+        startProgressPolling();
+      }
     } finally {
       setAnalyzeLoading(false);
     }
