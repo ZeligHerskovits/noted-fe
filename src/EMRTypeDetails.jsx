@@ -34,7 +34,11 @@ const EMRTypeDetails = () => {
   const [editingInstruction, setEditingInstruction] = useState("");
   const [editingIndex, setEditingIndex] = useState(null);
   const [editingKey, setEditingKey] = useState("");
+  const [editingValue, setEditingValue] = useState("");
   const [savingModalInstruction, setSavingModalInstruction] = useState(false);
+  
+  // Track if current user started the analysis
+  const [userStartedAnalysis, setUserStartedAnalysis] = useState(false);
   
   // Add state for filtering analysis results
   const [filterText, setFilterText] = useState("");
@@ -80,6 +84,13 @@ const EMRTypeDetails = () => {
           setEmrType(data);
           setInstruction(data.instructions || "");
           setOriginalInstruction(data.instructions || "");
+          
+          // If EMR type is already processing, start progress polling automatically
+          if (data.status === "processing") {
+            console.log("EMR type is processing, starting automatic progress polling...");
+            setUserStartedAnalysis(false); // Current user didn't start this analysis
+            startProgressPolling();
+          }
         } else {
           setError("Failed to fetch EMR type");
         }
@@ -185,6 +196,7 @@ const EMRTypeDetails = () => {
     setSelectedChunks(new Set());
     setConfirmError("");
     setAnalyzeProgress({ progress: 0, status: "starting", message: "Starting analysis..." });
+    setUserStartedAnalysis(true); // Current user is starting the analysis
     
     try {
       // Start progress polling IMMEDIATELY when analysis starts
@@ -240,10 +252,21 @@ const EMRTypeDetails = () => {
         const data = await analyzeResponse.json().catch(() => ({}));
         setAnalyzeError(data.detail || "Failed to start analysis.");
         setAnalyzeProgress(null);
+        setUserStartedAnalysis(false); // Current user was not allowed to start
+        // Stop progress polling since analysis failed to start
+        if (progressInterval) {
+          clearInterval(progressInterval);
+          setProgressInterval(null);
+        }
       }
     } catch (err) {
       setAnalyzeError("Network error during analysis");
       setAnalyzeProgress(null);
+      // Stop progress polling since analysis failed
+      if (progressInterval) {
+        clearInterval(progressInterval);
+        setProgressInterval(null);
+      }
     } finally {
       setAnalyzeLoading(false);
     }
@@ -270,6 +293,15 @@ const EMRTypeDetails = () => {
           const progressData = await response.json();
           console.log("Progress data received:", progressData);
           setAnalyzeProgress(progressData);
+          
+          // Update error message with current progress percentage if there's a real error
+          if (analyzeError && analyzeError.includes("already in progress")) {
+            if (progressData.status === "completed" || progressData.progress >= 100) {
+              setAnalyzeError(""); // Clear error when analysis is complete
+            } else {
+              setAnalyzeError(`EMR analysis is already in progress (${progressData.progress}% complete). Please wait for it to complete.`);
+            }
+          }
 
           // If analysis is complete, stop polling and show dropdown
           if (progressData.status === "completed" || progressData.progress >= 100) {
@@ -277,20 +309,23 @@ const EMRTypeDetails = () => {
             setProgressInterval(null);
             setAnalyzeProgress(null);
             
-            // Fetch chunks data to show in dropdown
-            const chunksResponse = await fetch(`${environment.apiUrl}/emr-types/${id}?chunks_only=true`, {
-              headers: {
-                Authorization: `Bearer ${getToken()}`,
-              },
-            });
-            
-            if (chunksResponse.ok) {
-              const chunksData = await chunksResponse.json();
-              if (chunksData.chunks_available && chunksData.all_chunks) {
-                setChunkResponse(chunksData);
-                setDropdownOpen(false);
-                setSelectedChunks(new Set());
-                setAnalysisResults(null);
+            // Only show results if the current user started the analysis
+            if (userStartedAnalysis) {
+              // Fetch chunks data to show in dropdown
+              const chunksResponse = await fetch(`${environment.apiUrl}/emr-types/${id}?chunks_only=true`, {
+                headers: {
+                  Authorization: `Bearer ${getToken()}`,
+                },
+              });
+              
+              if (chunksResponse.ok) {
+                const chunksData = await chunksResponse.json();
+                if (chunksData.chunks_available && chunksData.all_chunks) {
+                  setChunkResponse(chunksData);
+                  setDropdownOpen(false);
+                  setSelectedChunks(new Set());
+                  setAnalysisResults(null);
+                }
               }
             }
             
@@ -333,6 +368,7 @@ const EMRTypeDetails = () => {
         if (data && typeof data === 'object' && !Array.isArray(data)) {
           console.error("Analysis results is an object, not an array:", data);
           setAnalyzeError("Invalid analysis results format");
+          setAnalyzeProgress(null);
           return;
         }
         setAnalysisResults(data);
@@ -340,10 +376,12 @@ const EMRTypeDetails = () => {
         const errorData = await response.json().catch(() => ({}));
         console.error("Failed to fetch analysis results:", errorData);
         setAnalyzeError("Failed to fetch analysis results");
+        setAnalyzeProgress(null);
       }
     } catch (err) {
       console.error("Network error fetching results:", err);
       setAnalyzeError("Network error fetching results");
+      setAnalyzeProgress(null);
     } finally {
       setLoadingResults(false);
     }
@@ -617,10 +655,11 @@ const EMRTypeDetails = () => {
   };
 
   // Function to open instruction modal
-  const openInstructionModal = (index, key, currentInstructions) => {
+  const openInstructionModal = (index, key, currentInstructions, value) => {
     setEditingIndex(index);
     setEditingKey(key);
     setEditingInstruction(currentInstructions || "");
+    setEditingValue(value || "");
     setShowInstructionModal(true);
   };
 
@@ -807,6 +846,7 @@ const EMRTypeDetails = () => {
         },
         body: JSON.stringify({
           key: editingKey,
+          value: editingValue,
           instructions: editingInstruction
         }),
       });
@@ -823,7 +863,7 @@ const EMRTypeDetails = () => {
           const updatedData = await getResponse.json();
           // Update the analysis results with new instructions
           const updatedResults = analysisResults.map(result => {
-            const updated = updatedData.find(item => item.key === result.key);
+            const updated = updatedData.find(item => item.key === result.key && item.value === result.value);
             return updated ? { ...result, instructions: updated.instructions } : result;
           });
           setAnalysisResults(updatedResults);
@@ -846,6 +886,7 @@ const EMRTypeDetails = () => {
         setEditingInstruction("");
         setEditingIndex(null);
         setEditingKey("");
+        setEditingValue("");
       } else {
         console.error("Failed to save instructions");
       }
@@ -994,7 +1035,7 @@ const EMRTypeDetails = () => {
           )}
           
           {/* Progress Bar Section */}
-          {analyzeProgress && (
+          {analyzeProgress && !analyzeError && userStartedAnalysis && (
             <div className="mb-6 mt-8">
               {/* Progress Bar */}
               <div className="w-full bg-blue-200 rounded-full h-12 mb-3 border-2 border-blue-300 shadow-inner p-2 flex items-center">
@@ -1237,7 +1278,7 @@ const EMRTypeDetails = () => {
                                     ? 'text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100' 
                                     : 'text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100'
                                 }`}
-                                onClick={() => openInstructionModal(index, item.key, item.instructions)}
+                                onClick={() => openInstructionModal(index, item.key, item.instructions, item.value)}
                                 title={item.instructions ? "Edit instructions" : "Add instructions"}
                               >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1324,9 +1365,6 @@ const EMRTypeDetails = () => {
             </div>
           )}
           
-          {analyzeError && (
-            <div className="text-red-600 text-sm mb-4">{typeof analyzeError === 'string' ? analyzeError : JSON.stringify(analyzeError)}</div>
-          )}
           {loadingResults && (
             <div className="text-slate-500 text-sm mb-4">Loading results...</div>
           )}
@@ -1606,6 +1644,7 @@ const EMRTypeDetails = () => {
                   setEditingInstruction("");
                   setEditingIndex(null);
                   setEditingKey("");
+                  setEditingValue("");
                 }}
                 className="text-slate-400 hover:text-slate-600"
               >
@@ -1634,6 +1673,7 @@ const EMRTypeDetails = () => {
                   setEditingInstruction("");
                   setEditingIndex(null);
                   setEditingKey("");
+                  setEditingValue("");
                 }}
                 className="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors"
               >
