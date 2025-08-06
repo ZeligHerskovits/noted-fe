@@ -276,9 +276,7 @@ const EMRTypeDetails = () => {
       setAnalyzeError("Network error during analysis");
       setIsBlockingError(false); // Network error is non-blocking
       // Start progress polling even with network error - analysis might still be running on backend
-      if (!progressInterval) {
-        startProgressPolling();
-      }
+      startProgressPolling();
     } finally {
       setAnalyzeLoading(false);
     }
@@ -317,12 +315,14 @@ const EMRTypeDetails = () => {
 
           // If analysis is complete, stop polling and show dropdown
           if (progressData.status === "completed" || progressData.progress >= 100) {
+            console.log("Analysis complete! userStartedAnalysis:", userStartedAnalysis, "isBlockingError:", isBlockingError);
             clearInterval(interval);
             setProgressInterval(null);
             setAnalyzeProgress(null);
             
             // Only show results if the current user started the analysis and no blocking error
             if (userStartedAnalysis && !isBlockingError) {
+              console.log("Fetching chunks data for dropdown...");
               // Fetch chunks data to show in dropdown
               const chunksResponse = await fetch(`${environment.apiUrl}/emr-types/${id}?chunks_only=true`, {
                 headers: {
@@ -332,12 +332,18 @@ const EMRTypeDetails = () => {
               
               if (chunksResponse.ok) {
                 const chunksData = await chunksResponse.json();
+                console.log("Chunks data received:", chunksData);
                 if (chunksData.chunks_available && chunksData.all_chunks) {
+                  console.log("Setting chunk response for dropdown");
                   setChunkResponse(chunksData);
                   setDropdownOpen(false);
                   setSelectedChunks(new Set());
                   setAnalysisResults(null);
+                } else {
+                  console.log("No chunks available or all_chunks missing");
                 }
+              } else {
+                console.log("Failed to fetch chunks data");
               }
             }
             
