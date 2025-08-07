@@ -1363,7 +1363,7 @@ const EMRTypeDetails = () => {
             <div className="text-slate-500 text-sm mb-4">Loading results...</div>
           )}
           
-          {/* Chunk Response Dropdown Section - Main Content Area */}
+          {/* Chunk Response Grid Section - Main Content Area */}
           {chunkResponse && chunkResponse.all_chunks && (
             <div className="mb-6">
               <div className="flex items-center gap-2 mb-4">
@@ -1373,80 +1373,15 @@ const EMRTypeDetails = () => {
               </div>
               
               <div className="flex items-center gap-3 mb-4">
-                <div className="flex-1 relative" ref={dropdownRef}>
-                  <div
-                    className="w-full px-4 py-3 border border-slate-300 rounded-lg text-base bg-white cursor-pointer flex items-center justify-between"
-                    onClick={() => setDropdownOpen(!dropdownOpen)}
-                  >
-                    <span className={selectedChunks.size > 0 ? "text-slate-900" : "text-slate-500"}>
-                      {selectedChunks.size > 0 
-                        ? `${selectedChunks.size} response${selectedChunks.size > 1 ? 's' : ''} selected` 
-                        : "Select responses..."}
-                    </span>
-                    <svg className={`w-5 h-5 text-slate-400 transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
+                <div className="flex-1">
+                  <div className="text-sm text-slate-600 mb-2">
+                    {selectedChunks.size > 0 
+                      ? `${selectedChunks.size} response${selectedChunks.size > 1 ? 's' : ''} selected (${Array.from(selectedChunks).map(chunkIndex => {
+                          const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === chunkIndex);
+                          return `Chunk ${chunk ? chunk.chunk_index + 1 : chunkIndex + 1}`;
+                        }).join(', ')})` 
+                      : "Select responses from the grid below..."}
                   </div>
-                  
-                  {dropdownOpen && (
-                    <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-300 rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
-                      {chunkResponse.all_chunks.map((chunk) => {
-                        // Format the response data for display
-                        const formattedData = chunk.response
-                          .split('\n')
-                          .filter(line => line.trim())
-                          .map(line => {
-                            const [key, ...valueParts] = line.split(':');
-                            if (key && valueParts.length > 0) {
-                              const value = valueParts.join(':').trim();
-                              return `${key.trim()}: ${value}`;
-                            }
-                            return line.trim();
-                          })
-                          .join(' | ');
-                        
-                        // Truncate if too long
-                        const displayText = formattedData.length > 80 
-                          ? formattedData.substring(0, 80) + '...' 
-                          : formattedData;
-                        
-                        const isSelected = selectedChunks.has(chunk.chunk_index);
-                        return (
-                          <div
-                            key={chunk.chunk_index}
-                            className={`px-4 py-3 hover:bg-slate-50 cursor-pointer border-b border-slate-100 last:border-b-0 ${isSelected ? 'bg-blue-50' : ''}`}
-                            onClick={() => {
-                              const newSelected = new Set(selectedChunks);
-                              if (isSelected) {
-                                newSelected.delete(chunk.chunk_index);
-                              } else {
-                                newSelected.add(chunk.chunk_index);
-                              }
-                              setSelectedChunks(newSelected);
-                            }}
-                            title={formattedData} // Full data on hover
-                          >
-                            <div className="flex items-center gap-3">
-                              <input
-                                type="checkbox"
-                                checked={isSelected}
-                                onChange={() => {}} // Handled by onClick
-                                className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
-                              />
-                              <div className="flex-1">
-                                <div className="font-medium text-slate-900 mb-1">
-                                  Response {chunk.chunk_number}
-                                </div>
-                                <div className="text-sm text-slate-600">
-                                  {displayText}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
                 
                 <button
@@ -1462,31 +1397,104 @@ const EMRTypeDetails = () => {
                 <div className="text-red-600 text-sm mb-4">{typeof confirmError === 'string' ? confirmError : JSON.stringify(confirmError)}</div>
               )}
               
-              {selectedChunks.size > 0 && (
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 mb-4">
-                  <div className="text-base font-medium text-slate-700 mb-3">
-                    Selected Responses Preview ({selectedChunks.size} selected):
-                  </div>
-                  <div className="space-y-3 max-h-60 overflow-y-auto">
-                    {Array.from(selectedChunks).map((chunkIndex) => {
-                      const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === chunkIndex);
-                      if (!chunk) return null;
-                      return (
-                        <div key={chunkIndex} className="border-l-4 border-blue-500 pl-3">
-                          <div className="font-medium text-slate-800 mb-1">
-                            Response {chunk.chunk_number}:
-                          </div>
-                          <div className="text-slate-700 whitespace-pre-wrap break-words text-sm">
-                            {typeof chunk.response === 'string' ? chunk.response : 
-                             typeof chunk.response === 'object' ? JSON.stringify(chunk.response) : 
-                             String(chunk.response || '')}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+              {/* Grid Display */}
+              <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-gray-700 border-b border-slate-200">
+                      <tr>
+                        <th className="px-4 py-3 text-left text-sm font-medium text-white">
+                          Labels
+                        </th>
+                        {chunkResponse.all_chunks.map((chunk) => {
+                          const isSelected = selectedChunks.has(chunk.chunk_index);
+                          return (
+                            <th key={chunk.chunk_index} className={`px-4 py-3 text-left text-sm font-medium text-white min-w-32 ${isSelected ? 'bg-blue-600' : ''}`}>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => {
+                                    const newSelected = new Set(selectedChunks);
+                                    if (isSelected) {
+                                      newSelected.delete(chunk.chunk_index);
+                                    } else {
+                                      newSelected.add(chunk.chunk_index);
+                                    }
+                                    setSelectedChunks(newSelected);
+                                  }}
+                                  className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+                                />
+                                <span className="text-white whitespace-nowrap">Chunk {chunk.chunk_index + 1}</span>
+                              </div>
+                            </th>
+                          );
+                        })}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(() => {
+                        // ALWAYS START FRESH - Get field names ONLY from current chunkResponse
+                        const allFields = new Set();
+                        
+                        // Only process if we have fresh chunkResponse data
+                        if (chunkResponse && chunkResponse.all_chunks && chunkResponse.all_chunks.length > 0) {
+                          console.log('Processing FRESH chunks:', chunkResponse.all_chunks.length);
+                          
+                          // Clear any previous data and only use current chunks
+                          chunkResponse.all_chunks.forEach((chunk, chunkIndex) => {
+                            if (typeof chunk.response === 'string') {
+                              chunk.response.split('\n').forEach(line => {
+                                const [key] = line.split(':');
+                                if (key && key.trim()) {
+                                  const normalizedKey = key.trim().toLowerCase();
+                                  allFields.add(normalizedKey);
+                                }
+                              });
+                            }
+                          });
+                        }
+                        
+                        const sortedFields = Array.from(allFields).sort();
+                        console.log('FRESH unique fields found:', sortedFields);
+                        return sortedFields;
+                      })().map((field, index) => (
+                        <tr key={field} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}>
+                          <td className={`px-4 py-3 text-sm font-medium text-slate-700 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}`}>
+                            {field.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
+                          </td>
+                                                      {chunkResponse.all_chunks.map((chunk) => {
+                              // Parse chunk response into key-value pairs with normalized keys
+                              const chunkData = {};
+                              if (typeof chunk.response === 'string') {
+                                chunk.response.split('\n').forEach(line => {
+                                  const [key, ...valueParts] = line.split(':');
+                                  if (key && valueParts.length > 0) {
+                                    const value = valueParts.join(':').trim();
+                                    const normalizedKey = key.trim().toLowerCase();
+                                    chunkData[normalizedKey] = value;
+                                  }
+                                });
+                              }
+                              
+                              const isSelected = selectedChunks.has(chunk.chunk_index);
+                              const baseBgColor = index % 2 === 0 ? 'bg-white' : 'bg-gray-100';
+                              const selectedBgColor = isSelected ? 'bg-blue-100' : '';
+                              
+                              return (
+                                <td key={`${chunk.chunk_index}-${field}`} className={`px-4 py-3 text-sm text-slate-700 ${baseBgColor} ${selectedBgColor}`}>
+                                  {chunkData[field] || 'Empty'}
+                                </td>
+                              );
+                            })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              )}
+              </div>
+              
+
             </div>
           )}
         </div>
