@@ -226,11 +226,17 @@ const EMRTypeDetails = () => {
         
         // Check if response contains chunks (new format)
         if (analyzeData.chunks_available && analyzeData.all_chunks) {
+          console.log("Got chunks data from POST response, setting dropdown");
           setChunkResponse(analyzeData);
           setDropdownOpen(false);
           setSelectedChunks(new Set());
           setAnalysisResults(null);
           setAnalyzeProgress(null);
+          // Stop progress polling since we got the data directly
+          if (progressInterval) {
+            clearInterval(progressInterval);
+            setProgressInterval(null);
+          }
         } else if (analyzeData.message === "Analysis completed successfully") {
           // Step 2: GET results after analysis is complete (old format)
           await fetchResults();
@@ -303,7 +309,7 @@ const EMRTypeDetails = () => {
             }
           }
 
-          // If analysis is complete, stop polling and show dropdown
+          // If analysis is complete, stop polling
           if (progressData.status === "completed" || progressData.progress >= 100) {
             console.log("Analysis complete! userStartedAnalysis:", userStartedAnalysis);
             clearInterval(interval);
@@ -312,32 +318,9 @@ const EMRTypeDetails = () => {
             
             // Only show results if the current user started the analysis
             if (userStartedAnalysis) {
-              console.log("Fetching chunks data for dropdown...");
-              // Fetch chunks data to show in dropdown
-              const chunksResponse = await fetch(`${environment.apiUrl}/emr-types/${id}?chunks_only=true`, {
-                headers: {
-                  Authorization: `Bearer ${getToken()}`,
-                },
-              });
-              
-              if (chunksResponse.ok) {
-                const chunksData = await chunksResponse.json();
-                console.log("Chunks data received:", chunksData);
-                // Check if this is the chunks format or try different endpoint
-                if (chunksData.chunks_available && chunksData.all_chunks) {
-                  console.log("Setting chunk response for dropdown");
-                  setChunkResponse(chunksData);
-                  setDropdownOpen(false);
-                  setSelectedChunks(new Set());
-                  setAnalysisResults(null);
-                } else {
-                  console.log("Trying regular results endpoint instead...");
-                  // Try the regular results endpoint
-                  await fetchResults();
-                }
-              } else {
-                console.log("Failed to fetch chunks data");
-              }
+              console.log("Analysis completed via progress polling, fetching results...");
+              // Try the regular results endpoint since chunks should already be handled by POST response
+              await fetchResults();
             }
             
             // Refresh EMR type data
