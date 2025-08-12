@@ -55,6 +55,15 @@ const EMRTypeDetails = () => {
   const [selectAll, setSelectAll] = useState(false);
   const [showSuccessMessage, setShowSuccessMessage] = useState(false);
 
+  // Add state for column sorting
+  const [sortConfig, setSortConfig] = useState({
+    key: null,
+    direction: 'asc'
+  });
+
+  // Add state for grid expander
+  const [isGridExpanded, setIsGridExpanded] = useState(false);
+
   // Add state for chunk-based response handling
   const [chunkResponse, setChunkResponse] = useState(null);
   const [selectedChunks, setSelectedChunks] = useState(new Set());
@@ -657,6 +666,56 @@ const EMRTypeDetails = () => {
     setShowInstructionModal(true);
   };
 
+  // Function to handle column sorting
+  const handleSort = (columnKey) => {
+    let direction = 'asc';
+    
+    if (sortConfig.key === columnKey) {
+      if (sortConfig.direction === 'asc') {
+        direction = 'desc';
+      } else if (sortConfig.direction === 'desc') {
+        // Remove sorting (return to original order)
+        setSortConfig({ key: null, direction: 'asc' });
+        return;
+      }
+    }
+    
+    setSortConfig({ key: columnKey, direction });
+  };
+
+  // Function to get sort indicator
+  const getSortIndicator = (columnKey) => {
+    if (sortConfig.key !== columnKey) {
+      return (
+        <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+        </svg>
+      );
+    }
+    
+    if (sortConfig.direction === 'asc') {
+      return (
+        <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+        </svg>
+      );
+    }
+    
+    return (
+      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+      </svg>
+    );
+  };
+
+  // Function to toggle grid expansion
+  const toggleGridExpansion = () => {
+    console.log('Before toggle - isGridExpanded:', isGridExpanded);
+    const newState = !isGridExpanded;
+    console.log('Setting isGridExpanded to:', newState);
+    setIsGridExpanded(newState);
+  };
+
   // Function to filter analysis results
   const filteredAnalysisResults = analysisResults && Array.isArray(analysisResults) ? analysisResults.filter(item => {
     // Text filter
@@ -678,6 +737,35 @@ const EMRTypeDetails = () => {
     }
     
     return true;
+  }).sort((a, b) => {
+    // Apply sorting if configured
+    if (!sortConfig.key) return 0;
+    
+    let aValue = a[sortConfig.key];
+    let bValue = b[sortConfig.key];
+    
+    // Handle different data types
+    if (typeof aValue === 'string') {
+      aValue = aValue.toLowerCase();
+      bValue = bValue.toLowerCase();
+    } else if (aValue instanceof Date && bValue instanceof Date) {
+      aValue = aValue.getTime();
+      bValue = bValue.getTime();
+    } else if (typeof aValue === 'number' && typeof bValue === 'number') {
+      // Numbers are already comparable
+    } else {
+      // Convert to string for comparison
+      aValue = String(aValue || '').toLowerCase();
+      bValue = String(bValue || '').toLowerCase();
+    }
+    
+    if (aValue < bValue) {
+      return sortConfig.direction === 'asc' ? -1 : 1;
+    }
+    if (aValue > bValue) {
+      return sortConfig.direction === 'asc' ? 1 : -1;
+    }
+    return 0;
   }) : [];
   
   // Function to handle status editing
@@ -697,6 +785,7 @@ const EMRTypeDetails = () => {
         },
         body: JSON.stringify({
           key: item.key,
+          value: item.value,
           status: newStatus
         }),
       });
@@ -768,6 +857,7 @@ const EMRTypeDetails = () => {
           },
           body: JSON.stringify({
             key: item.key,
+            value: item.value,
             status: newStatus
           }),
         });
@@ -906,7 +996,31 @@ const EMRTypeDetails = () => {
       <div className="flex-1 min-w-0">
         <button
           className="flex items-center gap-2 text-blue-600 hover:text-blue-800 mb-6"
-          onClick={() => navigate(-1)}
+          onClick={async () => {
+            // If grid chunks are displayed, call API first, then navigate
+            if (chunkResponse && chunkResponse.all_chunks) {
+              try {
+                console.log("Grid chunks detected, calling API before navigation...");
+                // Add your API call here
+                const response = await fetch(`${environment.apiUrl}/emr-types/${id}/back-action`, {
+                  method: "PUT",
+                  headers: {
+                    Authorization: `Bearer ${getToken()}`,
+                  },
+                });
+                
+                if (response.ok) {
+                  console.log("API call successful before navigation");
+                } else {
+                  console.log("API call failed, but continuing with navigation");
+                }
+              } catch (error) {
+                console.log("API call error, but continuing with navigation:", error);
+              }
+            }
+            // Always navigate back
+            navigate(-1);
+          }}
         >
           <ArrowLeftIcon className="w-5 h-5" /> Back
         </button>
@@ -1057,30 +1171,30 @@ const EMRTypeDetails = () => {
           
           {/* Analysis Results Section - Only show when chunks are not available */}
           {analysisResults && Array.isArray(analysisResults) && !chunkResponse && (
-                          <div className="mb-4">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-4">
-                    <h3 className="text-lg font-semibold text-slate-700">Analysis Results</h3>
-                    {selectedRows.size > 0 && (
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm text-slate-600 bg-slate-100 px-2 py-1 rounded">
-                          {selectedRows.size} selected
-                        </span>
-                        <button
-                          onClick={() => handleBulkStatusUpdate('confirmed')}
-                          className="px-3 py-1 text-xs bg-purple-100 text-purple-800 border border-purple-300 rounded-lg hover:bg-purple-200 transition-colors font-medium"
-                        >
-                          Mark Confirmed
-                        </button>
-                        <button
-                          onClick={() => handleBulkStatusUpdate('ignore')}
-                          className="px-3 py-1 text-xs bg-gray-100 text-gray-800 border border-gray-300 rounded-lg hover:bg-gray-200 transition-colors font-medium"
-                        >
-                          Mark Ignore
-                        </button>
-                      </div>
-                    )}
-                  </div>
+            <div className="mb-4">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-4">
+                  <h3 className="text-lg font-semibold text-slate-700">Analysis Results</h3>
+                  {selectedRows.size > 0 && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-slate-600 bg-slate-100 px-2 py-1 rounded">
+                        {selectedRows.size} selected
+                      </span>
+                      <button
+                        onClick={() => handleBulkStatusUpdate('confirmed')}
+                        className="px-3 py-1 text-xs bg-purple-100 text-purple-800 border border-purple-300 rounded-lg hover:bg-purple-200 transition-colors font-medium"
+                      >
+                        Mark Confirmed
+                      </button>
+                      <button
+                        onClick={() => handleBulkStatusUpdate('ignore')}
+                        className="px-3 py-1 text-xs bg-gray-100 text-gray-800 border border-gray-300 rounded-lg hover:bg-gray-200 transition-colors font-medium"
+                      >
+                        Mark Ignore
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <div className="flex items-center gap-2">
                   <div className="relative">
                     <input
@@ -1102,7 +1216,7 @@ const EMRTypeDetails = () => {
                       <XMarkIcon className="w-4 h-4" />
                     </button>
                   )}
-                  <div className="relative">
+                  <div className="relative" style={{position: 'relative', zIndex: 999999}}>
                     <button
                       onClick={() => setStatusDropdownOpen(!statusDropdownOpen)}
                       className={`status-filter-button pl-2 pr-2 py-1.5 text-xs border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer w-20 flex items-center justify-between ${
@@ -1131,7 +1245,7 @@ const EMRTypeDetails = () => {
                       </svg>
                     </button>
                     {statusDropdownOpen && (
-                      <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-50 min-w-32">
+                      <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-[999999] min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{maxWidth: '200px', position: 'absolute', top: '100%', left: 0, marginTop: '4px', isolation: 'isolate', transform: 'translate3d(0, 0, 0)', willChange: 'transform'}}>
                         <div className="py-1">
                           <button
                             onClick={() => { setStatusFilter(""); setStatusDropdownOpen(false); }}
@@ -1183,21 +1297,39 @@ const EMRTypeDetails = () => {
                   </div>
                 </div>
               </div>
-                            {/* Success Message */}
-        {showSuccessMessage && (
-          <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
-            <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-            </svg>
-            <span className="text-sm font-medium text-green-700">Status updated successfully!</span>
-          </div>
-        )}
-        
-        <div className="bg-white border border-slate-200 rounded-lg">
-                  <table className="w-full divide-y divide-slate-200 border-r border-slate-200">
-                    <thead className="bg-slate-50">
+              
+              {/* Success Message */}
+              {showSuccessMessage && (
+                <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
+                  <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span className="text-sm font-medium text-green-700">Status updated successfully!</span>
+                </div>
+              )}
+              
+              <div className="bg-white border border-slate-200 rounded-lg h-[900px] flex flex-col relative" style={{height: '700px', maxHeight: '900px', overflow: 'hidden', position: 'relative'}}>
+                                    <div className="flex-1 overflow-y-auto" style={{height: 'calc(900px - 60px)', maxHeight: 'calc(900px - 60px)', overflowX: 'hidden', overflowY: 'auto', paddingRight: '32px'}}>
+                      <style>
+                        {`
+                          .px-4 {
+                            padding-right: 0.85rem !important;
+                          }
+                          
+                          /* Ensure dropdowns appear on top of everything */
+                          .status-dropdown {
+                            z-index: 999999 !important;
+                            position: absolute !important;
+                            transform: translate3d(0, 0, 0) !important;
+                            will-change: transform !important;
+                            isolation: isolate !important;
+                          }
+                        `}
+                      </style>
+                  <table className="w-full divide-y divide-slate-200 relative mr-4" style={{height: '100%', maxHeight: '100%', position: 'relative'}}>
+                    <thead className="bg-slate-100 sticky top-0 z-50" style={{position: 'sticky', top: 0, zIndex: 50, backgroundColor: '#f1f5f9'}}>
                       <tr>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-slate-500 uppercase tracking-wider w-12">
+                        <th className="px-4 py-3 text-center text-xs font-medium text-slate-700 uppercase tracking-wider w-12 bg-slate-100">
                           <input
                             type="checkbox"
                             checked={selectAll}
@@ -1205,29 +1337,53 @@ const EMRTypeDetails = () => {
                             className="w-4 h-4 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 focus:ring-2 cursor-pointer"
                           />
                         </th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-slate-500 uppercase tracking-wider" style={{ width: '40px' }}>
+                        <th className="px-4 py-3 text-center text-xs font-medium text-slate-700 uppercase tracking-wider bg-slate-100" style={{ width: '40px' }}>
                           
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-1/6">
-                          Key
+                        <th 
+                          className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider w-1/5 cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
+                          onClick={() => handleSort('key')}
+                        >
+                          <div className="flex items-center gap-2">
+                            Key
+                            {getSortIndicator('key')}
+                          </div>
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-1/3">
-                          Value
+                        <th 
+                          className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider w-2/5 cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
+                          onClick={() => handleSort('value')}
+                        >
+                          <div className="flex items-center gap-2">
+                            Value
+                            {getSortIndicator('value')}
+                          </div>
                         </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-1/6">
-                          Label
+                        <th 
+                          className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider w-1/5 cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
+                          onClick={() => handleSort('label')}
+                        >
+                          <div className="flex items-center gap-2">
+                            Label
+                            {getSortIndicator('label')}
+                          </div>
                         </th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-slate-500 uppercase tracking-wider" style={{ width: '40px' }}>
+                        <th className="px-4 py-3 text-center text-xs font-medium text-slate-700 uppercase tracking-wider bg-slate-100" style={{ width: '40px' }}>
                           Instructions
                         </th>
-                                                  <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider w-32">
-                           Status
-                          </th>
+                        <th 
+                          className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider w-16 cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
+                          onClick={() => handleSort('status')}
+                        >
+                          <div className="flex items-center gap-2">
+                            Status
+                            {getSortIndicator('status')}
+                          </div>
+                        </th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-slate-200">
-                                              {filteredAnalysisResults.map((item, index) => (
-                          <tr key={index} className={`hover:bg-slate-50 ${editingStatusIndex === index ? 'relative z-30' : ''}`}>
+                    <tbody className="bg-white divide-y divide-slate-200 relative">
+                      {filteredAnalysisResults.map((item, index) => (
+                        <tr key={index} className={`hover:bg-slate-50 relative ${editingStatusIndex === index ? 'z-30' : 'z-10'}`}>
                           <td className="px-4 py-3 text-center">
                             <input
                               type="checkbox"
@@ -1236,17 +1392,17 @@ const EMRTypeDetails = () => {
                               className="w-4 h-4 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 focus:ring-2 cursor-pointer"
                             />
                           </td>
-                                                <td className="px-4 py-3 text-center">
-                        <button
-                          className="p-1 text-red-400 hover:text-red-600 transition-colors"
-                          onClick={() => handleDeleteClick(item)}
-                          title="Delete row"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                          </svg>
-                        </button>
-                      </td>
+                          <td className="px-4 py-3 text-center">
+                            <button
+                              className="p-1 text-red-400 hover:text-red-600 transition-colors"
+                              onClick={() => handleDeleteClick(item)}
+                              title="Delete row"
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                            </button>
+                          </td>
                           <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-slate-900 align-middle">
                             {typeof item.key === 'string' ? item.key.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ') : 
                              typeof item.key === 'object' ? JSON.stringify(item.key) : 
@@ -1281,8 +1437,8 @@ const EMRTypeDetails = () => {
                               </button>
                             </div>
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm">
-                            <div className="relative z-20">
+                          <td className="px-4 py-3 whitespace-nowrap text-sm relative" style={{position: 'relative'}}>
+                            <div className="relative z-40" style={{position: 'relative', zIndex: 40}}>
                               <button
                                 onClick={() => handleStatusClick(index)}
                                 className={`status-button inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer hover:opacity-80 transition-opacity max-w-20 ${
@@ -1298,8 +1454,8 @@ const EMRTypeDetails = () => {
                               >
                                 <span className="truncate">
                                   {(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not F...' : 
-                                 (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Conf...' :
-                                 (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
+                                   (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Conf...' :
+                                   (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
                                 </span>
                                 <svg className="ml-1 w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -1308,7 +1464,7 @@ const EMRTypeDetails = () => {
                               
                               {/* Dropdown Menu */}
                               {editingStatusIndex === index && (
-                                <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-[9999] min-w-32">
+                                <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-[999999] min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{position: 'absolute', top: '100%', left: 0, marginTop: '4px', backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)', zIndex: 999999, maxHeight: '192px', overflowY: 'auto', maxWidth: '200px'}}>
                                   <div className="py-1">
                                     <button
                                       onClick={() => selectStatus(index, 'found')}
@@ -1355,6 +1511,7 @@ const EMRTypeDetails = () => {
                       ))}
                     </tbody>
                   </table>
+                </div>
               </div>
             </div>
           )}
@@ -1366,31 +1523,50 @@ const EMRTypeDetails = () => {
           {/* Chunk Response Grid Section - Main Content Area */}
           {chunkResponse && chunkResponse.all_chunks && (
             <div className="mb-6">
-              <div className="flex items-center gap-2 mb-4">
-                <label className="block text-lg font-semibold text-slate-700">
+              <div className="mb-0">
+                <label className="block text-lg font-semibold text-slate-700 mb-0 -mb-1">
                   Select Response ({chunkResponse.chunks_available} available):
                 </label>
               </div>
               
-              <div className="flex items-center gap-3 mb-4">
-                <div className="flex-1">
-                  <div className="text-sm text-slate-600 mb-2">
-                    {selectedChunks.size > 0 
-                      ? `${selectedChunks.size} response${selectedChunks.size > 1 ? 's' : ''} selected (${Array.from(selectedChunks).map(chunkIndex => {
-                          const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === chunkIndex);
-                          return `Chunk ${chunk ? chunk.chunk_index + 1 : chunkIndex + 1}`;
-                        }).join(', ')})` 
-                      : "Select responses from the grid below..."}
+              <div className="mb-0">
+                <div className="flex items-center gap-3 -mb-1">
+                  <div className="flex-1">
+                    <div className="text-sm text-slate-600 mb-0 -mt-2">
+                      {selectedChunks.size > 0 
+                        ? `${selectedChunks.size} response${selectedChunks.size > 1 ? 's' : ''} selected (${Array.from(selectedChunks).map(chunkIndex => {
+                            const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === chunkIndex);
+                            return `Chunk ${chunk ? chunk.chunk_index + 1 : chunkIndex + 1}`;
+                          }).join(', ')})` 
+                        : "Select responses from the grid below..."}
+                    </div>
+                  </div>
+                  
+                  <div className="flex flex-col items-end gap-1">
+                    <button
+                      className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-base font-semibold disabled:opacity-60"
+                      onClick={handleConfirmChunk}
+                      disabled={selectedChunks.size === 0 || confirmLoading}
+                    >
+                      {confirmLoading ? "Confirming..." : "Confirm"}
+                    </button>
+                    
+                    {/* Grid Expander Button - positioned under Confirm button */}
+                    <button
+                      onClick={toggleGridExpansion}
+                      className="p-2 text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+                      title={isGridExpanded ? "Collapse grid" : "Expand grid to full screen"}
+                    >
+                      {isGridExpanded ? (
+                        <span className="material-symbols-outlined text-slate-600">hide</span>
+                      ) : (
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                        </svg>
+                      )}
+                    </button>
                   </div>
                 </div>
-                
-                <button
-                  className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-base font-semibold disabled:opacity-60"
-                  onClick={handleConfirmChunk}
-                  disabled={selectedChunks.size === 0 || confirmLoading}
-                >
-                  {confirmLoading ? "Confirming..." : "Confirm"}
-                </button>
               </div>
               
               {confirmError && (
@@ -1398,72 +1574,92 @@ const EMRTypeDetails = () => {
               )}
               
               {/* Grid Display */}
-              <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead className="bg-gray-700 border-b border-slate-200">
-                      <tr>
-                        <th className="px-4 py-3 text-left text-sm font-medium text-white">
-                          Labels
-                        </th>
-                        {chunkResponse.all_chunks.map((chunk) => {
-                          const isSelected = selectedChunks.has(chunk.chunk_index);
-                          return (
-                            <th key={chunk.chunk_index} className={`px-4 py-3 text-left text-sm font-medium text-white min-w-32 ${isSelected ? 'bg-blue-600' : ''}`}>
-                              <div className="flex items-center gap-2">
-                                <input
-                                  type="checkbox"
-                                  checked={isSelected}
-                                  onChange={() => {
-                                    const newSelected = new Set(selectedChunks);
-                                    if (isSelected) {
-                                      newSelected.delete(chunk.chunk_index);
-                                    } else {
-                                      newSelected.add(chunk.chunk_index);
-                                    }
-                                    setSelectedChunks(newSelected);
-                                  }}
-                                  className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
-                                />
-                                <span className="text-white whitespace-nowrap">Chunk {chunk.chunk_index + 1}</span>
-                              </div>
-                            </th>
-                          );
-                        })}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(() => {
-                        // ALWAYS START FRESH - Get field names ONLY from current chunkResponse
-                        const allFields = new Set();
-                        
-                        // Only process if we have fresh chunkResponse data
-                        if (chunkResponse && chunkResponse.all_chunks && chunkResponse.all_chunks.length > 0) {
-                          console.log('Processing FRESH chunks:', chunkResponse.all_chunks.length);
+              {isGridExpanded && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 z-40" onClick={toggleGridExpansion}></div>
+              )}
+              <div className={`bg-white border border-slate-200 rounded-lg overflow-hidden transition-all duration-300 ${
+                isGridExpanded 
+                  ? 'fixed inset-0 z-50 m-4 bg-white shadow-2xl rounded-lg flex flex-col' 
+                  : 'h-[820px] flex flex-col'
+              }`} style={!isGridExpanded ? {height: '820px', maxHeight: '820px', overflow: 'hidden'} : {}}>
+                {isGridExpanded && (
+                  <div className="flex items-center justify-between p-4 border-b border-slate-200 bg-slate-50 flex-shrink-0">
+                    <h3 className="text-lg font-semibold text-slate-700">Chunk Response Grid (Full Screen)</h3>
+                    <button
+                      onClick={toggleGridExpansion}
+                      className="p-2 text-slate-600 hover:text-slate-800 hover:bg-slate-200 rounded-lg transition-colors"
+                      title="Exit full screen"
+                    >
+                      <span className="material-symbols-outlined text-slate-600">hide</span>
+                    </button>
+                  </div>
+                )}
+                <div className={`${isGridExpanded ? 'flex-1 overflow-hidden' : 'flex-1 overflow-hidden'}`} style={!isGridExpanded ? {overflow: 'hidden', maxHeight: '820px'} : {}}>
+                  <div className={`${isGridExpanded ? 'h-full overflow-auto' : 'h-full overflow-auto'}`} style={!isGridExpanded ? {height: '820px', overflow: 'auto', maxHeight: '820px'} : {overflow: 'auto'}}>
+                    <table className={`${isGridExpanded ? 'h-full w-full' : 'w-full'}`} style={{minWidth: isGridExpanded ? '1200px' : 'auto'}}>
+                      <thead className={`bg-gray-700 border-b border-slate-200 sticky top-0 z-10`}>
+                        <tr>
+                          <th className="px-4 py-3 text-left text-sm font-medium text-white min-w-32 sticky left-0 z-20 bg-gray-700">
+                            Labels
+                          </th>
+                          {chunkResponse.all_chunks.map((chunk) => {
+                            const isSelected = selectedChunks.has(chunk.chunk_index);
+                            return (
+                              <th key={chunk.chunk_index} className={`px-4 py-3 text-left text-sm font-medium text-white min-w-32 ${isSelected ? 'bg-blue-600' : ''}`}>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="checkbox"
+                                    checked={isSelected}
+                                    onChange={() => {
+                                      const newSelected = new Set(selectedChunks);
+                                      if (isSelected) {
+                                        newSelected.delete(chunk.chunk_index);
+                                      } else {
+                                        newSelected.add(chunk.chunk_index);
+                                      }
+                                      setSelectedChunks(newSelected);
+                                    }}
+                                    className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+                                  />
+                                  <span className="text-white whitespace-nowrap">Chunk {chunk.chunk_index + 1}</span>
+                                </div>
+                              </th>
+                            );
+                          })}
+                        </tr>
+                      </thead>
+                      <tbody className={`${isGridExpanded ? '' : ''}`}>
+                        {(() => {
+                          // ALWAYS START FRESH - Get field names ONLY from current chunkResponse
+                          const allFields = new Set();
                           
-                          // Clear any previous data and only use current chunks
-                          chunkResponse.all_chunks.forEach((chunk, chunkIndex) => {
-                            if (typeof chunk.response === 'string') {
-                              chunk.response.split('\n').forEach(line => {
-                                const [key] = line.split(':');
-                                if (key && key.trim()) {
-                                  const normalizedKey = key.trim().toLowerCase();
-                                  allFields.add(normalizedKey);
-                                }
-                              });
-                            }
-                          });
-                        }
-                        
-                        const sortedFields = Array.from(allFields).sort();
-                        console.log('FRESH unique fields found:', sortedFields);
-                        return sortedFields;
-                      })().map((field, index) => (
-                        <tr key={field} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}>
-                          <td className={`px-4 py-3 text-sm font-medium text-slate-700 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}`}>
-                            {field.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
-                          </td>
-                                                      {chunkResponse.all_chunks.map((chunk) => {
+                          // Only process if we have fresh chunkResponse data
+                          if (chunkResponse && chunkResponse.all_chunks && chunkResponse.all_chunks.length > 0) {
+                            console.log('Processing FRESH chunks:', chunkResponse.all_chunks.length);
+                            
+                            // Clear any previous data and only use current chunks
+                            chunkResponse.all_chunks.forEach((chunk, chunkIndex) => {
+                              if (typeof chunk.response === 'string') {
+                                chunk.response.split('\n').forEach(line => {
+                                  const [key] = line.split(':');
+                                  if (key && key.trim()) {
+                                    const normalizedKey = key.trim().toLowerCase();
+                                    allFields.add(normalizedKey);
+                                  }
+                                });
+                              }
+                            });
+                          }
+                          
+                          const sortedFields = Array.from(allFields).sort();
+                          console.log('FRESH unique fields found:', sortedFields);
+                          return sortedFields;
+                        })().map((field, index) => (
+                          <tr key={field} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}>
+                            <td className={`px-4 py-3 text-sm font-medium text-slate-700 sticky left-0 z-20 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}`}>
+                              {field.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
+                            </td>
+                            {chunkResponse.all_chunks.map((chunk) => {
                               // Parse chunk response into key-value pairs with normalized keys
                               const chunkData = {};
                               if (typeof chunk.response === 'string') {
@@ -1487,14 +1683,13 @@ const EMRTypeDetails = () => {
                                 </td>
                               );
                             })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
-              
-
             </div>
           )}
         </div>
@@ -1506,7 +1701,7 @@ const EMRTypeDetails = () => {
           <label className="block text-lg font-semibold text-slate-700">Response</label>
         </div>
         <div className="flex flex-col border border-slate-300 rounded-lg p-4 h-full">
-          <div className="flex-1 min-h-[8rem] max-h-[600px] overflow-y-auto">
+          <div className="flex-1 min-h-[8rem] max-h-[200px] overflow-y-auto">
             {report && report !== "No Response generated yet." ? (
               (() => {
                 try {
