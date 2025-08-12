@@ -1313,7 +1313,7 @@ const EMRTypeDetails = () => {
                       <style>
                         {`
                           .px-4 {
-                            padding-right: 0.85rem !important;
+                            padding-right: 0.75rem !important;
                           }
                           
                           /* Ensure dropdowns appear on top of everything */
@@ -1323,6 +1323,12 @@ const EMRTypeDetails = () => {
                             transform: translate3d(0, 0, 0) !important;
                             will-change: transform !important;
                             isolation: isolate !important;
+                          }
+                          
+                          /* Ensure status buttons are not cut off */
+                          .status-button {
+                            white-space: nowrap !important;
+                            overflow: visible !important;
                           }
                         `}
                       </style>
@@ -1371,7 +1377,8 @@ const EMRTypeDetails = () => {
                           Instructions
                         </th>
                         <th 
-                          className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider w-16 cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
+                          className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
+                          style={{minWidth: '140px', width: '140px'}}
                           onClick={() => handleSort('status')}
                         >
                           <div className="flex items-center gap-2">
@@ -1437,11 +1444,11 @@ const EMRTypeDetails = () => {
                               </button>
                             </div>
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm relative" style={{position: 'relative'}}>
+                          <td className="px-4 py-3 text-sm relative" style={{position: 'relative', minWidth: '140px', width: '140px'}}>
                             <div className="relative z-40" style={{position: 'relative', zIndex: 40}}>
                               <button
                                 onClick={() => handleStatusClick(index)}
-                                className={`status-button inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer hover:opacity-80 transition-opacity max-w-20 ${
+                                className={`status-button inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer hover:opacity-80 transition-opacity ${
                                   (item.status || '').toLowerCase() === 'found' ? 'bg-green-100 text-green-800 border border-green-300' :
                                   (item.status || '').toLowerCase() === 'not found' ? 'bg-red-100 text-red-800 border border-red-300' :
                                   (item.status || '').toLowerCase() === 'ignore' ? 'bg-gray-100 text-gray-800 border border-gray-300' :
@@ -1452,9 +1459,9 @@ const EMRTypeDetails = () => {
                                (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Confirmed' :
                                (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
                               >
-                                <span className="truncate">
-                                  {(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not F...' : 
-                                   (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Conf...' :
+                                <span className="whitespace-nowrap min-w-0 flex-1">
+                                  {(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not Found' : 
+                                   (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Confirmed' :
                                    (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
                                 </span>
                                 <svg className="ml-1 w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
