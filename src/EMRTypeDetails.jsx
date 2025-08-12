@@ -1309,7 +1309,7 @@ const EMRTypeDetails = () => {
               )}
               
               <div className="bg-white border border-slate-200 rounded-lg h-[900px] flex flex-col relative" style={{height: '700px', maxHeight: '900px', overflow: 'hidden', position: 'relative'}}>
-                                    <div className="flex-1 overflow-y-auto" style={{height: 'calc(900px - 60px)', maxHeight: 'calc(900px - 60px)', overflowX: 'hidden', overflowY: 'auto', paddingRight: '32px'}}>
+                                    <div className="flex-1 overflow-y-auto" style={{height: 'calc(900px - 60px)', maxHeight: 'calc(900px - 60px)', overflowX: 'hidden', overflowY: 'auto', paddingRight: '8px'}}>
                       <style>
                         {`
                           .px-4 {
@@ -1378,7 +1378,7 @@ const EMRTypeDetails = () => {
                         </th>
                         <th 
                           className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
-                          style={{minWidth: '140px', width: '140px'}}
+                          style={{minWidth: '110px', width: '110px'}}
                           onClick={() => handleSort('status')}
                         >
                           <div className="flex items-center gap-2">
@@ -1444,7 +1444,7 @@ const EMRTypeDetails = () => {
                               </button>
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-sm relative" style={{position: 'relative', minWidth: '140px', width: '140px'}}>
+                          <td className="px-4 py-3 text-sm relative" style={{position: 'relative', minWidth: '110px', width: '110px'}}>
                             <div className="relative z-40" style={{position: 'relative', zIndex: 40}}>
                               <button
                                 onClick={() => handleStatusClick(index)}
