@@ -77,6 +77,8 @@ const EMRTypeDetails = () => {
   const [showDeleteSuccess, setShowDeleteSuccess] = useState(false);
   const [analyzeProgress, setAnalyzeProgress] = useState(null);
   const [progressInterval, setProgressInterval] = useState(null);
+  const [bulkUpdateLoading, setBulkUpdateLoading] = useState(false);
+  const [bulkUpdateStatus, setBulkUpdateStatus] = useState(null);
 
   useEffect(() => {
     const fetchEmrType = async () => {
@@ -844,6 +846,8 @@ const EMRTypeDetails = () => {
 
   // Bulk update status
   const handleBulkStatusUpdate = async (newStatus) => {
+    setBulkUpdateLoading(true);
+    setBulkUpdateStatus(newStatus);
     try {
       const selectedItems = Array.from(selectedRows).map(index => filteredAnalysisResults[index]);
       
@@ -885,6 +889,9 @@ const EMRTypeDetails = () => {
       console.log(`Bulk status update completed for ${selectedItems.length} items to: ${newStatus}`);
     } catch (err) {
       console.error("Network error updating bulk status:", err);
+    } finally {
+      setBulkUpdateLoading(false);
+      setBulkUpdateStatus(null);
     }
   };
   
@@ -1182,15 +1189,41 @@ const EMRTypeDetails = () => {
                       </span>
                       <button
                         onClick={() => handleBulkStatusUpdate('confirmed')}
-                        className="px-3 py-1 text-xs bg-purple-100 text-purple-800 border border-purple-300 rounded-lg hover:bg-purple-200 transition-colors font-medium"
+                        disabled={bulkUpdateLoading}
+                        className={`px-3 py-1 text-xs bg-purple-100 text-purple-800 border border-purple-300 rounded-lg transition-colors font-medium ${
+                          bulkUpdateLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-purple-200'
+                        }`}
                       >
-                        Mark Confirmed
+                        {bulkUpdateLoading && bulkUpdateStatus === 'confirmed' ? (
+                          <span className="flex items-center gap-1">
+                            <svg className="animate-spin h-3 w-3" fill="none" viewBox="0 0 24 24">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            Updating...
+                          </span>
+                        ) : (
+                          'Mark Confirmed'
+                        )}
                       </button>
                       <button
                         onClick={() => handleBulkStatusUpdate('ignore')}
-                        className="px-3 py-1 text-xs bg-gray-100 text-gray-800 border border-gray-300 rounded-lg hover:bg-gray-200 transition-colors font-medium"
+                        disabled={bulkUpdateLoading}
+                        className={`px-3 py-1 text-xs bg-gray-100 text-gray-800 border border-gray-300 rounded-lg transition-colors font-medium ${
+                          bulkUpdateLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-200'
+                        }`}
                       >
-                        Mark Ignore
+                        {bulkUpdateLoading && bulkUpdateStatus === 'ignore' ? (
+                          <span className="flex items-center gap-1">
+                            <svg className="animate-spin h-3 w-3" fill="none" viewBox="0 0 24 24">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            Updating...
+                          </span>
+                        ) : (
+                          'Mark Ignore'
+                        )}
                       </button>
                     </div>
                   )}
