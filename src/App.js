@@ -24,7 +24,7 @@ import {
   DocumentTextIcon,
 } from "@heroicons/react/24/outline";
 import Layout from "./Layout";
-import Patients from "./Patients";
+import Clients from "./Clients";
 import EMRTypes from "./EMRTypes";
 import EMRTypeDetails from "./EMRTypeDetails";
 import { getOrCreateDeviceId } from "./utils";
@@ -138,7 +138,7 @@ const Login = () => {
             const userData = await meRes.json();
             setUser(userData);
           }
-          navigate("/patients");
+          navigate("/Clients");
         }
       } else {
         const data = await res.json().catch(() => ({}));
@@ -865,7 +865,7 @@ const VerifyOTP = () => {
           auth.setUser(userData);
         }
         setSuccess("OTP verified! You can now proceed.");
-        setTimeout(() => navigate("/patients"), 1200);
+        setTimeout(() => navigate("/Clients"), 1200);
       } else {
         const data = await res.json();
         setError(
@@ -1090,7 +1090,7 @@ function PrivateRoute({ children, adminOnly }) {
   const { user, loading } = useAuth();
   if (loading) return <div>Loading...</div>;
   if (!user) return <Navigate to="/login" />;
-  if (adminOnly && user.role_id !== 3) return <Navigate to="/patients" />;
+  if (adminOnly && user.role_id !== 3) return <Navigate to="/Clients" />;
   return children;
 }
 
@@ -2460,11 +2460,11 @@ function App() {
           }
         />
         <Route
-          path="/patients"
+          path="/Clients"
           element={
             <PrivateRoute>
-              <Layout pageTitle="Patients">
-                <Patients />
+              <Layout pageTitle="Clients">
+                <Clients />
               </Layout>
             </PrivateRoute>
           }

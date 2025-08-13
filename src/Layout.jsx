@@ -5,7 +5,7 @@ import { useAuth } from './App.js';
 
 const menu = [
   { to: '/dashboard', label: 'Dashboard', icon: HomeIcon },
-  { to: '/patients', label: 'Patients', icon: UsersIcon },
+  { to: '/Clients', label: 'Clients', icon: UsersIcon },
   { to: '/users', label: 'Users', icon: UserIcon },
   { to: '/companies', label: 'Companies', icon: BuildingOffice2Icon },
   { to: '/reports', label: 'Reports', icon: ClipboardIcon },

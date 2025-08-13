@@ -3,10 +3,10 @@ import { PlusIcon, PencilIcon, TrashIcon, XMarkIcon, EllipsisVerticalIcon } from
 import { environment } from "./environment";
 import { useAuth } from "./App";
 
-const API_URL = `${environment.apiUrl}/api/patients`;
+const API_URL = `${environment.apiUrl}/api/Clients`;
 const initialForm = { first_name: '', last_name: '', date_of_birth: '', phone: '', email: '', address: '', collateral_first_name: '', collateral_last_name: '', collateral_email: '' };
 
-function PatientModal({ open, onClose, onSave, form, setForm, loading, error, isEdit }) {
+function ClientModal({ open, onClose, onSave, form, setForm, loading, error, isEdit }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30">
@@ -19,7 +19,7 @@ function PatientModal({ open, onClose, onSave, form, setForm, loading, error, is
           >
             <XMarkIcon className="w-6 h-6" />
           </button>
-          <h2 className="text-xl font-bold mb-6 text-center">{isEdit ? 'Edit Patient' : 'New Patient'}</h2>
+          <h2 className="text-xl font-bold mb-6 text-center">{isEdit ? 'Edit Client' : 'New Client'}</h2>
           <form
             onSubmit={e => {
               e.preventDefault();
@@ -128,7 +128,7 @@ function PatientModal({ open, onClose, onSave, form, setForm, loading, error, is
               className="mt-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg transition disabled:opacity-60"
               disabled={loading}
             >
-              {loading ? (isEdit ? 'Saving...' : 'Adding...') : (isEdit ? 'Save Changes' : 'Add Patient')}
+              {loading ? (isEdit ? 'Saving...' : 'Adding...') : (isEdit ? 'Save Changes' : 'Add Client')}
             </button>
           </form>
         </div>
@@ -142,8 +142,8 @@ function ConfirmModal({ open, onClose, onConfirm, loading }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30">
       <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-sm relative flex flex-col items-center">
-        <h2 className="text-xl font-bold mb-4">Delete Patient?</h2>
-        <p className="mb-6 text-center">Are you sure you want to delete this patient? This action cannot be undone.</p>
+        <h2 className="text-xl font-bold mb-4">Delete Client?</h2>
+        <p className="mb-6 text-center">Are you sure you want to delete this Client? This action cannot be undone.</p>
         <div className="flex gap-4">
           <button
             className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2 px-5 rounded-lg"
@@ -173,8 +173,8 @@ function getToken() {
   return localStorage.getItem("token");
 }
 
-const Patients = () => {
-  const [patients, setPatients] = useState([]);
+const Clients = () => {
+  const [Clients, setClients] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -189,7 +189,7 @@ const Patients = () => {
   const { user } = useAuth();
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const patientsPerPage = 8;
+  const ClientsPerPage = 8;
   const [menuOpenId, setMenuOpenId] = useState(null);
   const menuRefs = useRef({});
 
@@ -205,13 +205,13 @@ const Patients = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [menuOpenId]);
 
-  // Fetch patients
+  // Fetch Clients
   useEffect(() => {
-    fetchPatients();
+    fetchClients();
     // eslint-disable-next-line
   }, []);
 
-  const fetchPatients = async () => {
+  const fetchClients = async () => {
     setLoading(true);
     setApiError("");
     try {
@@ -221,12 +221,12 @@ const Patients = () => {
         },
       });
       const data = await res.json();
-      console.log("GET /patients response:", data);
-      if (!res.ok) throw new Error("Failed to fetch patients");
-      setPatients(data);
+      console.log("GET /Clients response:", data);
+      if (!res.ok) throw new Error("Failed to fetch Clients");
+      setClients(data);
     } catch (err) {
-      setApiError("Could not load patients from the server.");
-      setPatients([]);
+      setApiError("Could not load Clients from the server.");
+      setClients([]);
     } finally {
       setLoading(false);
     }
@@ -239,19 +239,19 @@ const Patients = () => {
     setModalOpen(true);
   };
 
-  const openEditModal = (patient) => {
+  const openEditModal = (Client) => {
     setForm({
-      first_name: patient.first_name || '',
-      last_name: patient.last_name || '',
-      date_of_birth: patient.date_of_birth || '',
-      phone: patient.phone || '',
-      email: patient.email || '',
-      address: patient.address || '',
-      collateral_first_name: patient.collateral_first_name || '',
-      collateral_last_name: patient.collateral_last_name || '',
-      collateral_email: patient.collateral_email || '',
+      first_name: Client.first_name || '',
+      last_name: Client.last_name || '',
+      date_of_birth: Client.date_of_birth || '',
+      phone: Client.phone || '',
+      email: Client.email || '',
+      address: Client.address || '',
+      collateral_first_name: Client.collateral_first_name || '',
+      collateral_last_name: Client.collateral_last_name || '',
+      collateral_email: Client.collateral_email || '',
     });
-    setEditId(patient.id);
+    setEditId(Client.id);
     setFormError('');
     setModalOpen(true);
   };
@@ -291,9 +291,9 @@ const Patients = () => {
           body: JSON.stringify(formToSend),
         });
         data = await res.json().catch(() => ({}));
-        console.log("PUT /patients/", editId, "response:", data);
-        if (!res.ok) throw new Error("Failed to update patient");
-        setSuccessMsg("Patient updated!");
+        console.log("PUT /Clients/", editId, "response:", data);
+        if (!res.ok) throw new Error("Failed to update Client");
+        setSuccessMsg("Client updated!");
       } else {
         // New
         res = await fetch(API_URL, {
@@ -305,14 +305,14 @@ const Patients = () => {
           body: JSON.stringify(formToSend),
         });
         data = await res.json().catch(() => ({}));
-        console.log("POST /patients response:", data);
-        if (!res.ok) throw new Error("Failed to add patient");
-        setSuccessMsg("Patient added!");
+        console.log("POST /Clients response:", data);
+        if (!res.ok) throw new Error("Failed to add Client");
+        setSuccessMsg("Client added!");
       }
       setModalOpen(false);
-      await fetchPatients();
+      await fetchClients();
     } catch (err) {
-      setFormError(err.message || "Error saving patient");
+      setFormError(err.message || "Error saving Client");
     } finally {
       setModalLoading(false);
       setTimeout(() => setSuccessMsg(""), 2000);
@@ -334,21 +334,21 @@ const Patients = () => {
         },
       });
       const data = await res.json().catch(() => ({}));
-      console.log("DELETE /patients/", deleteId, "response:", data);
-      if (!res.ok) throw new Error("Failed to delete patient");
-      setSuccessMsg("Patient deleted!");
+      console.log("DELETE /Clients/", deleteId, "response:", data);
+      if (!res.ok) throw new Error("Failed to delete Client");
+      setSuccessMsg("Client deleted!");
       setConfirmOpen(false);
-      await fetchPatients();
+      await fetchClients();
     } catch (err) {
-      setSuccessMsg("Error deleting patient");
+      setSuccessMsg("Error deleting Client");
     } finally {
       setDeleteLoading(false);
       setTimeout(() => setSuccessMsg(""), 2000);
     }
   };
 
-  // Filter patients by search
-  const filteredPatients = patients.filter(p => {
+  // Filter Clients by search
+  const filteredClients = Clients.filter(p => {
     const searchTerm = search.toLowerCase();
     return (
       (p.first_name || '').toLowerCase().includes(searchTerm) ||
@@ -363,10 +363,10 @@ const Patients = () => {
   });
 
   // Pagination logic
-  const totalPages = Math.ceil(filteredPatients.length / patientsPerPage);
-  const paginatedPatients = filteredPatients.slice(
-    (currentPage - 1) * patientsPerPage,
-    currentPage * patientsPerPage
+  const totalPages = Math.ceil(filteredClients.length / ClientsPerPage);
+  const paginatedClients = filteredClients.slice(
+    (currentPage - 1) * ClientsPerPage,
+    currentPage * ClientsPerPage
   );
 
   return (
@@ -374,10 +374,10 @@ const Patients = () => {
       <div className="w-full bg-white min-h-screen flex flex-col p-6">
         <div className="flex w-full items-center justify-between mb-4">
           <div className="flex flex-col flex-1">
-            <h2 className="text-2xl font-bold mb-2">Patients</h2>
+            <h2 className="text-2xl font-bold mb-2">Clients</h2>
             <input
               type="text"
-              placeholder="Search patients by name..."
+              placeholder="Search Clients by name..."
               value={search}
               onChange={e => { setSearch(e.target.value); setCurrentPage(1); }}
               className="w-64 border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
@@ -387,16 +387,16 @@ const Patients = () => {
             className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-lg shadow transition ml-4"
             onClick={openNewModal}
           >
-            <PlusIcon className="w-5 h-5" /> New Patient
+            <PlusIcon className="w-5 h-5" /> New Client
           </button>
         </div>
         {successMsg && <div className="text-green-600 mb-4">{successMsg}</div>}
         {apiError && <div className="text-red-600 mb-4">{apiError}</div>}
         {loading ? (
-          <div className="text-slate-500">Loading patients...</div>
+          <div className="text-slate-500">Loading Clients...</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 w-full">
-            {paginatedPatients.map((p) => {
+            {paginatedClients.map((p) => {
               const initials = `${(p.first_name?.[0] || '').toUpperCase()}${(p.last_name?.[0] || '').toUpperCase()}`;
               return (
                 <div
@@ -483,7 +483,7 @@ const Patients = () => {
           </div>
         )}
       </div>
-      <PatientModal
+      <ClientModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         onSave={handleSave}
@@ -503,4 +503,4 @@ const Patients = () => {
   );
 };
 
-export default Patients; 
+export default Clients; 
