@@ -22,9 +22,17 @@ import {
   ChevronDoubleRightIcon,
   BuildingOffice2Icon,
   DocumentTextIcon,
+  BuildingOfficeIcon,
+  MapPinIcon,
+  CalendarIcon,
+  CheckCircleIcon,
+  ChartBarIcon,
 } from "@heroicons/react/24/outline";
 import Layout from "./Layout";
 import Clients from "./Clients";
+import ClientDetail from "./ClientDetail";
+import Sessions from "./Sessions";
+import SessionDetail from "./SessionDetail";
 import EMRTypes from "./EMRTypes";
 import EMRTypeDetails from "./EMRTypeDetails";
 import { getOrCreateDeviceId } from "./utils";
@@ -1135,23 +1143,24 @@ const Users = () => {
     );
   });
   return (
-    <div className="w-full flex flex-col items-start justify-center">
-      <h2 className="text-3xl font-extrabold text-slate-800 mb-8 tracking-tight">
-        Users
-      </h2>
-      <div className="w-full max-w-6xl mx-auto bg-white rounded-xl shadow p-6 mb-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-4">
-          <div className="text-2xl font-bold text-slate-800 mb-2 md:mb-0">
-            Users
-          </div>
+    <div className="w-full">
+      {/* Header */}
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-3xl font-bold text-slate-800">Users</h2>
+        <div className="relative">
           <input
             type="text"
             placeholder="Search by name or email..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full md:w-72 border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 bg-slate-50"
+            className="w-80 border border-slate-300 rounded-lg pl-10 pr-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white shadow-sm"
           />
+          <span className="absolute left-3 top-2.5 text-slate-400">🔍</span>
         </div>
+      </div>
+
+      {/* Users Table */}
+      <div className="bg-gradient-to-br from-blue-50 via-white to-indigo-50 rounded-xl shadow-lg p-6 border border-slate-200">
         {loading ? (
           <div>Loading...</div>
         ) : error ? (
@@ -1160,15 +1169,23 @@ const Users = () => {
           <div className="overflow-x-auto rounded-xl">
             <table className="min-w-full text-sm">
               <thead>
-                <tr className="bg-slate-100 text-slate-700">
-                  <th className="px-4 py-3 text-left font-semibold">
+                <tr className="bg-gradient-to-r from-blue-50 to-indigo-50 text-slate-700 border-b border-slate-200">
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
                     Full Name
                   </th>
-                  <th className="px-4 py-3 text-left font-semibold">Email</th>
-                  <th className="px-4 py-3 text-left font-semibold">Role</th>
-                  <th className="px-4 py-3 text-left font-semibold">Company</th>
-                  <th className="px-4 py-3 text-left font-semibold">Active</th>
-                  <th className="px-4 py-3 text-left font-semibold">
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
+                    Email
+                  </th>
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
+                    Role
+                  </th>
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
+                    Company
+                  </th>
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
+                    Active
+                  </th>
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
                     Created At
                   </th>
                 </tr>
@@ -1177,37 +1194,51 @@ const Users = () => {
                 {filteredUsers.map((u, idx) => (
                   <tr
                     key={u.id}
-                    className={`border-b last:border-0 transition-colors ${
-                      idx % 2 === 0 ? "bg-white" : "bg-gray-50"
-                    } hover:bg-blue-50`}
+                    className={`border-b border-slate-100 transition-colors ${
+                      idx % 2 === 0 ? "bg-white" : "bg-slate-50"
+                    } hover:bg-blue-50 cursor-pointer`}
                     onClick={() => navigate(`/user/${u.id}`)}
-                    style={{ cursor: "pointer" }}
                   >
-                    <td className="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">
-                      {u.full_name}
+                    <td className="px-6 py-4 font-medium text-slate-900 whitespace-nowrap">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white text-sm font-semibold">
+                          {u.full_name ? u.full_name[0].toUpperCase() : "U"}
+                        </div>
+                        {u.full_name}
+                      </div>
                     </td>
-                    <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
+                    <td className="px-6 py-4 text-slate-700 whitespace-nowrap">
                       {u.email}
                     </td>
-                    <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
-                      {u.role_name || u.role_id}
+                    <td className="px-6 py-4 text-slate-700 whitespace-nowrap">
+                      <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+                        {u.role_name || u.role_id}
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
-                      {u.company_name || u.company_id}
+                    <td className="px-6 py-4 text-slate-700 whitespace-nowrap">
+                      <span className="px-3 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-700">
+                        {u.company_name || u.company_id}
+                      </span>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-6 py-4">
                       <span
-                        className={`px-2 py-1 rounded-full text-xs font-medium ${
+                        className={`px-3 py-1 rounded-full text-xs font-medium ${
                           u.is_active
                             ? "bg-green-100 text-green-700"
-                            : "bg-gray-200 text-gray-600"
+                            : "bg-red-100 text-red-700"
                         }`}
                       >
                         {u.is_active ? "Active" : "Inactive"}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
-                      {u.created_at}
+                    <td className="px-6 py-4 text-slate-500 whitespace-nowrap">
+                      {u.created_at
+                        ? new Date(u.created_at).toLocaleDateString("en-US", {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          })
+                        : ""}
                     </td>
                   </tr>
                 ))}
@@ -1252,23 +1283,24 @@ const Companies = () => {
     );
   });
   return (
-    <div className="w-full flex flex-col items-start justify-center">
-      <h2 className="text-3xl font-extrabold text-slate-800 mb-8 tracking-tight">
-        Companies
-      </h2>
-      <div className="w-full max-w-6xl mx-auto bg-white rounded-xl shadow p-6 mb-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-4">
-          <div className="text-2xl font-bold text-slate-800 mb-2 md:mb-0">
-            Companies
-          </div>
+    <div className="w-full">
+      {/* Header */}
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-3xl font-bold text-slate-800">Companies</h2>
+        <div className="relative">
           <input
             type="text"
             placeholder="Search by name, industry, or address..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full md:w-72 border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 bg-slate-50"
+            className="w-80 border border-slate-300 rounded-lg pl-10 pr-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white shadow-sm"
           />
+          <span className="absolute left-3 top-2.5 text-slate-400">🔍</span>
         </div>
+      </div>
+
+      {/* Companies Table */}
+      <div className="bg-gradient-to-br from-indigo-50 via-white to-purple-50 rounded-xl shadow-lg p-6 border border-slate-200">
         {loading ? (
           <div>Loading...</div>
         ) : error ? (
@@ -1277,46 +1309,64 @@ const Companies = () => {
           <div className="overflow-x-auto rounded-xl">
             <table className="min-w-full text-sm">
               <thead>
-                <tr className="bg-slate-100 text-slate-700">
-                  <th className="px-4 py-3 text-left font-semibold">Name</th>
-                  <th className="px-4 py-3 text-left font-semibold">
+                <tr className="bg-gradient-to-r from-indigo-50 to-purple-50 text-slate-700 border-b border-slate-200">
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
+                    Name
+                  </th>
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
                     Industry
                   </th>
-                  <th className="px-4 py-3 text-left font-semibold">Address</th>
-                  <th className="px-4 py-3 text-left font-semibold">
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
+                    Address
+                  </th>
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
                     Created At
                   </th>
-                  <th className="px-4 py-3 text-left font-semibold">Active</th>
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
+                    Active
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {filteredCompanies.map((c, idx) => (
                   <tr
                     key={c.id}
-                    className={`border-b last:border-0 transition-colors ${
-                      idx % 2 === 0 ? "bg-white" : "bg-gray-50"
-                    } hover:bg-blue-50`}
+                    className={`border-b border-slate-100 transition-colors ${
+                      idx % 2 === 0 ? "bg-white" : "bg-slate-50"
+                    } hover:bg-indigo-50 cursor-pointer`}
                     onClick={() => navigate(`/companies/${c.id}`)}
-                    style={{ cursor: "pointer" }}
                   >
-                    <td className="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">
-                      {c.name}
+                    <td className="px-6 py-4 font-medium text-slate-900 whitespace-nowrap">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-sm font-semibold">
+                          {c.name ? c.name[0].toUpperCase() : "C"}
+                        </div>
+                        {c.name}
+                      </div>
                     </td>
-                    <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
-                      {c.industry}
+                    <td className="px-6 py-4 text-slate-700 whitespace-nowrap">
+                      <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+                        {c.industry || ""}
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
-                      {c.address}
+                    <td className="px-6 py-4 text-slate-700 whitespace-nowrap">
+                      {c.address || ""}
                     </td>
-                    <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
-                      {c.created_at}
+                    <td className="px-6 py-4 text-slate-500 whitespace-nowrap">
+                      {c.created_at
+                        ? new Date(c.created_at).toLocaleDateString("en-US", {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          })
+                        : ""}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-6 py-4">
                       <span
-                        className={`px-2 py-1 rounded-full text-xs font-medium ${
+                        className={`px-3 py-1 rounded-full text-xs font-medium ${
                           c.is_active
                             ? "bg-green-100 text-green-700"
-                            : "bg-gray-200 text-gray-600"
+                            : "bg-red-100 text-red-700"
                         }`}
                       >
                         {c.is_active ? "Active" : "Inactive"}
@@ -1413,6 +1463,7 @@ const Profile = () => {
           mobile_phone: data.mobile_phone || "",
           is_active: data.is_active,
           user_type: data.user_type || "",
+          session_instructions: data.session_instructions || "",
         });
         setCompanyForm({
           name: data.company?.name || data.company_name || "",
@@ -1454,6 +1505,7 @@ const Profile = () => {
           ? personalForm.mobile_phone
           : null,
         user_type: personalForm.user_type ? personalForm.user_type : null,
+        session_instructions: personalForm.session_instructions || null,
       };
       const url = userId
         ? `${environment.apiUrl}/users/${userId}`
@@ -1627,7 +1679,7 @@ const Profile = () => {
                 </div>
               </div>
               <div className="flex flex-col items-center px-8 py-6">
-                <div className="w-20 h-20 rounded-full bg-blue-100 flex items-center justify-center text-3xl font-bold text-blue-700 shadow-md mb-4">
+                <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-3xl font-bold text-white shadow-md mb-4">
                   {user.full_name
                     ? user.full_name
                         .split(" ")
@@ -1686,7 +1738,7 @@ const Profile = () => {
                       <span
                         className={user.mobile_phone ? valueClass : naClass}
                       >
-                        {user.mobile_phone || "N/A"}
+                        {user.mobile_phone || ""}
                       </span>
                     )}
                   </div>
@@ -1699,7 +1751,7 @@ const Profile = () => {
                           : naClass
                       }
                     >
-                      {user.company?.name || user.company_name || "N/A"}
+                      {user.company?.name || user.company_name || ""}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1797,10 +1849,42 @@ const Profile = () => {
                       </select>
                     ) : (
                       <span className={user.user_type ? valueClass : naClass}>
-                        {user.user_type || "N/A"}
+                        {user.user_type || ""}
                       </span>
                     )}
                   </div>
+
+                  {/* Session Instructions Field - Only show when editing */}
+                  {editPersonal && (
+                    <div className="flex items-start gap-2">
+                      <span className={labelClass}>Session Instructions:</span>
+                      <textarea
+                        className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-full min-h-[60px] resize-none"
+                        value={personalForm.session_instructions || ""}
+                        onChange={(e) =>
+                          setPersonalForm((f) => ({
+                            ...f,
+                            session_instructions: e.target.value,
+                          }))
+                        }
+                        placeholder="Enter any special session instructions"
+                      />
+                    </div>
+                  )}
+
+                  {/* Display Session Instructions when not editing */}
+                  {!editPersonal && (
+                    <div className="flex items-start gap-2">
+                      <span className={labelClass}>Session Instructions:</span>
+                      <span
+                        className={
+                          user.session_instructions ? valueClass : naClass
+                        }
+                      >
+                        {user.session_instructions || ""}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 {editPersonal && (
                   <>
@@ -1821,6 +1905,8 @@ const Profile = () => {
                             mobile_phone: user.mobile_phone,
                             is_active: user.is_active,
                             user_type: user.user_type || "",
+                            session_instructions:
+                              user.session_instructions || "",
                           });
                         }}
                       >
@@ -1983,7 +2069,7 @@ const Profile = () => {
                             : naClass
                         }
                       >
-                        {user.company?.name || user.company_name || "N/A"}
+                        {user.company?.name || user.company_name || ""}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1994,7 +2080,7 @@ const Profile = () => {
                           user.company?.emr || user.emr ? valueClass : naClass
                         }
                       >
-                        {user.company?.emr || user.emr || "N/A"}
+                        {user.company?.emr || user.emr || ""}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -2007,7 +2093,7 @@ const Profile = () => {
                             : naClass
                         }
                       >
-                        {user.company?.industry || user.industry || "N/A"}
+                        {user.company?.industry || user.industry || ""}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -2020,7 +2106,7 @@ const Profile = () => {
                             : naClass
                         }
                       >
-                        {user.company?.address || user.address || "N/A"}
+                        {user.company?.address || user.address || ""}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 ml-7">
@@ -2164,8 +2250,19 @@ function CompanyDetails() {
   if (!company) return null;
 
   return (
-    <div className="w-full flex flex-col items-start justify-center">
-      <div className="bg-white rounded-xl shadow-md p-8 mb-6 w-full max-w-3xl border border-slate-100 relative">
+    <div className="w-full">
+      {/* Header */}
+      <div className="flex items-center gap-4 mb-6">
+        <button
+          onClick={() => navigate("/companies")}
+          className="flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors"
+        >
+          ← Back to Companies
+        </button>
+      </div>
+
+      {/* Company Information Card */}
+      <div className="bg-gradient-to-br from-indigo-50 via-white to-purple-50 rounded-xl shadow-lg p-6 mb-6 border border-slate-200 relative">
         <button
           className="absolute top-6 right-6 text-gray-400 hover:text-blue-600 text-xl"
           title="Edit Company Info"
@@ -2174,20 +2271,30 @@ function CompanyDetails() {
         >
           ✏️
         </button>
-        <div className="text-2xl font-bold text-slate-800 text-center w-full mb-4">
-          {editMode ? (
-            <input
-              className="text-2xl font-bold text-slate-800 text-center w-full bg-transparent border-b border-slate-200 focus:outline-none focus:border-blue-400"
-              value={editForm.name}
-              onChange={(e) =>
-                setEditForm((f) => ({ ...f, name: e.target.value }))
-              }
-              maxLength={100}
-              style={{ background: "transparent" }}
-            />
-          ) : (
-            company.name
-          )}
+        <div className="flex items-center gap-4 mb-6">
+          {/* Company Avatar */}
+          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg">
+            {company.name ? company.name[0].toUpperCase() : "C"}
+          </div>
+
+          {/* Company Name */}
+          <div>
+            <h1 className="text-3xl font-bold text-slate-900">
+              {editMode ? (
+                <input
+                  className="text-3xl font-bold text-slate-900 bg-transparent border-b border-slate-300 focus:outline-none focus:border-indigo-400"
+                  value={editForm.name}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, name: e.target.value }))
+                  }
+                  maxLength={100}
+                />
+              ) : (
+                company.name
+              )}
+            </h1>
+            <p className="text-slate-500 text-base">Company Information</p>
+          </div>
         </div>
         {editMode ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-x-24 gap-y-8 mb-4">
@@ -2275,48 +2382,92 @@ function CompanyDetails() {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-x-40 gap-y-8 mb-4">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">🏭</span>
-              <span className={labelClass}>Industry:</span>
-              <span className="ml-1 text-slate-800">
-                {company.industry || "—"}
-              </span>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Company Details */}
+            <div className="bg-white/70 backdrop-blur-sm rounded-lg p-5 border border-slate-100">
+              <h3 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
+                <BuildingOfficeIcon className="w-6 h-6 text-black" />
+                Company Details
+              </h3>
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <BuildingOfficeIcon className="w-6 h-6 text-black" />
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">Industry</p>
+                    <p className="text-slate-500 font-normal">
+                      {company.industry || ""}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <BuildingOffice2Icon className="w-6 h-6 text-black" />
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">
+                      EMR System
+                    </p>
+                    <p className="text-slate-500 font-normal">
+                      {company.emr || ""}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <MapPinIcon className="w-6 h-6 text-black" />
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">Address</p>
+                    <p className="text-slate-500 font-normal">
+                      {company.address || ""}
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-lg">🏥</span>
-              <span className={labelClass}>EMR:</span>
-              <span className="ml-1 text-slate-800">{company.emr || "—"}</span>
-            </div>
-            <div></div>
-            <div className="flex items-center gap-2">
-              <span className="text-lg">📍</span>
-              <span className={labelClass}>Address:</span>
-              <span className="ml-1 text-slate-800">
-                {company.address || "—"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className={labelClass + " whitespace-nowrap"}>
-                Created At:
-              </span>
-              <span className="ml-1 text-slate-800">
-                {company.created_at
-                  ? new Date(company.created_at).toLocaleDateString()
-                  : "—"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className={labelClass}>Active:</span>
-              <span
-                className={`px-2 py-1 rounded-full text-xs font-medium ${
-                  company.is_active
-                    ? "bg-green-100 text-green-700"
-                    : "bg-gray-200 text-gray-600"
-                }`}
-              >
-                {company.is_active ? "Active" : "Inactive"}
-              </span>
+
+            {/* Status Information */}
+            <div className="bg-white/70 backdrop-blur-sm rounded-lg p-5 border border-slate-100">
+              <h3 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
+                <ChartBarIcon className="w-6 h-6 text-black" />
+                Status Information
+              </h3>
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <CheckCircleIcon className="w-6 h-6 text-black" />
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">Status</p>
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-medium ${
+                        company.is_active
+                          ? "bg-green-100 text-green-700"
+                          : "bg-red-100 text-red-700"
+                      }`}
+                    >
+                      {company.is_active ? "Active" : "Inactive"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <CalendarIcon className="w-6 h-6 text-black" />
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">
+                      Created At
+                    </p>
+                    <p className="text-slate-800 font-medium">
+                      {company.created_at
+                        ? new Date(company.created_at).toLocaleDateString(
+                            "en-US",
+                            {
+                              year: "numeric",
+                              month: "long",
+                              day: "numeric",
+                            }
+                          )
+                        : ""}
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -2372,20 +2523,30 @@ function CompanyDetails() {
           </div>
         )}
       </div>
-      <div className="w-full max-w-4xl bg-white rounded-xl shadow-md p-6 border border-slate-100 mb-6">
-        <h3 className="text-xl font-bold mb-4 text-slate-800">Users</h3>
+      {/* Users Section */}
+      <div className="bg-gradient-to-br from-slate-50 via-white to-blue-50 rounded-xl shadow-lg p-6 border border-slate-200">
+        <h3 className="text-2xl font-bold mb-6 text-slate-800 flex items-center gap-3">
+          <UsersIcon className="w-8 h-8 text-black" />
+          Users
+        </h3>
         {company.users && company.users.length > 0 ? (
           <div className="overflow-x-auto rounded-xl">
             <table className="min-w-full text-sm border-separate border-spacing-0">
               <thead>
-                <tr className="bg-slate-100 text-slate-700">
-                  <th className="px-4 py-2 text-left font-semibold">
+                <tr className="bg-gradient-to-r from-blue-50 to-indigo-50 text-slate-700 border-b border-slate-200">
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
                     Full Name
                   </th>
-                  <th className="px-4 py-2 text-left font-semibold">Email</th>
-                  <th className="px-4 py-2 text-left font-semibold">Role</th>
-                  <th className="px-4 py-2 text-left font-semibold">Active</th>
-                  <th className="px-4 py-2 text-left font-semibold">
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
+                    Email
+                  </th>
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
+                    Role
+                  </th>
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
+                    Active
+                  </th>
+                  <th className="px-6 py-4 text-left font-semibold text-slate-800">
                     User Type
                   </th>
                 </tr>
@@ -2395,35 +2556,44 @@ function CompanyDetails() {
                   <tr
                     key={u.id}
                     className={`${
-                      idx % 2 === 0 ? "bg-white" : "bg-gray-50"
-                    } hover:bg-blue-50 cursor-pointer`}
+                      idx % 2 === 0 ? "bg-white" : "bg-slate-50"
+                    } hover:bg-blue-50 cursor-pointer transition-colors border-b border-slate-100`}
                     onClick={() => navigate(`/user/${u.id}`)}
                   >
-                    <td className="px-4 py-2 text-left text-slate-900 font-medium align-middle">
-                      {u.full_name || "John Doe"}
+                    <td className="px-6 py-4 text-left text-slate-900 font-medium align-middle">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white text-sm font-semibold">
+                          {u.full_name ? u.full_name[0].toUpperCase() : "U"}
+                        </div>
+                        {u.full_name || "John Doe"}
+                      </div>
                     </td>
-                    <td className="px-4 py-2 text-left text-slate-700 align-middle">
+                    <td className="px-6 py-4 text-left text-slate-700 align-middle">
                       {u.email || "—"}
                     </td>
-                    <td className="px-4 py-2 text-left text-slate-700 align-middle">
-                      {u.role_name || u.role_id || "—"}
+                    <td className="px-6 py-4 text-left align-middle">
+                      <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+                        {u.role_name || u.role_id || "—"}
+                      </span>
                     </td>
-                    <td className="px-4 py-2 text-left align-middle">
+                    <td className="px-6 py-4 text-left align-middle">
                       <span
-                        className={`px-2 py-1 rounded-full text-xs font-medium ${
+                        className={`px-3 py-1 rounded-full text-xs font-medium ${
                           u.is_active
                             ? "bg-green-100 text-green-700"
-                            : "bg-gray-200 text-gray-600"
+                            : "bg-red-100 text-red-700"
                         }`}
                       >
                         {u.is_active ? "Active" : "Inactive"}
                       </span>
                     </td>
-                    <td className="px-4 py-2 text-left text-slate-700 align-middle">
-                      {u.user_type
-                        ? u.user_type.charAt(0).toUpperCase() +
-                          u.user_type.slice(1)
-                        : "Standard"}
+                    <td className="px-6 py-4 text-left align-middle">
+                      <span className="px-3 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-700">
+                        {u.user_type
+                          ? u.user_type.charAt(0).toUpperCase() +
+                            u.user_type.slice(1)
+                          : "Standard"}
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -2465,6 +2635,36 @@ function App() {
             <PrivateRoute>
               <Layout pageTitle="Clients">
                 <Clients />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/Clients/:clientId"
+          element={
+            <PrivateRoute>
+              <Layout pageTitle="Client Details">
+                <ClientDetail />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/sessions"
+          element={
+            <PrivateRoute>
+              <Layout pageTitle="Sessions">
+                <Sessions />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/sessions/:sessionId"
+          element={
+            <PrivateRoute>
+              <Layout pageTitle="Session Details">
+                <SessionDetail />
               </Layout>
             </PrivateRoute>
           }

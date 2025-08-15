@@ -1342,7 +1342,7 @@ const EMRTypeDetails = () => {
               )}
               
               <div className="bg-white border border-slate-200 rounded-lg h-[900px] flex flex-col relative" style={{height: '700px', maxHeight: '900px', overflow: 'hidden', position: 'relative'}}>
-                                    <div className="flex-1 overflow-y-auto" style={{height: 'calc(900px - 60px)', maxHeight: 'calc(900px - 60px)', overflowX: 'hidden', overflowY: 'auto', paddingRight: '8px'}}>
+                <div className="overflow-y-auto" style={{height: 'calc(900px - 60px)', maxHeight: 'calc(900px - 60px)', overflowX: 'hidden', overflowY: 'auto', paddingRight: '8px'}}>
                       <style>
                         {`
                           .px-4 {
@@ -1363,9 +1363,23 @@ const EMRTypeDetails = () => {
                             white-space: nowrap !important;
                             overflow: visible !important;
                           }
+                          
+                          /* Ensure table rows maintain natural height */
+                          .analysis-table tbody tr {
+                            height: auto !important;
+                            min-height: auto !important;
+                            flex: none !important;
+                          }
+                          
+                          /* Ensure table cells maintain natural height */
+                          .analysis-table tbody td {
+                            height: auto !important;
+                            min-height: auto !important;
+                            flex: none !important;
+                          }
                         `}
                       </style>
-                  <table className="w-full divide-y divide-slate-200 relative mr-4" style={{height: '100%', maxHeight: '100%', position: 'relative'}}>
+                  <table className="w-full divide-y divide-slate-200 relative mr-4 analysis-table">
                     <thead className="bg-slate-100 sticky top-0 z-50" style={{position: 'sticky', top: 0, zIndex: 50, backgroundColor: '#f1f5f9'}}>
                       <tr>
                         <th className="px-4 py-3 text-center text-xs font-medium text-slate-700 uppercase tracking-wider w-12 bg-slate-100">

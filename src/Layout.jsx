@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { HomeIcon, UsersIcon, UserIcon, ClipboardIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, BuildingOffice2Icon, DocumentTextIcon } from '@heroicons/react/24/outline';
+import { HomeIcon, UsersIcon, UserIcon, ClipboardIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, BuildingOffice2Icon, DocumentTextIcon, ClockIcon } from '@heroicons/react/24/outline';
 import { useAuth } from './App.js';
 
 const menu = [
   { to: '/dashboard', label: 'Dashboard', icon: HomeIcon },
   { to: '/Clients', label: 'Clients', icon: UsersIcon },
+  { to: '/sessions', label: 'Sessions', icon: ClockIcon },
   { to: '/users', label: 'Users', icon: UserIcon },
   { to: '/companies', label: 'Companies', icon: BuildingOffice2Icon },
   { to: '/reports', label: 'Reports', icon: ClipboardIcon },

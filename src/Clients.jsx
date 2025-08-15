@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { PlusIcon, PencilIcon, TrashIcon, XMarkIcon, EllipsisVerticalIcon } from '@heroicons/react/24/outline';
 import { environment } from "./environment";
 import { useAuth } from "./App";
+import { useNavigate } from 'react-router-dom';
 
 const API_URL = `${environment.apiUrl}/api/Clients`;
 const initialForm = { first_name: '', last_name: '', date_of_birth: '', phone: '', email: '', address: '', collateral_first_name: '', collateral_last_name: '', collateral_email: '' };
@@ -174,6 +175,7 @@ function getToken() {
 }
 
 const Clients = () => {
+  const navigate = useNavigate();
   const [Clients, setClients] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -189,7 +191,7 @@ const Clients = () => {
   const { user } = useAuth();
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const ClientsPerPage = 8;
+  const ClientsPerPage = 12;
   const [menuOpenId, setMenuOpenId] = useState(null);
   const menuRefs = useRef({});
 
@@ -370,21 +372,26 @@ const Clients = () => {
   );
 
   return (
-    <div className="w-full min-h-screen flex flex-col bg-[#f6f8fc] p-0">
-      <div className="w-full bg-white min-h-screen flex flex-col p-6">
-        <div className="flex w-full items-center justify-between mb-4">
+    <div className="w-full min-h-screen flex flex-col bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-0">
+      <div className="w-full flex flex-col p-6">
+        {/* Header */}
+        <div className="flex w-full items-center justify-between mb-6">
           <div className="flex flex-col flex-1">
-            <h2 className="text-2xl font-bold mb-2">Clients</h2>
-            <input
-              type="text"
-              placeholder="Search Clients by name..."
-              value={search}
-              onChange={e => { setSearch(e.target.value); setCurrentPage(1); }}
-              className="w-64 border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
-            />
+            <h2 className="text-3xl font-bold text-slate-800 mb-1">Clients</h2>
+            <p className="text-slate-500 mb-3">Manage your client information</p>
+            <div className="relative">
+              <input
+                type="text"
+                placeholder="Search Clients by name..."
+                value={search}
+                onChange={e => { setSearch(e.target.value); setCurrentPage(1); }}
+                className="w-80 border border-slate-300 rounded-xl pl-10 pr-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white shadow-sm"
+              />
+              <span className="absolute left-3 top-2.5 text-slate-400">🔍</span>
+            </div>
           </div>
           <button
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-lg shadow transition ml-4"
+            className="flex items-center gap-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold px-6 py-2 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 transform hover:-translate-y-0.5 ml-4"
             onClick={openNewModal}
           >
             <PlusIcon className="w-5 h-5" /> New Client
@@ -395,35 +402,46 @@ const Clients = () => {
         {loading ? (
           <div className="text-slate-500">Loading Clients...</div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 w-full">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6 w-full">
             {paginatedClients.map((p) => {
               const initials = `${(p.first_name?.[0] || '').toUpperCase()}${(p.last_name?.[0] || '').toUpperCase()}`;
               return (
                 <div
                   key={p.id}
-                  className="relative bg-white rounded-xl shadow-md p-2 max-w-xs flex flex-col items-center min-h-[180px] h-full border border-slate-100 group transition-transform hover:-translate-y-1 hover:shadow-lg"
-                  style={{ boxShadow: '0 4px 16px 0 rgba(60,72,100,0.10)' }}
+                  className="relative bg-white rounded-2xl shadow-lg p-3 max-w-xs flex flex-col items-center min-h-[160px] h-full border border-slate-200 group transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl cursor-pointer bg-gradient-to-br from-white to-slate-50"
+                  onClick={() => navigate(`/Clients/${p.id}`)}
                 >
                   {/* 3-dots menu */}
-                  <div className="absolute top-3 right-3 z-10" ref={el => menuRefs.current[p.id] = el}>
+                  <div className="absolute top-4 right-4 z-10" ref={el => menuRefs.current[p.id] = el}>
                     <button
-                      className="p-2 rounded-full bg-slate-100 hover:bg-blue-100 shadow-sm transition"
-                      onClick={() => setMenuOpenId(menuOpenId === p.id ? null : p.id)}
+                      className="p-2 rounded-full bg-white/80 backdrop-blur-sm hover:bg-blue-100 shadow-lg transition-all duration-200 border border-slate-200"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMenuOpenId(menuOpenId === p.id ? null : p.id);
+                      }}
                       title="More options"
                     >
-                      <EllipsisVerticalIcon className="w-5 h-5 text-slate-500" />
+                      <EllipsisVerticalIcon className="w-5 h-5 text-slate-600" />
                     </button>
                     {menuOpenId === p.id && (
-                      <div className="absolute right-0 mt-2 w-28 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-20">
+                      <div className="absolute right-0 mt-2 w-32 bg-white border border-slate-200 rounded-xl shadow-2xl py-2 z-50">
                         <button
-                          className="w-full text-left px-4 py-2 text-sm hover:bg-blue-50 text-blue-700 flex items-center gap-2"
-                          onClick={() => { setMenuOpenId(null); openEditModal(p); }}
+                          className="w-full text-left px-4 py-2 text-sm hover:bg-blue-50 text-blue-700 flex items-center gap-2 transition-colors"
+                          onClick={(e) => { 
+                            e.stopPropagation(); 
+                            setMenuOpenId(null); 
+                            openEditModal(p); 
+                          }}
                         >
                           <PencilIcon className="w-4 h-4" /> Edit
                         </button>
                         <button
-                          className="w-full text-left px-4 py-2 text-sm hover:bg-red-50 text-red-600 flex items-center gap-2"
-                          onClick={() => { setMenuOpenId(null); openDeleteModal(p.id); }}
+                          className="w-full text-left px-4 py-2 text-sm hover:bg-red-50 text-red-600 flex items-center gap-2 transition-colors"
+                          onClick={(e) => { 
+                            e.stopPropagation(); 
+                            setMenuOpenId(null); 
+                            openDeleteModal(p.id); 
+                          }}
                         >
                           <TrashIcon className="w-4 h-4" /> Delete
                         </button>
@@ -432,33 +450,33 @@ const Clients = () => {
                   </div>
                   {/* Avatar/Initial bubble or default profile image */}
                   {p.profile_image ? (
-                    <img src={p.profile_image} alt="Profile" className="w-12 h-12 rounded-full object-cover mb-2 shadow" />
+                    <img src={p.profile_image} alt="Profile" className="w-14 h-14 rounded-full object-cover mb-2 shadow-lg border-2 border-white" />
                   ) : (
-                    <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-extrabold text-lg mb-2 shadow">
+                    <div className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-extrabold text-lg shadow-lg border-2 border-white">
                       {initials}
                     </div>
                   )}
                   {/* Name */}
-                  <div className="font-semibold text-lg text-slate-900 mb-1 text-center tracking-tight" style={{ fontFamily: 'Inter, Poppins, ui-sans-serif, system-ui, sans-serif' }}>
+                  <div className="font-bold text-base text-slate-900 mb-1 text-center tracking-tight">
                     {p.first_name} {p.last_name}
                   </div>
                   {/* Details */}
                   <div className="flex flex-col gap-1 w-full mt-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-400 font-semibold min-w-[70px]">Date of Birth</span>
-                      <span className="text-sm text-slate-700">{formatDate(p.date_of_birth)}</span>
+                    <div className="flex items-center gap-2 bg-slate-50 rounded-lg p-1.5">
+                      <span className="text-xs text-slate-500 font-medium min-w-[70px]">📅 DOB</span>
+                      <span className="text-sm text-slate-700 font-medium">{formatDate(p.date_of_birth)}</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-400 font-semibold min-w-[70px]">Phone Number</span>
-                      <span className="text-sm text-slate-700">{p.phone}</span>
+                    <div className="flex items-center gap-2 bg-slate-50 rounded-lg p-1.5">
+                      <span className="text-xs text-slate-500 font-medium min-w-[70px]">📞 Phone</span>
+                      <span className="text-sm text-slate-700 font-medium">{p.phone || ''}</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-400 font-semibold min-w-[70px]">Email Address</span>
-                      <span className="text-sm text-slate-700 truncate max-w-[140px]" title={p.email}>{p.email}</span>
+                    <div className="flex items-center gap-2 bg-slate-50 rounded-lg p-1.5">
+                      <span className="text-xs text-slate-500 font-medium min-w-[70px]">✉️ Email</span>
+                      <span className="text-sm text-slate-700 font-medium truncate max-w-[140px]" title={p.email}>{p.email || ''}</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-400 font-semibold min-w-[70px]">Home Address</span>
-                      <span className="text-sm text-slate-700 truncate max-w-[140px]" title={p.address}>{p.address}</span>
+                    <div className="flex items-center gap-2 bg-slate-50 rounded-lg p-1.5">
+                      <span className="text-xs text-slate-500 font-medium min-w-[70px]">📍 Address</span>
+                      <span className="text-sm text-slate-700 font-medium truncate max-w-[140px]" title={p.address}>{p.address || ''}</span>
                     </div>
                   </div>
                 </div>
@@ -468,18 +486,24 @@ const Clients = () => {
         )}
         {/* Pagination Controls */}
         {totalPages > 1 && (
-          <div className="flex gap-2 mt-6 mb-2 items-center">
+          <div className="flex gap-4 mt-6 mb-4 items-center justify-center">
             <button
-              className="px-3 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold"
+              className="px-4 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold transition-all duration-200 shadow-sm hover:shadow-md"
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-            >Prev</button>
-            <span className="text-slate-700">Page {currentPage} of {totalPages}</span>
+            >
+              ← Prev
+            </button>
+            <span className="text-slate-700 font-medium px-4 py-2 bg-white rounded-lg border border-slate-200 shadow-sm">
+              Page {currentPage} of {totalPages}
+            </span>
             <button
-              className="px-3 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold"
+              className="px-4 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold transition-all duration-200 shadow-sm hover:shadow-md"
               onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
-            >Next</button>
+            >
+              Next →
+            </button>
           </div>
         )}
       </div>
