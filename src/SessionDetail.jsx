@@ -45,6 +45,8 @@ const SessionDetail = () => {
           const sessionData = await response.json();
           console.log('Session details fetched:', sessionData);
           console.log('Session data keys:', Object.keys(sessionData));
+          console.log('client_id_name field:', sessionData.client_id_name);
+          console.log('client_id field:', sessionData.client_id);
           console.log('session_response field:', sessionData.session_response);
           console.log('session_response type:', typeof sessionData.session_response);
           setSession(sessionData);
@@ -265,7 +267,7 @@ const SessionDetail = () => {
                         <UserIcon className="w-6 h-6 text-black" />
                         <div>
                           <p className="text-sm font-bold text-slate-900">Client</p>
-                          <p className="text-slate-500 font-normal">{session.client_name || ''}</p>
+                                                        <p className="text-slate-500 font-normal">{session.client_id_name || ''}</p>
                         </div>
                       </div>
                       
@@ -323,7 +325,7 @@ const SessionDetail = () => {
                       )}
 
                       {/* Test Specific Fields */}
-                      {(session.emr_name === 'Test' || session.emr_name === 'Test Name') && (
+                      {(session.emr_name === 'Test Name') && (
                         <>
                           <div className="flex items-center gap-4">
                             <CalendarIcon className="w-6 h-6 text-black" />

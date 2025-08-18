@@ -84,7 +84,7 @@ const Layout = ({ children, pageTitle }) => {
           {/* Right: Profile */}
           <div className="relative ml-auto" ref={dropdownRef}>
             <button
-              className="w-11 h-11 rounded-full bg-slate-200 flex items-center justify-center text-blue-600 font-semibold text-xl focus:outline-none"
+              className="w-11 h-11 rounded-full bg-gradient-to-br from-blue-400 to-blue-500 flex items-center justify-center text-white font-semibold text-xl focus:outline-none shadow-lg hover:shadow-xl transition-all duration-200 border-2 border-white"
               onClick={() => setShowDropdown((v) => !v)}
             >
               {user?.full_name ? user.full_name[0].toUpperCase() : "U"}

@@ -103,6 +103,11 @@ const Sessions = () => {
         console.log('Sessions count:', data.length);
         console.log('Is data an array?', Array.isArray(data));
         console.log('Data type:', typeof data);
+        if (Array.isArray(data) && data.length > 0) {
+          console.log('First session client_id_name:', data[0].client_id_name);
+          console.log('First session client_id:', data[0].client_id);
+          console.log('All sessions client_id_name values:', data.map(s => ({ id: s.id, client_id_name: s.client_id_name, emr_name: s.emr_name })));
+        }
         if (Array.isArray(data)) {
           console.log('Session types found:', data.map(s => ({ id: s.emr_type_id, name: s.emr_type_name })));
         } else {
@@ -212,7 +217,7 @@ const Sessions = () => {
     const selectedEmrType = emrTypes.find(type => type.id === emrTypeId);
     console.log('Selected EMR Type:', selectedEmrType);
     console.log('Is YSL type?', selectedEmrType?.name === 'YSL');
-    console.log('Is Test type?', selectedEmrType?.name?.toLowerCase().includes('test'));
+    console.log('Is Test Name type?',  selectedEmrType?.name === 'Test Name');
     
     setSelectedType(emrTypeId);
     // Reset form when type changes
@@ -261,6 +266,8 @@ const Sessions = () => {
     console.log('session.instructions type:', typeof session.instructions);
     console.log('session.manual_instructions:', session.manual_instructions);
     console.log('session.manual_instructions type:', typeof session.manual_instructions);
+    console.log('session.client_id_name:', session.client_id_name);
+    console.log('session.client field:', session.client);
     console.log('All session keys:', Object.keys(session));
     setEditingSession(session);
     setEditError('');
@@ -273,12 +280,13 @@ const Sessions = () => {
       location_where_session_took_place: session.location_where_session_took_place || '',
       service_facility_address: session.service_facility_address || '',
       delivered_off_site: session.delivered_off_site || false,
-      client: session.client || '',
+      client: session.client || '', // Keep this independent - don't use client_id_name
       appt_date: session.appt_date || '',
       duration: session.duration || '',
       instructions: session.instructions || session.manual_instructions || ''
     };
     console.log('Edit form data being set:', editFormData);
+    console.log('Client field in edit form:', editFormData.client);
     setEditForm(editFormData);
     setShowEditModal(true);
   };
@@ -310,8 +318,8 @@ const Sessions = () => {
         updateData.location_where_session_took_place = editForm.location_where_session_took_place || '';
         updateData.service_facility_address = editForm.service_facility_address || '';
         updateData.delivered_off_site = Boolean(editForm.delivered_off_site);
-      } else if (editingSession.emr_name === 'Test' || editingSession.emr_name === 'Test Name') {
-        // Always send all Test session fields, even if empty
+      } else if (editingSession.emr_name === 'Test Name') {
+        // Client field is independent - always send it as entered
         updateData.client = editForm.client || '';
         
         // Handle date formatting for appointment date
@@ -321,10 +329,10 @@ const Sessions = () => {
             if (!isNaN(date.getTime())) {
               updateData.appt_date = date.toISOString();
             } else {
-              updateData.appt_date = editForm.appt_date;
+              updateData.appt_date = null;
             }
           } catch (error) {
-            updateData.appt_date = editForm.appt_date;
+            updateData.appt_date = null;
           }
         } else {
           // Send null for empty date fields
@@ -341,6 +349,9 @@ const Sessions = () => {
       console.log('=== SESSION UPDATE DEBUG ===');
       console.log('Updating session with data:', updateData);
       console.log('Full updateData object:', JSON.stringify(updateData, null, 2));
+      console.log('Original session client_id_name:', editingSession.client_id_name);
+      console.log('Original session client field:', editingSession.client);
+      console.log('Edit form client field:', editForm.client);
       console.log('API URL:', `${environment.apiUrl}/sessions/${editingSession.id}`);
       console.log('Session ID:', editingSession.id);
       console.log('Session ID type:', typeof editingSession.id);
@@ -367,12 +378,19 @@ const Sessions = () => {
       if (response.ok) {
         const updatedSession = await response.json();
         console.log('Session updated successfully:', updatedSession);
+        console.log('Updated session client_id_name:', updatedSession.client_id_name);
+        console.log('Updated session client field:', updatedSession.client);
         
-        // Update the sessions list with the new data
+        // Update the sessions list with the new data, preserving client_id_name
         setSessions(prevSessions => 
           prevSessions.map(session => 
             session.id === editingSession.id 
-              ? { ...session, ...updatedSession }
+              ? { 
+                  ...session, 
+                  ...updatedSession,
+                  // Preserve client_id_name if it's not in the response
+                  client_id_name: updatedSession.client_id_name || session.client_id_name
+                }
               : session
           )
         );
@@ -504,6 +522,23 @@ const Sessions = () => {
         Object.assign(sessionData, cleanedFormData);
         console.log('Cleaned YSL form data:', cleanedFormData);
       }
+      
+      // Only add Test-specific fields if it's a Test type
+      if (isTestType()) {
+        console.log('Adding Test fields to session data');
+        // Clean up the form data to ensure proper types
+        const cleanedFormData = {
+          client: sessionForm.client || '',
+          appt_date: sessionForm.appt_date || null,  // Send null for empty dates
+          duration: sessionForm.duration || '',
+          is_no_show: Boolean(sessionForm.is_no_show),
+          no_show_action: sessionForm.no_show_action || '',
+          staff_providing_service: sessionForm.staff_providing_service || '',
+          program_name: sessionForm.program_name || '',
+        };
+        Object.assign(sessionData, cleanedFormData);
+        console.log('Cleaned Test form data:', cleanedFormData);
+      }
 
       // Debug logging - log what we're about to send
       console.log('=== SESSION CREATION DEBUG ===');
@@ -632,9 +667,9 @@ const Sessions = () => {
   // Check if selected type is test
   const isTestType = () => {
     const selectedEmrType = emrTypes.find(type => type.id === selectedType);
-    console.log('Checking if test type:', selectedEmrType?.name);
+    console.log('Checking if Test Name type:', selectedEmrType?.name);
     // Check for various test-related names
-    return selectedEmrType?.name?.toLowerCase().includes('test');
+    return selectedEmrType?.name === 'Test Name';
   };
 
   // Get sessions for a specific type
@@ -747,7 +782,7 @@ const Sessions = () => {
             </svg>
             </div>
             <div className="ml-3">
-              <p className="text-sm font-medium">{sessionError}</p>
+              <p className="text-sm font-medium">{typeof sessionError === 'string' ? sessionError : sessionError?.msg || sessionError?.message || JSON.stringify(sessionError)}</p>
             </div>
           </div>
         </div>
@@ -807,7 +842,7 @@ const Sessions = () => {
                   ))}
                 </select>
                 {emrTypesError && (
-                  <p className="text-red-600 text-sm mt-1">{emrTypesError}</p>
+                  <p className="text-red-600 text-sm mt-1">{typeof emrTypesError === 'string' ? emrTypesError : emrTypesError?.msg || emrTypesError?.message || JSON.stringify(emrTypesError)}</p>
                 )}
               </div>
 
@@ -833,7 +868,7 @@ const Sessions = () => {
                   ))}
                 </select>
                 {clientsError && (
-                  <p className="text-red-600 text-sm mt-1">{clientsError}</p>
+                  <p className="text-red-600 text-sm mt-1">{typeof clientsError === 'string' ? clientsError : clientsError?.msg || clientsError?.message || JSON.stringify(clientsError)}</p>
                 )}
               </div>
 
@@ -941,7 +976,7 @@ const Sessions = () => {
                 </div>
               )}
 
-              {/* Session Details Fields - Show only for test type */}
+              {/* Session Details Fields - Show only for Test Name type */}
               {isTestType() && (
                 <div className="space-y-4 border-t pt-4">
                   <h4 className="text-lg font-medium text-slate-700">Test Session Details</h4>
@@ -1232,9 +1267,9 @@ const Sessions = () => {
                                     {safeRender(session.emr_name)}
                                   </span>
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                                  {safeRender(session.client_name)}
-                                </td>
+                                                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
+                                      {safeRender(session.client_id_name)}
+                                    </td>
                                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
                                   {safeRender(session.appt_date)}
                                 </td>
@@ -1255,7 +1290,7 @@ const Sessions = () => {
                                       </span>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                                      {safeRender(session.client_name)}
+                                      {safeRender(session.client_id_name)}
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
                                       <span className="bg-purple-100 text-purple-800 px-2 py-1 rounded-md text-xs font-medium">
@@ -1286,7 +1321,7 @@ const Sessions = () => {
                                 ) : (
                                   <>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                                      {safeRender(session.client_name)}
+                                      {safeRender(session.client_id_name)}
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
                                       <span className="bg-indigo-100 text-indigo-800 px-2 py-1 rounded-md text-xs font-semibold">
@@ -1371,6 +1406,9 @@ const Sessions = () => {
                   </div>
                   <div>
                     <span className="font-medium">Type:</span> {editingSession?.emr_name}
+                  </div>
+                  <div>
+                    <span className="font-medium">Client:</span> {editingSession?.client_id_name}
                   </div>
                   <div>
                     <span className="font-medium">Created:</span> {editingSession?.created_at}
@@ -1485,7 +1523,7 @@ const Sessions = () => {
                 )}
 
                 {/* Test Fields */}
-                {(editingSession?.emr_name === 'Test' || editingSession?.emr_name === 'Test Name') && (
+              {(editingSession?.emr_name === 'Test Name') && (
                   <div className="space-y-4 border-t pt-4">
                     <h4 className="text-lg font-medium text-slate-700">Test Session Fields</h4>
                     
@@ -1524,6 +1562,62 @@ const Sessions = () => {
                         onChange={(e) => setEditForm(prev => ({ ...prev, duration: e.target.value }))}
                         className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                         placeholder="Enter duration (e.g., 1 hour, 30 minutes)"
+                      />
+                    </div>
+
+                    {/* No Show Section */}
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="checkbox"
+                          id="edit_test_is_no_show"
+                          checked={editForm.is_no_show}
+                          onChange={(e) => setEditForm(prev => ({ ...prev, is_no_show: e.target.checked }))}
+                          className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                        />
+                        <label htmlFor="edit_test_is_no_show" className="text-sm font-medium text-slate-700">
+                          Is No Show
+                        </label>
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                          No Show Action
+                        </label>
+                        <textarea
+                          value={editForm.no_show_action}
+                          onChange={(e) => setEditForm(prev => ({ ...prev, no_show_action: e.target.value }))}
+                          className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          rows="2"
+                          placeholder="Describe the action taken for no-show"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Staff and Program */}
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-2">
+                        Staff Providing Service
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.staff_providing_service}
+                        onChange={(e) => setEditForm(prev => ({ ...prev, staff_providing_service: e.target.value }))}
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="Enter staff name"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-2">
+                        Program Name
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.program_name}
+                        onChange={(e) => setEditForm(prev => ({ ...prev, program_name: e.target.value }))}
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="Enter program name"
                       />
                     </div>
                   </div>
