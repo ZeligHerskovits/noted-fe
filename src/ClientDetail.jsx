@@ -815,6 +815,9 @@ const ClientDetail = () => {
                                   Duration
                                 </th>
                                 <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
+                                  Is No Show
+                                </th>
+                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
                                   Created At
                                 </th>
                               </>
@@ -881,6 +884,13 @@ const ClientDetail = () => {
                                     {safeRender(session.duration)}
                                   </td>
                                   <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
+                                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                      session.is_no_show ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                                    }`}>
+                                      {session.is_no_show ? 'Yes' : 'No'}
+                                    </span>
+                                  </td>
+                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
                                     {safeRender(session.created_at)}
                                   </td>
                                 </>
@@ -911,9 +921,9 @@ const ClientDetail = () => {
                                   </td>
                                   <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
                                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                      session.delivered_off_site ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'
+                                      session.delivered_off_site ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                                     }`}>
-                                      {safeRender(session.delivered_off_site) ? 'Yes' : 'No'}
+                                      {session.delivered_off_site ? 'Yes' : 'No'}
                                     </span>
                                   </td>
                                   <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
