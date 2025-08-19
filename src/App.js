@@ -36,6 +36,7 @@ import SessionDetail from "./SessionDetail";
 import EMRTypes from "./EMRTypes";
 import EMRTypeDetails from "./EMRTypeDetails";
 import { getOrCreateDeviceId } from "./utils";
+import Reports from "./Reports";
 
 const industryOptions = [
   "Technology",
@@ -1414,14 +1415,292 @@ function NavBar() {
 
 const SIDEBAR_WIDTH = 220;
 
-const Dashboard = () => (
-  <div className="w-full flex flex-col items-center justify-center">
-    <h2 className="text-2xl font-bold text-center mb-8">Dashboard</h2>
-    <div className="text-lg text-slate-700">
-      Welcome to the Noted dashboard!
+const Dashboard = () => {
+  const [stats, setStats] = React.useState({
+    totalClients: 0,
+    totalSessions: 0,
+    totalUsers: 0,
+    recentSessions: [],
+    sessionTypes: {},
+    isLoading: true,
+  });
+
+  React.useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        const token = getToken();
+        const headers = { Authorization: `Bearer ${token}` };
+
+        // Fetch clients count
+        const clientsResponse = await fetch(
+          `${environment.apiUrl}/api/Clients`,
+          { headers }
+        );
+        const clients = clientsResponse.ok ? await clientsResponse.json() : [];
+
+        // Fetch sessions count and data
+        const sessionsResponse = await fetch(`${environment.apiUrl}/sessions`, {
+          headers,
+        });
+        const sessions = sessionsResponse.ok
+          ? await sessionsResponse.json()
+          : [];
+
+        // Fetch users count
+        const usersResponse = await fetch(`${environment.apiUrl}/users`, {
+          headers,
+        });
+        const users = usersResponse.ok ? await usersResponse.json() : [];
+
+        // Calculate session types
+        const sessionTypes = sessions.reduce((acc, session) => {
+          const type = session.emr_name || "Unknown";
+          acc[type] = (acc[type] || 0) + 1;
+          return acc;
+        }, {});
+
+        // Get recent sessions (last 5)
+        const recentSessions = sessions
+          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+          .slice(0, 5);
+
+        setStats({
+          totalClients: clients.length,
+          totalSessions: sessions.length,
+          totalUsers: users.length,
+          recentSessions,
+          sessionTypes,
+          isLoading: false,
+        });
+      } catch (error) {
+        console.error("Error fetching dashboard data:", error);
+        setStats((prev) => ({ ...prev, isLoading: false }));
+      }
+    };
+
+    fetchDashboardData();
+  }, []);
+
+  const StatCard = ({ title, value, icon: Icon, color, change }) => (
+    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-shadow">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm font-medium text-slate-600">{title}</p>
+          <p className="text-3xl font-bold text-slate-900 mt-2">{value}</p>
+          {change && (
+            <p
+              className={`text-sm font-medium mt-1 ${
+                change > 0 ? "text-green-600" : "text-red-600"
+              }`}
+            >
+              {change > 0 ? "+" : ""}
+              {change}% from last month
+            </p>
+          )}
+        </div>
+        <div className={`p-3 rounded-lg ${color}`}>
+          <Icon className="w-8 h-8 text-white" />
+        </div>
+      </div>
     </div>
-  </div>
-);
+  );
+
+  const RecentSessionCard = ({ session }) => (
+    <div className="flex items-center justify-between p-4 bg-white rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors">
+      <div className="flex items-center space-x-3">
+        <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+          <CalendarIcon className="w-5 h-5 text-blue-600" />
+        </div>
+        <div>
+          <p className="font-medium text-slate-900">
+            {session.client_id_name || "Unknown Client"}
+          </p>
+          <p className="text-sm text-slate-500">
+            {session.emr_name || "Unknown Type"}
+          </p>
+        </div>
+      </div>
+      <div className="text-right">
+        <p className="text-sm font-medium text-slate-900">
+          {new Date(session.created_at).toLocaleDateString()}
+        </p>
+        <p className="text-xs text-slate-500">
+          {new Date(session.created_at).toLocaleTimeString()}
+        </p>
+      </div>
+    </div>
+  );
+
+  const SessionTypeCard = ({ type, count, total }) => {
+    const percentage = total > 0 ? Math.round((count / total) * 100) : 0;
+    return (
+      <div className="bg-white rounded-lg border border-slate-200 p-4">
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="font-medium text-slate-900">{type}</h3>
+          <span className="text-sm font-medium text-slate-600">{count}</span>
+        </div>
+        <div className="w-full bg-slate-200 rounded-full h-2">
+          <div
+            className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+            style={{ width: `${percentage}%` }}
+          ></div>
+        </div>
+        <p className="text-xs text-slate-500 mt-1">
+          {percentage}% of total sessions
+        </p>
+      </div>
+    );
+  };
+
+  if (stats.isLoading) {
+    return (
+      <div className="w-full flex items-center justify-center min-h-[400px]">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full space-y-8">
+      {/* Header */}
+      <div className="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-xl p-8 text-white">
+        <h1 className="text-3xl font-bold mb-2">Welcome to Noted</h1>
+        <p className="text-blue-100 text-lg">
+          Your comprehensive session management dashboard
+        </p>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <StatCard
+          title="Total Clients"
+          value={stats.totalClients}
+          icon={UsersIcon}
+          color="bg-blue-500"
+          change={12}
+        />
+        <StatCard
+          title="Total Sessions"
+          value={stats.totalSessions}
+          icon={ClipboardIcon}
+          color="bg-green-500"
+          change={8}
+        />
+        <StatCard
+          title="Active Users"
+          value={stats.totalUsers}
+          icon={UserIcon}
+          color="bg-purple-500"
+          change={5}
+        />
+        <StatCard
+          title="Session Types"
+          value={Object.keys(stats.sessionTypes).length}
+          icon={DocumentTextIcon}
+          color="bg-orange-500"
+        />
+      </div>
+
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Recent Sessions */}
+        <div className="lg:col-span-2">
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-bold text-slate-900">
+                Recent Sessions
+              </h2>
+              <Link
+                to="/sessions"
+                className="text-blue-600 hover:text-blue-700 font-medium text-sm"
+              >
+                View all →
+              </Link>
+            </div>
+            <div className="space-y-3">
+              {stats.recentSessions.length > 0 ? (
+                stats.recentSessions.map((session, index) => (
+                  <RecentSessionCard
+                    key={session.id || index}
+                    session={session}
+                  />
+                ))
+              ) : (
+                <div className="text-center py-8 text-slate-500">
+                  <CalendarIcon className="w-12 h-12 mx-auto mb-3 text-slate-300" />
+                  <p>No sessions found</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Session Types Breakdown */}
+        <div className="lg:col-span-1">
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+            <h2 className="text-xl font-bold text-slate-900 mb-6">
+              Session Types
+            </h2>
+            <div className="space-y-4">
+              {Object.entries(stats.sessionTypes).length > 0 ? (
+                Object.entries(stats.sessionTypes).map(([type, count]) => (
+                  <SessionTypeCard
+                    key={type}
+                    type={type}
+                    count={count}
+                    total={stats.totalSessions}
+                  />
+                ))
+              ) : (
+                <div className="text-center py-8 text-slate-500">
+                  <DocumentTextIcon className="w-12 h-12 mx-auto mb-3 text-slate-300" />
+                  <p>No session types found</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Actions */}
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <h2 className="text-xl font-bold text-slate-900 mb-6">Quick Actions</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Link
+            to="/sessions"
+            className="flex items-center p-4 bg-blue-50 rounded-lg border border-blue-200 hover:bg-blue-100 transition-colors"
+          >
+            <ClipboardIcon className="w-6 h-6 text-blue-600 mr-3" />
+            <div>
+              <p className="font-medium text-blue-900">Create Session</p>
+              <p className="text-sm text-blue-700">Start a new session</p>
+            </div>
+          </Link>
+          <Link
+            to="/clients"
+            className="flex items-center p-4 bg-green-50 rounded-lg border border-green-200 hover:bg-green-100 transition-colors"
+          >
+            <UsersIcon className="w-6 h-6 text-green-600 mr-3" />
+            <div>
+              <p className="font-medium text-green-900">Manage Clients</p>
+              <p className="text-sm text-green-700">View and edit clients</p>
+            </div>
+          </Link>
+          <Link
+            to="/emr-types"
+            className="flex items-center p-4 bg-purple-50 rounded-lg border border-purple-200 hover:bg-purple-100 transition-colors"
+          >
+            <DocumentTextIcon className="w-6 h-6 text-purple-600 mr-3" />
+            <div>
+              <p className="font-medium text-purple-900">EMR Types</p>
+              <p className="text-sm text-purple-700">Configure session types</p>
+            </div>
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 // Add Profile page
 const Profile = () => {
@@ -2704,14 +2983,7 @@ function App() {
           element={
             <PrivateRoute>
               <Layout pageTitle="Reports">
-                <div className="w-full flex flex-col items-center justify-center">
-                  <h2 className="text-2xl font-bold text-center mb-8">
-                    Reports
-                  </h2>
-                  <div className="text-lg text-slate-700">
-                    Reports content goes here.
-                  </div>
-                </div>
+                <Reports />
               </Layout>
             </PrivateRoute>
           }
