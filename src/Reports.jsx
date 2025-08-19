@@ -166,7 +166,7 @@ const Reports = () => {
       avgSessionsPerClient,
       recentSessions: filteredSessions
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-        .slice(0, 10)
+        // Remove the .slice(0, 10) to show ALL sessions
     };
   };
 
@@ -240,10 +240,15 @@ const Reports = () => {
 
   const RecentSessionsTable = () => (
     <div className="overflow-hidden">
+      {/* Always show scrollable table when there are more than 10 sessions */}
       {stats.recentSessions.length > 10 ? (
-        <div className="h-48 overflow-y-auto border-2 border-red-400 rounded-lg bg-white" style={{height: '192px'}}>
+        <div className="overflow-y-auto border border-slate-200 rounded-lg bg-white" style={{height: '320px'}}>
+          {/* Session count indicator */}
+          <div className="sticky top-0 z-20 bg-blue-50 border-b border-blue-200 px-4 py-2 text-sm text-blue-700 font-medium">
+            📊 Showing all {stats.recentSessions.length} sessions - Scroll to see more
+          </div>
           <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-50 sticky top-0 z-10">
+            <thead className="bg-slate-50 sticky top-12 z-10">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Client</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Type</th>
@@ -324,12 +329,6 @@ const Reports = () => {
             ))}
           </tbody>
         </table>
-      )}
-      
-      {stats.recentSessions.length > 10 && (
-        <div className="mt-3 text-center text-sm text-slate-500 bg-blue-50 p-3 rounded-lg border border-blue-200">
-          📜 <strong>Scrollable Table:</strong> Showing first 10 of {stats.recentSessions.length} sessions. <strong>Use the scrollbar to see all {stats.recentSessions.length} sessions!</strong>
-        </div>
       )}
     </div>
   );
@@ -580,7 +579,7 @@ const Reports = () => {
       </div>
 
       {/* Recent Sessions Table */}
-      <ChartCard title="Recent Sessions" className="mb-6">
+      <ChartCard title={`Sessions (${stats.recentSessions.length} total)`} className="mb-6">
         <RecentSessionsTable />
       </ChartCard>
     </div>
