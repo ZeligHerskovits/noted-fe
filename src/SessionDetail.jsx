@@ -263,14 +263,34 @@ const SessionDetail = () => {
                       Session Information
                     </h3>
                     <div className="space-y-4">
+                      {/* Type Field */}
+                      <div className="flex items-center gap-4">
+                        <DocumentTextIcon className="w-6 h-6 text-black" />
+                        <div>
+                          <p className="text-sm font-bold text-slate-900">Type</p>
+                          <p className="text-slate-500 font-normal">{session.emr_name || ''}</p>
+                        </div>
+                      </div>
+                      
+                      {/* Client Field */}
                       <div className="flex items-center gap-4">
                         <UserIcon className="w-6 h-6 text-black" />
                         <div>
                           <p className="text-sm font-bold text-slate-900">Client</p>
-                                                        <p className="text-slate-500 font-normal">{session.client_id_name || ''}</p>
+                          <p className="text-slate-500 font-normal">{session.client_id_name || ''}</p>
                         </div>
                       </div>
                       
+                      {/* Instructions Field */}
+                      <div className="flex items-start gap-4">
+                        <DocumentTextIcon className="w-6 h-6 text-black mt-1" />
+                        <div>
+                          <p className="text-sm font-bold text-slate-900">Instructions</p>
+                          <p className="text-slate-500 font-normal whitespace-pre-wrap">{session.manual_instructions || ''}</p>
+                        </div>
+                      </div>
+                      
+                      {/* Created At Field */}
                       <div className="flex items-center gap-4">
                         <CalendarIcon className="w-6 h-6 text-black" />
                         <div>
@@ -278,72 +298,6 @@ const SessionDetail = () => {
                           <p className="text-slate-500 font-normal">{formatDate(session.created_at)}</p>
                         </div>
                       </div>
-                      
-                      <div className="flex items-start gap-4">
-                        <DocumentTextIcon className="w-6 h-6 text-black mt-1" />
-                        <div>
-                                            <p className="text-sm font-bold text-slate-900">Instructions</p>
-                  <p className="text-slate-500 font-normal whitespace-pre-wrap">{session.manual_instructions || ''}</p>
-                        </div>
-                      </div>
-
-                      {/* YSL Specific Fields */}
-                      {session.emr_name === 'YSL' && (
-                        <>
-                          <div className="flex items-center gap-4">
-                            <UserIcon className="w-6 h-6 text-black" />
-                            <div>
-                              <p className="text-sm font-bold text-slate-900">Staff</p>
-                              <p className="text-slate-500 font-normal">{session.staff_providing_service || ''}</p>
-                            </div>
-                          </div>
-                          
-                          <div className="flex items-center gap-4">
-                            <DocumentTextIcon className="w-6 h-6 text-black" />
-                            <div>
-                              <p className="text-sm font-bold text-slate-900">Program</p>
-                              <p className="text-slate-500 font-normal">{session.program_name || ''}</p>
-                            </div>
-                          </div>
-                          
-                          <div className="flex items-center gap-4">
-                            <MapPinIcon className="w-6 h-6 text-black" />
-                            <div>
-                              <p className="text-sm font-bold text-slate-900">Location</p>
-                              <p className="text-slate-500 font-normal">{session.location_where_session_took_place || ''}</p>
-                            </div>
-                          </div>
-                          
-                          <div className="flex items-center gap-4">
-                            <HomeIcon className="w-6 h-6 text-black" />
-                            <div>
-                              <p className="text-sm font-bold text-slate-900">Off Site</p>
-                              <p className="text-slate-500 font-normal">{session.delivered_off_site ? 'Yes' : 'No'}</p>
-                            </div>
-                          </div>
-                        </>
-                      )}
-
-                      {/* Test Specific Fields */}
-                      {(session.emr_name === 'Test Name') && (
-                        <>
-                          <div className="flex items-center gap-4">
-                            <CalendarIcon className="w-6 h-6 text-black" />
-                            <div>
-                              <p className="text-sm font-bold text-slate-900">Appointment Date</p>
-                              <p className="text-slate-500 font-normal">{session.appt_date || ''}</p>
-                            </div>
-                          </div>
-                          
-                          <div className="flex items-center gap-4">
-                            <ClockIcon className="w-6 h-6 text-black" />
-                            <div>
-                              <p className="text-sm font-bold text-slate-900">Duration</p>
-                              <p className="text-slate-500 font-normal">{session.duration || ''}</p>
-                            </div>
-                          </div>
-                        </>
-                      )}
                     </div>
                   </div>
                 </div>

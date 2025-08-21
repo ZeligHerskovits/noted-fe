@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { environment } from "./environment";
 import { getToken } from "./App";
-import { ArrowLeftIcon, PaperClipIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, PaperClipIcon, XMarkIcon, PlusIcon, PencilIcon, TrashIcon } from "@heroicons/react/24/outline";
 import ReactJson from "react-json-view";
 
 const EMRTypeDetails = () => {
@@ -79,6 +79,24 @@ const EMRTypeDetails = () => {
   const [progressInterval, setProgressInterval] = useState(null);
   const [bulkUpdateLoading, setBulkUpdateLoading] = useState(false);
   const [bulkUpdateStatus, setBulkUpdateStatus] = useState(null);
+
+  // Add state for tabs
+  const [activeTab, setActiveTab] = useState("analysis");
+
+  // Add state for manual fields
+  const [manualFields, setManualFields] = useState([]);
+  const [loadingManualFields, setLoadingManualFields] = useState(false);
+  const [showCreateManualFieldModal, setShowCreateManualFieldModal] = useState(false);
+  const [newManualFieldName, setNewManualFieldName] = useState("");
+  const [creatingManualField, setCreatingManualField] = useState(false);
+  const [showEditManualFieldModal, setShowEditManualFieldModal] = useState(false);
+  const [editingManualField, setEditingManualField] = useState(null);
+  const [editingManualFieldName, setEditingManualFieldName] = useState("");
+  const [updatingManualField, setUpdatingManualField] = useState(false);
+  const [deletingManualField, setDeletingManualField] = useState(false);
+  const [manualFieldError, setManualFieldError] = useState("");
+  const [showDeleteManualFieldModal, setShowDeleteManualFieldModal] = useState(false);
+  const [fieldToDelete, setFieldToDelete] = useState(null);
 
   useEffect(() => {
     const fetchEmrType = async () => {
@@ -922,6 +940,158 @@ const EMRTypeDetails = () => {
       document.removeEventListener('click', handleClickOutside);
     };
   }, [editingStatusIndex, statusDropdownOpen]);
+
+  // Fetch manual fields on component mount and when tab changes
+  useEffect(() => {
+    if (activeTab === "manual" && id) {
+      fetchManualFields();
+    }
+  }, [activeTab, id]);
+
+  // Function to fetch manual fields
+  const fetchManualFields = async () => {
+    setLoadingManualFields(true);
+    setManualFieldError("");
+    try {
+      const response = await fetch(`${environment.apiUrl}/manual-fields/emr-type/${id}`, {
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setManualFields(data);
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        setManualFieldError(errorData.detail || "Failed to fetch manual fields");
+      }
+    } catch (err) {
+      setManualFieldError("Network error fetching manual fields");
+    } finally {
+      setLoadingManualFields(false);
+    }
+  };
+
+  // Function to create manual field
+  const createManualField = async () => {
+    if (!newManualFieldName.trim()) {
+      setManualFieldError("Field name is required");
+      return;
+    }
+
+    setCreatingManualField(true);
+    setManualFieldError("");
+    try {
+      const response = await fetch(`${environment.apiUrl}/manual-fields/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          name: newManualFieldName.trim(),
+          emr_type_id: id
+        }),
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setManualFields(prev => [...prev, data]);
+        setNewManualFieldName("");
+        setShowCreateManualFieldModal(false);
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        setManualFieldError(errorData.detail || "Failed to create manual field");
+      }
+    } catch (err) {
+      setManualFieldError("Network error creating manual field");
+    } finally {
+      setCreatingManualField(false);
+    }
+  };
+
+  // Function to update manual field
+  const updateManualField = async () => {
+    if (!editingManualFieldName.trim()) {
+      setManualFieldError("Field name is required");
+      return;
+    }
+
+    setUpdatingManualField(true);
+    setManualFieldError("");
+    try {
+      const response = await fetch(`${environment.apiUrl}/manual-fields/${editingManualField.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          name: editingManualFieldName.trim()
+        }),
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setManualFields(prev => prev.map(field => 
+          field.id === editingManualField.id ? data : field
+        ));
+        setEditingManualFieldName("");
+        setEditingManualField(null);
+        setShowEditManualFieldModal(false);
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        setManualFieldError(errorData.detail || "Failed to update manual field");
+      }
+    } catch (err) {
+      setManualFieldError("Network error updating manual field");
+    } finally {
+      setUpdatingManualField(false);
+    }
+  };
+
+  // Function to show delete confirmation modal
+  const showDeleteConfirmation = (field) => {
+    setFieldToDelete(field);
+    setShowDeleteManualFieldModal(true);
+  };
+
+  // Function to delete manual field
+  const deleteManualField = async () => {
+    if (!fieldToDelete) return;
+    
+    setDeletingManualField(true);
+    setManualFieldError("");
+    try {
+      const response = await fetch(`${environment.apiUrl}/manual-fields/${fieldToDelete.id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
+      
+      if (response.ok) {
+        setManualFields(prev => prev.filter(field => field.id !== fieldToDelete.id));
+        setShowDeleteManualFieldModal(false);
+        setFieldToDelete(null);
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        setManualFieldError(errorData.detail || "Failed to delete manual field");
+      }
+    } catch (err) {
+      setManualFieldError("Network error deleting manual field");
+    } finally {
+      setDeletingManualField(false);
+    }
+  };
+
+  // Function to open edit modal
+  const openEditModal = (field) => {
+    setEditingManualField(field);
+    setEditingManualFieldName(field.name);
+    setShowEditManualFieldModal(true);
+  };
   
 
 
@@ -1140,610 +1310,751 @@ const EMRTypeDetails = () => {
           </div>
         </div>
         
-        {/* Main content: Analysis Results only */}
+        {/* Main content: Tabbed Interface */}
         <div className="flex flex-col h-full max-w-4xl">
-          {analyzeError && (
-            <div className="text-red-600 text-sm mb-4">{typeof analyzeError === 'string' ? analyzeError : JSON.stringify(analyzeError)}</div>
-          )}
-          {loadingResults && (
-            <div className="text-slate-500 text-sm mb-4">Loading results...</div>
-          )}
-          
-          {/* Progress Bar Section */}
-          {analyzeProgress && !analyzeError && userStartedAnalysis && (
-            <div className="mb-6 mt-8">
-              {/* Progress Bar */}
-              <div className="w-full bg-blue-200 rounded-full h-12 mb-3 border-2 border-blue-300 shadow-inner p-2 flex items-center">
-                <div 
-                  className="h-8 rounded-full transition-all duration-300 ease-out relative"
-                  style={{
-                    width: `${analyzeProgress.progress}%`,
-                    background: `linear-gradient(90deg, hsl(220, 80%, 60%) 0%, hsl(220, 70%, 40%) 50%, hsl(220, 60%, 30%) 100%)`
-                  }}
-                >
-                  {/* Much bigger dark blue indicator on the right edge */}
-                  <div 
-                    className="absolute right-0 top-1/2 transform -translate-y-1/2 w-8 h-8 bg-blue-700 rounded-full shadow-sm"
-                    style={{ right: analyzeProgress.progress === 100 ? '0px' : '-10px' }}
-                  ></div>
-                </div>
-              </div>
-              
-              {/* Progress Message */}
-              <div className="text-sm text-slate-600 text-center">
-                {analyzeProgress.message}
-              </div>
-            </div>
-          )}
-          
-          {/* Analysis Results Section - Only show when chunks are not available */}
-          {analysisResults && Array.isArray(analysisResults) && !chunkResponse && (
-            <div className="mb-4">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-4">
-                  <h3 className="text-lg font-semibold text-slate-700">Analysis Results</h3>
-                  {selectedRows.size > 0 && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm text-slate-600 bg-slate-100 px-2 py-1 rounded">
-                        {selectedRows.size} selected
-                      </span>
-                      <button
-                        onClick={() => handleBulkStatusUpdate('confirmed')}
-                        disabled={bulkUpdateLoading}
-                        className={`px-3 py-1 text-xs bg-purple-100 text-purple-800 border border-purple-300 rounded-lg transition-colors font-medium ${
-                          bulkUpdateLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-purple-200'
-                        }`}
-                      >
-                        {bulkUpdateLoading && bulkUpdateStatus === 'confirmed' ? (
-                          <span className="flex items-center gap-1">
-                            <svg className="animate-spin h-3 w-3" fill="none" viewBox="0 0 24 24">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                            </svg>
-                            Updating...
-                          </span>
-                        ) : (
-                          'Mark Confirmed'
-                        )}
-                      </button>
-                      <button
-                        onClick={() => handleBulkStatusUpdate('ignore')}
-                        disabled={bulkUpdateLoading}
-                        className={`px-3 py-1 text-xs bg-gray-100 text-gray-800 border border-gray-300 rounded-lg transition-colors font-medium ${
-                          bulkUpdateLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-200'
-                        }`}
-                      >
-                        {bulkUpdateLoading && bulkUpdateStatus === 'ignore' ? (
-                          <span className="flex items-center gap-1">
-                            <svg className="animate-spin h-3 w-3" fill="none" viewBox="0 0 24 24">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                            </svg>
-                            Updating...
-                          </span>
-                        ) : (
-                          'Mark Ignore'
-                        )}
-                      </button>
-                    </div>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="relative">
-                    <input
-                      type="text"
-                      placeholder="Filter results..."
-                      value={filterText}
-                      onChange={(e) => setFilterText(e.target.value)}
-                      className="pl-8 pr-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                    <svg className="absolute left-2.5 top-2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                    </svg>
-                  </div>
-                  {filterText && (
-                    <button
-                      onClick={() => setFilterText("")}
-                      className="text-slate-400 hover:text-slate-600 p-1"
-                    >
-                      <XMarkIcon className="w-4 h-4" />
-                    </button>
-                  )}
-                  <div className="relative" style={{position: 'relative', zIndex: 999999}}>
-                    <button
-                      onClick={() => setStatusDropdownOpen(!statusDropdownOpen)}
-                      className={`status-filter-button pl-2 pr-2 py-1.5 text-xs border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer w-20 flex items-center justify-between ${
-                        statusFilter === 'found' ? 'bg-green-50 border-green-300 hover:bg-green-100' :
-                        statusFilter === 'not found' ? 'bg-red-50 border-red-300 hover:bg-red-100' :
-                        statusFilter === 'ignore' ? 'bg-gray-50 border-gray-300 hover:bg-gray-100' :
-                        statusFilter === 'confirmed' ? 'bg-purple-50 border-purple-300 hover:bg-purple-100' :
-                        'bg-slate-50 border-slate-300 hover:bg-slate-100'
-                      }`}
-                    >
-                      <span className={`truncate flex-1 mr-1 text-left ${
-                        statusFilter === 'found' ? 'text-green-800' :
-                        statusFilter === 'not found' ? 'text-red-800' :
-                        statusFilter === 'ignore' ? 'text-gray-800' :
-                        statusFilter === 'confirmed' ? 'text-purple-800' :
-                        'text-slate-700'
-                      }`}>
-                        {statusFilter === 'found' ? 'Found' :
-                         statusFilter === 'not found' ? 'Not Found' :
-                         statusFilter === 'ignore' ? 'Ignore' :
-                         statusFilter === 'confirmed' ? 'Confirmed' :
-                         'All'}
-                      </span>
-                      <svg className="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </button>
-                    {statusDropdownOpen && (
-                      <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-[999999] min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{maxWidth: '200px', position: 'absolute', top: '100%', left: 0, marginTop: '4px', isolation: 'isolate', transform: 'translate3d(0, 0, 0)', willChange: 'transform'}}>
-                        <div className="py-1">
-                          <button
-                            onClick={() => { setStatusFilter(""); setStatusDropdownOpen(false); }}
-                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                              !statusFilter ? 'bg-blue-50' : ''
-                            }`}
-                          >
-                            All
-                          </button>
-                          <button
-                            onClick={() => { setStatusFilter("found"); setStatusDropdownOpen(false); }}
-                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                              statusFilter === 'found' ? 'bg-green-50' : ''
-                            }`}
-                          >
-                            <span className="w-2 h-2 bg-green-500 rounded-full"></span>
-                            Found
-                          </button>
-                          <button
-                            onClick={() => { setStatusFilter("not found"); setStatusDropdownOpen(false); }}
-                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                              statusFilter === 'not found' ? 'bg-red-50' : ''
-                            }`}
-                          >
-                            <span className="w-2 h-2 bg-red-500 rounded-full flex-shrink-0"></span>
-                            <span className="whitespace-nowrap">Not Found</span>
-                          </button>
-                          <button
-                            onClick={() => { setStatusFilter("ignore"); setStatusDropdownOpen(false); }}
-                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                              statusFilter === 'ignore' ? 'bg-gray-50' : ''
-                            }`}
-                          >
-                            <span className="w-2 h-2 bg-gray-500 rounded-full"></span>
-                            Ignore
-                          </button>
-                          <button
-                            onClick={() => { setStatusFilter("confirmed"); setStatusDropdownOpen(false); }}
-                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                              statusFilter === 'confirmed' ? 'bg-purple-50' : ''
-                            }`}
-                          >
-                            <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
-                            Confirmed
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-              
-              {/* Success Message */}
-              {showSuccessMessage && (
-                <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
-                  <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  <span className="text-sm font-medium text-green-700">Status updated successfully!</span>
-                </div>
+          {/* Tab Navigation */}
+          <div className="flex border-b border-slate-200 mb-6">
+            <button
+              onClick={() => setActiveTab("analysis")}
+              className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === "analysis"
+                  ? "border-blue-500 text-blue-600"
+                  : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
+              }`}
+            >
+              Analysis Results
+            </button>
+            <button
+              onClick={() => setActiveTab("manual")}
+              className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === "manual"
+                  ? "border-blue-500 text-blue-600"
+                  : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
+              }`}
+            >
+              Manual Fields
+            </button>
+          </div>
+
+          {/* Analysis Results Tab Content */}
+          {activeTab === "analysis" && (
+            <>
+              {analyzeError && (
+                <div className="text-red-600 text-sm mb-4">{typeof analyzeError === 'string' ? analyzeError : JSON.stringify(analyzeError)}</div>
+              )}
+              {loadingResults && (
+                <div className="text-slate-500 text-sm mb-4">Loading results...</div>
               )}
               
-              <div className="bg-white border border-slate-200 rounded-lg h-[900px] flex flex-col relative" style={{height: '700px', maxHeight: '900px', overflow: 'hidden', position: 'relative'}}>
-                <div className="overflow-y-auto" style={{height: 'calc(900px - 60px)', maxHeight: 'calc(900px - 60px)', overflowX: 'hidden', overflowY: 'auto', paddingRight: '8px'}}>
-                      <style>
-                        {`
-                          .px-4 {
-                            padding-right: 0.75rem !important;
-                          }
-                          
-                          /* Ensure dropdowns appear on top of everything */
-                          .status-dropdown {
-                            z-index: 999999 !important;
-                            position: absolute !important;
-                            transform: translate3d(0, 0, 0) !important;
-                            will-change: transform !important;
-                            isolation: isolate !important;
-                          }
-                          
-                          /* Ensure status buttons are not cut off */
-                          .status-button {
-                            white-space: nowrap !important;
-                            overflow: visible !important;
-                          }
-                          
-                          /* Ensure table rows maintain natural height */
-                          .analysis-table tbody tr {
-                            height: auto !important;
-                            min-height: auto !important;
-                            flex: none !important;
-                          }
-                          
-                          /* Ensure table cells maintain natural height */
-                          .analysis-table tbody td {
-                            height: auto !important;
-                            min-height: auto !important;
-                            flex: none !important;
-                          }
-                        `}
-                      </style>
-                  <table className="w-full divide-y divide-slate-200 relative mr-4 analysis-table">
-                    <thead className="bg-slate-100 sticky top-0 z-50" style={{position: 'sticky', top: 0, zIndex: 50, backgroundColor: '#f1f5f9'}}>
-                      <tr>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-slate-700 uppercase tracking-wider w-12 bg-slate-100">
-                          <input
-                            type="checkbox"
-                            checked={selectAll}
-                            onChange={handleSelectAll}
-                            className="w-4 h-4 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 focus:ring-2 cursor-pointer"
-                          />
-                        </th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-slate-700 uppercase tracking-wider bg-slate-100" style={{ width: '40px' }}>
-                          
-                        </th>
-                        <th 
-                          className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider w-1/5 cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
-                          onClick={() => handleSort('key')}
-                        >
-                          <div className="flex items-center gap-2">
-                            Key
-                            {getSortIndicator('key')}
-                          </div>
-                        </th>
-                        <th 
-                          className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider w-2/5 cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
-                          onClick={() => handleSort('value')}
-                        >
-                          <div className="flex items-center gap-2">
-                            Value
-                            {getSortIndicator('value')}
-                          </div>
-                        </th>
-                        <th 
-                          className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider w-1/5 cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
-                          onClick={() => handleSort('label')}
-                        >
-                          <div className="flex items-center gap-2">
-                            Label
-                            {getSortIndicator('label')}
-                          </div>
-                        </th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-slate-700 uppercase tracking-wider bg-slate-100" style={{ width: '40px' }}>
-                          Instructions
-                        </th>
-                        <th 
-                          className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
-                          style={{minWidth: '110px', width: '110px'}}
-                          onClick={() => handleSort('status')}
-                        >
-                          <div className="flex items-center gap-2">
-                            Status
-                            {getSortIndicator('status')}
-                          </div>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-white divide-y divide-slate-200 relative">
-                      {filteredAnalysisResults.map((item, index) => (
-                        <tr key={index} className={`hover:bg-slate-50 relative ${editingStatusIndex === index ? 'z-30' : 'z-10'}`}>
-                          <td className="px-4 py-3 text-center">
-                            <input
-                              type="checkbox"
-                              checked={selectedRows.has(index)}
-                              onChange={() => handleRowSelect(index)}
-                              className="w-4 h-4 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 focus:ring-2 cursor-pointer"
-                            />
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            <button
-                              className="p-1 text-red-400 hover:text-red-600 transition-colors"
-                              onClick={() => handleDeleteClick(item)}
-                              title="Delete row"
-                            >
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                              </svg>
-                            </button>
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-slate-900 align-middle">
-                            {typeof item.key === 'string' ? item.key.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ') : 
-                             typeof item.key === 'object' ? JSON.stringify(item.key) : 
-                             String(item.key || '')}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-slate-700 align-middle">
-                            <div className="break-words leading-tight">
-                              {typeof item.value === 'string' ? item.value : 
-                               typeof item.value === 'object' ? JSON.stringify(item.value) : 
-                               String(item.value || '')}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 text-sm text-slate-700 align-middle">
-                            <div className="text-slate-500 italic">
-                              {typeof item.label === 'string' ? item.label : ""}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 text-sm text-slate-700 align-middle">
-                            <div className="flex justify-center">
-                              <button
-                                className={`p-2 rounded-lg transition-colors ${
-                                  item.instructions 
-                                    ? 'text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100' 
-                                    : 'text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100'
-                                }`}
-                                onClick={() => openInstructionModal(index, item.key, item.instructions, item.value)}
-                                title={item.instructions ? "Edit instructions" : "Add instructions"}
-                              >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                </svg>
-                              </button>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 text-sm relative" style={{position: 'relative', minWidth: '110px', width: '110px'}}>
-                            <div className="relative z-40" style={{position: 'relative', zIndex: 40}}>
-                              <button
-                                onClick={() => handleStatusClick(index)}
-                                className={`status-button inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer hover:opacity-80 transition-opacity ${
-                                  (item.status || '').toLowerCase() === 'found' ? 'bg-green-100 text-green-800 border border-green-300' :
-                                  (item.status || '').toLowerCase() === 'not found' ? 'bg-red-100 text-red-800 border border-red-300' :
-                                  (item.status || '').toLowerCase() === 'ignore' ? 'bg-gray-100 text-gray-800 border border-gray-300' :
-                                  (item.status || '').toLowerCase() === 'confirmed' ? 'bg-purple-100 text-purple-800 border border-purple-300' :
-                                  'bg-gray-100 text-gray-800 border border-gray-300'
-                                }`}
-                                title={(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not Found' : 
-                               (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Confirmed' :
-                               (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
-                              >
-                                <span className="whitespace-nowrap min-w-0 flex-1">
-                                  {(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not Found' : 
-                                   (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Confirmed' :
-                                   (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
-                                </span>
-                                <svg className="ml-1 w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                                </svg>
-                              </button>
-                              
-                              {/* Dropdown Menu */}
-                              {editingStatusIndex === index && (
-                                <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-[999999] min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{position: 'absolute', top: '100%', left: 0, marginTop: '4px', backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)', zIndex: 999999, maxHeight: '192px', overflowY: 'auto', maxWidth: '200px'}}>
-                                  <div className="py-1">
-                                    <button
-                                      onClick={() => selectStatus(index, 'found')}
-                                      className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                        (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'found' ? 'bg-green-50' : ''
-                                      }`}
-                                    >
-                                      <span className="w-2 h-2 bg-green-500 rounded-full"></span>
-                                      Found
-                                    </button>
-                                    <button
-                                      onClick={() => selectStatus(index, 'not found')}
-                                      className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                        (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'bg-red-50' : ''
-                                      }`}
-                                    >
-                                      <span className="w-2 h-2 bg-red-500 rounded-full"></span>
-                                      Not Found
-                                    </button>
-                                    <button
-                                      onClick={() => selectStatus(index, 'ignore')}
-                                      className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                        (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'ignore' ? 'bg-gray-50' : ''
-                                      }`}
-                                    >
-                                      <span className="w-2 h-2 bg-gray-500 rounded-full"></span>
-                                      Ignore
-                                    </button>
-                                    <button
-                                      onClick={() => selectStatus(index, 'confirmed')}
-                                      className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                        (item.status || '').toLowerCase() === 'confirmed' ? 'bg-purple-50' : ''
-                                      }`}
-                                    >
-                                      <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
-                                      Confirmed
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-          
-          {loadingResults && (
-            <div className="text-slate-500 text-sm mb-4">Loading results...</div>
-          )}
-          
-          {/* Chunk Response Grid Section - Main Content Area */}
-          {chunkResponse && chunkResponse.all_chunks && (
-            <div className="mb-6">
-              <div className="mb-0">
-                <label className="block text-lg font-semibold text-slate-700 mb-0 -mb-1">
-                  Select Response ({chunkResponse.chunks_available} available):
-                </label>
-              </div>
-              
-              <div className="mb-0">
-                <div className="flex items-center gap-3 -mb-1">
-                  <div className="flex-1">
-                    <div className="text-sm text-slate-600 mb-0 -mt-2">
-                      {selectedChunks.size > 0 
-                        ? `${selectedChunks.size} response${selectedChunks.size > 1 ? 's' : ''} selected (${Array.from(selectedChunks).map(chunkIndex => {
-                            const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === chunkIndex);
-                            return `Chunk ${chunk ? chunk.chunk_index + 1 : chunkIndex + 1}`;
-                          }).join(', ')})` 
-                        : "Select responses from the grid below..."}
+              {/* Progress Bar Section */}
+              {analyzeProgress && !analyzeError && userStartedAnalysis && (
+                <div className="mb-6 mt-8">
+                  {/* Progress Bar */}
+                  <div className="w-full bg-blue-200 rounded-full h-12 mb-3 border-2 border-blue-300 shadow-inner p-2 flex items-center">
+                    <div 
+                      className="h-8 rounded-full transition-all duration-300 ease-out relative"
+                      style={{
+                        width: `${analyzeProgress.progress}%`,
+                        background: `linear-gradient(90deg, hsl(220, 80%, 60%) 0%, hsl(220, 70%, 40%) 50%, hsl(220, 60%, 30%) 100%)`
+                      }}
+                    >
+                      {/* Much bigger dark blue indicator on the right edge */}
+                      <div 
+                        className="absolute right-0 top-1/2 transform -translate-y-1/2 w-8 h-8 bg-blue-700 rounded-full shadow-sm"
+                        style={{ right: analyzeProgress.progress === 100 ? '0px' : '-10px' }}
+                      ></div>
                     </div>
                   </div>
                   
-                  <div className="flex flex-col items-end gap-1">
-                    <button
-                      className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-base font-semibold disabled:opacity-60"
-                      onClick={handleConfirmChunk}
-                      disabled={selectedChunks.size === 0 || confirmLoading}
-                    >
-                      {confirmLoading ? "Confirming..." : "Confirm"}
-                    </button>
-                    
-                    {/* Grid Expander Button - positioned under Confirm button */}
-                    <button
-                      onClick={toggleGridExpansion}
-                      className="p-2 text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
-                      title={isGridExpanded ? "Collapse grid" : "Expand grid to full screen"}
-                    >
-                      {isGridExpanded ? (
-                        <span className="material-symbols-outlined text-slate-600">hide</span>
-                      ) : (
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-                        </svg>
-                      )}
-                    </button>
+                  {/* Progress Message */}
+                  <div className="text-sm text-slate-600 text-center">
+                    {analyzeProgress.message}
                   </div>
                 </div>
-              </div>
-              
-              {confirmError && (
-                <div className="text-red-600 text-sm mb-4">{typeof confirmError === 'string' ? confirmError : JSON.stringify(confirmError)}</div>
               )}
               
-              {/* Grid Display */}
-              {isGridExpanded && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 z-40" onClick={toggleGridExpansion}></div>
-              )}
-              <div className={`bg-white border border-slate-200 rounded-lg overflow-hidden transition-all duration-300 ${
-                isGridExpanded 
-                  ? 'fixed inset-0 z-50 m-4 bg-white shadow-2xl rounded-lg flex flex-col' 
-                  : 'h-[820px] flex flex-col'
-              }`} style={!isGridExpanded ? {height: '820px', maxHeight: '820px', overflow: 'hidden'} : {}}>
-                {isGridExpanded && (
-                  <div className="flex items-center justify-between p-4 border-b border-slate-200 bg-slate-50 flex-shrink-0">
-                    <h3 className="text-lg font-semibold text-slate-700">Chunk Response Grid (Full Screen)</h3>
-                    <button
-                      onClick={toggleGridExpansion}
-                      className="p-2 text-slate-600 hover:text-slate-800 hover:bg-slate-200 rounded-lg transition-colors"
-                      title="Exit full screen"
-                    >
-                      <span className="material-symbols-outlined text-slate-600">hide</span>
-                    </button>
+              {/* Analysis Results Section - Only show when chunks are not available */}
+              {analysisResults && Array.isArray(analysisResults) && !chunkResponse && (
+                <div className="mb-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-4">
+                      <h3 className="text-lg font-semibold text-slate-700">Analysis Results</h3>
+                      {selectedRows.size > 0 && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-slate-600 bg-slate-100 px-2 py-1 rounded">
+                            {selectedRows.size} selected
+                          </span>
+                          <button
+                            onClick={() => handleBulkStatusUpdate('confirmed')}
+                            disabled={bulkUpdateLoading}
+                            className={`px-3 py-1 text-xs bg-purple-100 text-purple-800 border border-purple-300 rounded-lg transition-colors font-medium ${
+                              bulkUpdateLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-purple-200'
+                            }`}
+                          >
+                            {bulkUpdateLoading && bulkUpdateStatus === 'confirmed' ? (
+                              <span className="flex items-center gap-1">
+                                <svg className="animate-spin h-3 w-3" fill="none" viewBox="0 0 24 24">
+                                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                Updating...
+                              </span>
+                            ) : (
+                              'Mark Confirmed'
+                            )}
+                          </button>
+                          <button
+                            onClick={() => handleBulkStatusUpdate('ignore')}
+                            disabled={bulkUpdateLoading}
+                            className={`px-3 py-1 text-xs bg-gray-100 text-gray-800 border border-gray-300 rounded-lg transition-colors font-medium ${
+                              bulkUpdateLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-200'
+                            }`}
+                          >
+                            {bulkUpdateLoading && bulkUpdateStatus === 'ignore' ? (
+                              <span className="flex items-center gap-1">
+                                <svg className="animate-spin h-3 w-3" fill="none" viewBox="0 0 24 24">
+                                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                Updating...
+                              </span>
+                            ) : (
+                              'Mark Ignore'
+                            )}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="relative">
+                        <input
+                          type="text"
+                          placeholder="Filter results..."
+                          value={filterText}
+                          onChange={(e) => setFilterText(e.target.value)}
+                          className="pl-8 pr-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        />
+                        <svg className="absolute left-2.5 top-2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                      </div>
+                      {filterText && (
+                        <button
+                          onClick={() => setFilterText("")}
+                          className="text-slate-400 hover:text-slate-600 p-1"
+                        >
+                          <XMarkIcon className="w-4 h-4" />
+                        </button>
+                      )}
+                      <div className="relative" style={{position: 'relative', zIndex: 999999}}>
+                        <button
+                          onClick={() => setStatusDropdownOpen(!statusDropdownOpen)}
+                          className={`status-filter-button pl-2 pr-2 py-1.5 text-xs border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer w-20 flex items-center justify-between ${
+                            statusFilter === 'found' ? 'bg-green-50 border-green-300 hover:bg-green-100' :
+                            statusFilter === 'not found' ? 'bg-red-50 border-red-300 hover:bg-red-100' :
+                            statusFilter === 'ignore' ? 'bg-gray-50 border-gray-300 hover:bg-gray-100' :
+                            statusFilter === 'confirmed' ? 'bg-purple-50 border-purple-300 hover:bg-purple-100' :
+                            'bg-slate-50 border-slate-300 hover:bg-slate-100'
+                          }`}
+                        >
+                          <span className={`truncate flex-1 mr-1 text-left ${
+                            statusFilter === 'found' ? 'text-green-800' :
+                            statusFilter === 'not found' ? 'text-red-800' :
+                            statusFilter === 'ignore' ? 'text-gray-800' :
+                            statusFilter === 'confirmed' ? 'text-purple-800' :
+                            'text-slate-700'
+                          }`}>
+                            {statusFilter === 'found' ? 'Found' :
+                             statusFilter === 'not found' ? 'Not Found' :
+                             statusFilter === 'ignore' ? 'Ignore' :
+                             statusFilter === 'confirmed' ? 'Confirmed' :
+                             'All'}
+                          </span>
+                          <svg className="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                          </svg>
+                        </button>
+                        {statusDropdownOpen && (
+                          <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-[999999] min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{maxWidth: '200px', position: 'absolute', top: '100%', left: 0, marginTop: '4px', isolation: 'isolate', transform: 'translate3d(0, 0, 0)', willChange: 'transform'}}>
+                            <div className="py-1">
+                              <button
+                                onClick={() => { setStatusFilter(""); setStatusDropdownOpen(false); }}
+                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                                  !statusFilter ? 'bg-blue-50' : ''
+                                }`}
+                              >
+                                All
+                              </button>
+                              <button
+                                onClick={() => { setStatusFilter("found"); setStatusDropdownOpen(false); }}
+                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                                  statusFilter === 'found' ? 'bg-green-50' : ''
+                                }`}
+                              >
+                                <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                                Found
+                              </button>
+                              <button
+                                onClick={() => { setStatusFilter("not found"); setStatusDropdownOpen(false); }}
+                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                                  statusFilter === 'not found' ? 'bg-red-50' : ''
+                                }`}
+                              >
+                                <span className="w-2 h-2 bg-red-500 rounded-full flex-shrink-0"></span>
+                                <span className="whitespace-nowrap">Not Found</span>
+                              </button>
+                              <button
+                                onClick={() => { setStatusFilter("ignore"); setStatusDropdownOpen(false); }}
+                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                                  statusFilter === 'ignore' ? 'bg-gray-50' : ''
+                                }`}
+                              >
+                                <span className="w-2 h-2 bg-gray-500 rounded-full"></span>
+                                Ignore
+                              </button>
+                              <button
+                                onClick={() => { setStatusFilter("confirmed"); setStatusDropdownOpen(false); }}
+                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                                  statusFilter === 'confirmed' ? 'bg-purple-50' : ''
+                                }`}
+                              >
+                                <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
+                                Confirmed
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* Success Message */}
+                  {showSuccessMessage && (
+                    <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
+                      <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span className="text-sm font-medium text-green-700">Status updated successfully!</span>
+                    </div>
+                  )}
+                  
+                  <div className="bg-white border border-slate-200 rounded-lg h-[900px] flex flex-col relative" style={{height: '700px', maxHeight: '900px', overflow: 'hidden', position: 'relative'}}>
+                    <div className="overflow-y-auto" style={{height: 'calc(900px - 60px)', maxHeight: 'calc(900px - 60px)', overflowX: 'hidden', overflowY: 'auto', paddingRight: '8px'}}>
+                          <style>
+                            {`
+                              .px-4 {
+                                padding-right: 0.75rem !important;
+                              }
+                              
+                              /* Ensure dropdowns appear on top of everything */
+                              .status-dropdown {
+                                z-index: 999999 !important;
+                                position: absolute !important;
+                                transform: translate3d(0, 0, 0) !important;
+                                will-change: transform !important;
+                                isolation: isolate !important;
+                              }
+                              
+                              /* Ensure status buttons are not cut off */
+                              .status-button {
+                                white-space: nowrap !important;
+                                overflow: visible !important;
+                              }
+                              
+                              /* Ensure table rows maintain natural height */
+                              .analysis-table tbody tr {
+                                height: auto !important;
+                                min-height: auto !important;
+                                flex: none !important;
+                              }
+                              
+                              /* Ensure table cells maintain natural height */
+                              .analysis-table tbody td {
+                                height: auto !important;
+                                min-height: auto !important;
+                                flex: none !important;
+                              }
+                            `}
+                          </style>
+                      <table className="w-full divide-y divide-slate-200 relative mr-4 analysis-table">
+                        <thead className="bg-slate-100 sticky top-0 z-50" style={{position: 'sticky', top: 0, zIndex: 50, backgroundColor: '#f1f5f9'}}>
+                          <tr>
+                            <th className="px-4 py-3 text-center text-xs font-medium text-slate-700 uppercase tracking-wider w-12 bg-slate-100">
+                              <input
+                                type="checkbox"
+                                checked={selectAll}
+                                onChange={handleSelectAll}
+                                className="w-4 h-4 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 focus:ring-2 cursor-pointer"
+                              />
+                            </th>
+                            <th className="px-4 py-3 text-center text-xs font-medium text-slate-700 uppercase tracking-wider bg-slate-100" style={{ width: '40px' }}>
+                              
+                            </th>
+                            <th 
+                              className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider w-1/5 cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
+                              onClick={() => handleSort('key')}
+                            >
+                              <div className="flex items-center gap-2">
+                                Key
+                                {getSortIndicator('key')}
+                              </div>
+                            </th>
+                            <th 
+                              className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider w-2/5 cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
+                              onClick={() => handleSort('value')}
+                            >
+                              <div className="flex items-center gap-2">
+                                Value
+                                {getSortIndicator('value')}
+                              </div>
+                            </th>
+                            <th 
+                              className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider w-1/5 cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
+                              onClick={() => handleSort('label')}
+                            >
+                              <div className="flex items-center gap-2">
+                                Label
+                                {getSortIndicator('label')}
+                              </div>
+                            </th>
+                            <th className="px-4 py-3 text-center text-xs font-medium text-slate-700 uppercase tracking-wider bg-slate-100" style={{ width: '40px' }}>
+                              Instructions
+                            </th>
+                            <th 
+                              className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
+                              style={{minWidth: '110px', width: '110px'}}
+                              onClick={() => handleSort('status')}
+                            >
+                              <div className="flex items-center gap-2">
+                                Status
+                                {getSortIndicator('status')}
+                              </div>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white divide-y divide-slate-200 relative">
+                          {filteredAnalysisResults.map((item, index) => (
+                            <tr key={index} className={`hover:bg-slate-50 relative ${editingStatusIndex === index ? 'z-30' : 'z-10'}`}>
+                              <td className="px-4 py-3 text-center">
+                                <input
+                                  type="checkbox"
+                                  checked={selectedRows.has(index)}
+                                  onChange={() => handleRowSelect(index)}
+                                  className="w-4 h-4 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 focus:ring-2 cursor-pointer"
+                                />
+                              </td>
+                              <td className="px-4 py-3 text-center">
+                                <button
+                                  className="p-1 text-red-400 hover:text-red-600 transition-colors"
+                                  onClick={() => handleDeleteClick(item)}
+                                  title="Delete row"
+                                >
+                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                  </svg>
+                                </button>
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-slate-900 align-middle">
+                                {typeof item.key === 'string' ? item.key.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ') : 
+                                 typeof item.key === 'object' ? JSON.stringify(item.key) : 
+                                 String(item.key || '')}
+                              </td>
+                              <td className="px-4 py-3 text-sm text-slate-700 align-middle">
+                                <div className="break-words leading-tight">
+                                  {typeof item.value === 'string' ? item.value : 
+                                   typeof item.value === 'object' ? JSON.stringify(item.value) : 
+                                   String(item.value || '')}
+                                </div>
+                              </td>
+                              <td className="px-4 py-3 text-sm text-slate-700 align-middle">
+                                <div className="text-slate-500 italic">
+                                  {typeof item.label === 'string' ? item.label : ""}
+                                </div>
+                              </td>
+                              <td className="px-4 py-3 text-sm text-slate-700 align-middle">
+                                <div className="flex justify-center">
+                                  <button
+                                    className={`p-2 rounded-lg transition-colors ${
+                                      item.instructions 
+                                        ? 'text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100' 
+                                        : 'text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100'
+                                    }`}
+                                    onClick={() => openInstructionModal(index, item.key, item.instructions, item.value)}
+                                    title={item.instructions ? "Edit instructions" : "Add instructions"}
+                                  >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                  </button>
+                                </div>
+                              </td>
+                              <td className="px-4 py-3 text-sm relative" style={{position: 'relative', minWidth: '110px', width: '110px'}}>
+                                <div className="relative z-40" style={{position: 'relative', zIndex: 40}}>
+                                  <button
+                                    onClick={() => handleStatusClick(index)}
+                                    className={`status-button inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer hover:opacity-80 transition-opacity ${
+                                      (item.status || '').toLowerCase() === 'found' ? 'bg-green-100 text-green-800 border border-green-300' :
+                                      (item.status || '').toLowerCase() === 'not found' ? 'bg-red-100 text-red-800 border border-red-300' :
+                                      (item.status || '').toLowerCase() === 'ignore' ? 'bg-gray-100 text-gray-800 border border-gray-300' :
+                                      (item.status || '').toLowerCase() === 'confirmed' ? 'bg-purple-100 text-purple-800 border border-purple-300' :
+                                      'bg-gray-100 text-gray-800 border border-gray-300'
+                                    }`}
+                                    title={(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not Found' : 
+                                   (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Confirmed' :
+                                   (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
+                                  >
+                                    <span className="whitespace-nowrap min-w-0 flex-1">
+                                      {(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not Found' : 
+                                       (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Confirmed' :
+                                       (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
+                                    </span>
+                                    <svg className="ml-1 w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                  </button>
+                                  
+                                  {/* Dropdown Menu */}
+                                  {editingStatusIndex === index && (
+                                    <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-[999999] min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{position: 'absolute', top: '100%', left: 0, marginTop: '4px', backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)', zIndex: 999999, maxHeight: '192px', overflowY: 'auto', maxWidth: '200px'}}>
+                                        <div className="py-1">
+                                          <button
+                                            onClick={() => selectStatus(index, 'found')}
+                                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                                              (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'found' ? 'bg-green-50' : ''
+                                            }`}
+                                          >
+                                            <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                                            Found
+                                          </button>
+                                          <button
+                                            onClick={() => selectStatus(index, 'not found')}
+                                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                                              (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'bg-red-50' : ''
+                                            }`}
+                                          >
+                                            <span className="w-2 h-2 bg-red-500 rounded-full"></span>
+                                            Not Found
+                                          </button>
+                                          <button
+                                            onClick={() => selectStatus(index, 'ignore')}
+                                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                                              (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'ignore' ? 'bg-gray-50' : ''
+                                            }`}
+                                          >
+                                            <span className="w-2 h-2 bg-gray-500 rounded-full"></span>
+                                            Ignore
+                                          </button>
+                                          <button
+                                            onClick={() => selectStatus(index, 'confirmed')}
+                                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
+                                              (item.status || '').toLowerCase() === 'confirmed' ? 'bg-purple-50' : ''
+                                            }`}
+                                          >
+                                            <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
+                                            Confirmed
+                                          </button>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
                   </div>
                 )}
-                <div className={`${isGridExpanded ? 'flex-1 overflow-hidden' : 'flex-1 overflow-hidden'}`} style={!isGridExpanded ? {overflow: 'hidden', maxHeight: '820px'} : {}}>
-                  <div className={`${isGridExpanded ? 'h-full overflow-auto' : 'h-full overflow-auto'}`} style={!isGridExpanded ? {height: '820px', overflow: 'auto', maxHeight: '820px'} : {overflow: 'auto'}}>
-                    <table className={`${isGridExpanded ? 'h-full w-full' : 'w-full'}`} style={{minWidth: isGridExpanded ? '1200px' : 'auto'}}>
-                      <thead className={`bg-gray-700 border-b border-slate-200 sticky top-0 z-10`}>
-                        <tr>
-                          <th className="px-4 py-3 text-left text-sm font-medium text-white min-w-32 sticky left-0 z-20 bg-gray-700">
-                            Labels
-                          </th>
-                          {chunkResponse.all_chunks.map((chunk) => {
-                            const isSelected = selectedChunks.has(chunk.chunk_index);
-                            return (
-                              <th key={chunk.chunk_index} className={`px-4 py-3 text-left text-sm font-medium text-white min-w-32 ${isSelected ? 'bg-blue-600' : ''}`}>
-                                <div className="flex items-center gap-2">
-                                  <input
-                                    type="checkbox"
-                                    checked={isSelected}
-                                    onChange={() => {
-                                      const newSelected = new Set(selectedChunks);
-                                      if (isSelected) {
-                                        newSelected.delete(chunk.chunk_index);
-                                      } else {
-                                        newSelected.add(chunk.chunk_index);
-                                      }
-                                      setSelectedChunks(newSelected);
-                                    }}
-                                    className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
-                                  />
-                                  <span className="text-white whitespace-nowrap">Chunk {chunk.chunk_index + 1}</span>
-                                </div>
-                              </th>
-                            );
-                          })}
-                        </tr>
-                      </thead>
-                      <tbody className={`${isGridExpanded ? '' : ''}`}>
-                        {(() => {
-                          // ALWAYS START FRESH - Get field names ONLY from current chunkResponse
-                          const allFields = new Set();
+                
+                {/* Chunk Response Grid Section - Main Content Area */}
+                {chunkResponse && chunkResponse.all_chunks && (
+                  <div className="mb-6">
+                    <div className="mb-0">
+                      <label className="block text-lg font-semibold text-slate-700 mb-0 -mb-1">
+                        Select Response ({chunkResponse.chunks_available} available):
+                      </label>
+                    </div>
+                    
+                    <div className="mb-0">
+                      <div className="flex items-center gap-3 -mb-1">
+                        <div className="flex-1">
+                          <div className="text-sm text-slate-600 mb-0 -mt-2">
+                            {selectedChunks.size > 0 
+                              ? `${selectedChunks.size} response${selectedChunks.size > 1 ? 's' : ''} selected (${Array.from(selectedChunks).map(chunkIndex => {
+                                  const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === chunkIndex);
+                                  return `Chunk ${chunk ? chunk.chunk_index + 1 : chunkIndex + 1}`;
+                                }).join(', ')})` 
+                              : "Select responses from the grid below..."}
+                          </div>
+                        </div>
+                        
+                        <div className="flex flex-col items-end gap-1">
+                          <button
+                            className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-base font-semibold disabled:opacity-60"
+                            onClick={handleConfirmChunk}
+                            disabled={selectedChunks.size === 0 || confirmLoading}
+                          >
+                            {confirmLoading ? "Confirming..." : "Confirm"}
+                          </button>
                           
-                          // Only process if we have fresh chunkResponse data
-                          if (chunkResponse && chunkResponse.all_chunks && chunkResponse.all_chunks.length > 0) {
-                            console.log('Processing FRESH chunks:', chunkResponse.all_chunks.length);
-                            
-                            // Clear any previous data and only use current chunks
-                            chunkResponse.all_chunks.forEach((chunk, chunkIndex) => {
-                              if (typeof chunk.response === 'string') {
-                                chunk.response.split('\n').forEach(line => {
-                                  const [key] = line.split(':');
-                                  if (key && key.trim()) {
-                                    const normalizedKey = key.trim().toLowerCase();
-                                    allFields.add(normalizedKey);
-                                  }
-                                });
-                              }
-                            });
-                          }
-                          
-                          const sortedFields = Array.from(allFields).sort();
-                          console.log('FRESH unique fields found:', sortedFields);
-                          return sortedFields;
-                        })().map((field, index) => (
-                          <tr key={field} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}>
-                            <td className={`px-4 py-3 text-sm font-medium text-slate-700 sticky left-0 z-20 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}`}>
-                              {field.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
-                            </td>
-                            {chunkResponse.all_chunks.map((chunk) => {
-                              // Parse chunk response into key-value pairs with normalized keys
-                              const chunkData = {};
-                              if (typeof chunk.response === 'string') {
-                                chunk.response.split('\n').forEach(line => {
-                                  const [key, ...valueParts] = line.split(':');
-                                  if (key && valueParts.length > 0) {
-                                    const value = valueParts.join(':').trim();
-                                    const normalizedKey = key.trim().toLowerCase();
-                                    chunkData[normalizedKey] = value;
-                                  }
-                                });
-                              }
-                              
-                              const isSelected = selectedChunks.has(chunk.chunk_index);
-                              const baseBgColor = index % 2 === 0 ? 'bg-white' : 'bg-gray-100';
-                              const selectedBgColor = isSelected ? 'bg-blue-100' : '';
-                              
-                              return (
-                                <td key={`${chunk.chunk_index}-${field}`} className={`px-4 py-3 text-sm text-slate-700 ${baseBgColor} ${selectedBgColor}`}>
-                                  {chunkData[field] || 'Empty'}
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                          {/* Grid Expander Button - positioned under Confirm button */}
+                          <button
+                            onClick={toggleGridExpansion}
+                            className="p-2 text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+                            title={isGridExpanded ? "Collapse grid" : "Expand grid to full screen"}
+                          >
+                            {isGridExpanded ? (
+                              <span className="material-symbols-outlined text-slate-600">hide</span>
+                            ) : (
+                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                              </svg>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    {confirmError && (
+                      <div className="text-red-600 text-sm mb-4">{typeof confirmError === 'string' ? confirmError : JSON.stringify(confirmError)}</div>
+                    )}
+                    
+                    {/* Grid Display */}
+                    {isGridExpanded && (
+                      <div className="fixed inset-0 bg-black bg-opacity-50 z-40" onClick={toggleGridExpansion}></div>
+                    )}
+                    <div className={`bg-white border border-slate-200 rounded-lg overflow-hidden transition-all duration-300 ${
+                      isGridExpanded 
+                        ? 'fixed inset-0 z-50 m-4 bg-white shadow-2xl rounded-lg flex flex-col' 
+                        : 'h-[820px] flex flex-col'
+                    }`} style={!isGridExpanded ? {height: '820px', maxHeight: '820px', overflow: 'hidden'} : {}}>
+                      {isGridExpanded && (
+                        <div className="flex items-center justify-between p-4 border-b border-slate-200 bg-slate-50 flex-shrink-0">
+                          <h3 className="text-lg font-semibold text-slate-700">Chunk Response Grid (Full Screen)</h3>
+                          <button
+                            onClick={toggleGridExpansion}
+                            className="p-2 text-slate-600 hover:text-slate-800 hover:bg-slate-200 rounded-lg transition-colors"
+                            title="Exit full screen"
+                          >
+                            <span className="material-symbols-outlined text-slate-600">hide</span>
+                          </button>
+                        </div>
+                      )}
+                      <div className={`${isGridExpanded ? 'flex-1 overflow-hidden' : 'flex-1 overflow-hidden'}`} style={!isGridExpanded ? {overflow: 'hidden', maxHeight: '820px'} : {}}>
+                        <div className={`${isGridExpanded ? 'h-full overflow-auto' : 'h-full overflow-auto'}`} style={!isGridExpanded ? {height: '820px', overflow: 'auto', maxHeight: '820px'} : {overflow: 'auto'}}>
+                          <table className={`${isGridExpanded ? 'h-full w-full' : 'w-full'}`} style={{minWidth: isGridExpanded ? '1200px' : 'auto'}}>
+                            <thead className={`bg-gray-700 border-b border-slate-200 sticky top-0 z-10`}>
+                              <tr>
+                                <th className="px-4 py-3 text-left text-sm font-medium text-white min-w-32 sticky left-0 z-20 bg-gray-700">
+                                  Labels
+                                </th>
+                                {chunkResponse.all_chunks.map((chunk) => {
+                                  const isSelected = selectedChunks.has(chunk.chunk_index);
+                                  return (
+                                    <th key={chunk.chunk_index} className={`px-4 py-3 text-left text-sm font-medium text-white min-w-32 ${isSelected ? 'bg-blue-600' : ''}`}>
+                                      <div className="flex items-center gap-2">
+                                        <input
+                                          type="checkbox"
+                                          checked={isSelected}
+                                          onChange={() => {
+                                            const newSelected = new Set(selectedChunks);
+                                            if (isSelected) {
+                                              newSelected.delete(chunk.chunk_index);
+                                            } else {
+                                              newSelected.add(chunk.chunk_index);
+                                            }
+                                            setSelectedChunks(newSelected);
+                                          }}
+                                          className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+                                        />
+                                        <span className="text-white whitespace-nowrap">Chunk {chunk.chunk_index + 1}</span>
+                                      </div>
+                                    </th>
+                                  );
+                                })}
+                              </tr>
+                            </thead>
+                            <tbody className={`${isGridExpanded ? '' : ''}`}>
+                              {(() => {
+                                // ALWAYS START FRESH - Get field names ONLY from current chunkResponse
+                                const allFields = new Set();
+                                
+                                // Only process if we have fresh chunkResponse data
+                                if (chunkResponse && chunkResponse.all_chunks && chunkResponse.all_chunks.length > 0) {
+                                  console.log('Processing FRESH chunks:', chunkResponse.all_chunks.length);
+                                  
+                                  // Clear any previous data and only use current chunks
+                                  chunkResponse.all_chunks.forEach((chunk, chunkIndex) => {
+                                    if (typeof chunk.response === 'string') {
+                                      chunk.response.split('\n').forEach(line => {
+                                        const [key] = line.split(':');
+                                        if (key && key.trim()) {
+                                          const normalizedKey = key.trim().toLowerCase();
+                                          allFields.add(normalizedKey);
+                                        }
+                                      });
+                                    }
+                                  });
+                                }
+                                
+                                const sortedFields = Array.from(allFields).sort();
+                                console.log('FRESH unique fields found:', sortedFields);
+                                return sortedFields;
+                              })().map((field, index) => (
+                                <tr key={field} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}>
+                                  <td className={`px-4 py-3 text-sm font-medium text-slate-700 sticky left-0 z-20 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}`}>
+                                    {field.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
+                                  </td>
+                                  {chunkResponse.all_chunks.map((chunk) => {
+                                    // Parse chunk response into key-value pairs with normalized keys
+                                    const chunkData = {};
+                                    if (typeof chunk.response === 'string') {
+                                      chunk.response.split('\n').forEach(line => {
+                                        const [key, ...valueParts] = line.split(':');
+                                        if (key && valueParts.length > 0) {
+                                          const value = valueParts.join(':').trim();
+                                          const normalizedKey = key.trim().toLowerCase();
+                                          chunkData[normalizedKey] = value;
+                                        }
+                                      });
+                                    }
+                                    
+                                    const isSelected = selectedChunks.has(chunk.chunk_index);
+                                    const baseBgColor = index % 2 === 0 ? 'bg-white' : 'bg-gray-100';
+                                    const selectedBgColor = isSelected ? 'bg-blue-100' : '';
+                                    
+                                    return (
+                                      <td key={`${chunk.chunk_index}-${field}`} className={`px-4 py-3 text-sm text-slate-700 ${baseBgColor} ${selectedBgColor}`}>
+                                        {chunkData[field] || 'Empty'}
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+            </>
+          )}
+
+          {/* Manual Fields Tab */}
+          {activeTab === "manual" && (
+            <div className="space-y-6">
+              {/* Header with Create Button */}
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-slate-700">Manual Fields</h3>
+                <button
+                  onClick={() => setShowCreateManualFieldModal(true)}
+                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+                >
+                  <PlusIcon className="w-4 h-4" />
+                  Add Field
+                </button>
+              </div>
+
+              {/* Error Message */}
+              {manualFieldError && (
+                <div className="text-red-600 text-sm p-3 bg-red-50 border border-red-200 rounded-lg mb-4">
+                  {manualFieldError}
+                </div>
+              )}
+
+              {/* Loading State */}
+              {loadingManualFields && (
+                <div className="text-slate-500 text-center py-8">
+                  <div className="flex items-center justify-center gap-2">
+                    <svg className="animate-spin h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Loading manual fields...
                   </div>
                 </div>
-              </div>
+              )}
+
+              {/* Manual Fields Table */}
+              {!loadingManualFields && (
+                <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                  {manualFields.length === 0 ? (
+                    <div className="text-center py-12 text-slate-500">
+                      <div className="mb-4">
+                        <svg className="mx-auto h-12 w-12 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                      </div>
+                      <p className="text-lg font-medium text-slate-900 mb-2">No manual fields yet</p>
+                      <p className="text-slate-600 mb-4">Create your first manual field to get started.</p>
+                      <button
+                        onClick={() => setShowCreateManualFieldModal(true)}
+                        className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+                      >
+                        <PlusIcon className="w-4 h-4" />
+                        Add Field
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full divide-y divide-slate-200">
+                        <thead className="bg-slate-100">
+                          <tr>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider">
+                              Field Name
+                            </th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider">
+                              Created
+                            </th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider">
+                              Updated
+                            </th>
+                            <th className="px-4 py-3 text-center text-xs font-medium text-slate-700 uppercase tracking-wider" style={{ width: '100px' }}>
+                              Actions
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white divide-y divide-slate-200">
+                          {manualFields.map((field) => (
+                            <tr key={field.id} className="hover:bg-slate-50 transition-colors">
+                              <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-slate-900">
+                                {field.name}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-sm text-slate-700">
+                                {field.created ? new Date(field.created).toLocaleString() : 'Unknown'}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-sm text-slate-700">
+                                {field.updated ? new Date(field.updated).toLocaleString() : 'Unknown'}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-center">
+                                <div className="flex items-center justify-center gap-2">
+                                  <button
+                                    onClick={() => openEditModal(field)}
+                                    className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                                    title="Edit field"
+                                  >
+                                    <PencilIcon className="w-4 h-4" />
+                                  </button>
+                                                              <button
+                              onClick={() => showDeleteConfirmation(field)}
+                              disabled={deletingManualField}
+                              className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                              title="Delete field"
+                            >
+                              <TrashIcon className="w-4 h-4" />
+                            </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -2026,6 +2337,231 @@ const EMRTypeDetails = () => {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
           <span className="font-medium">Item deleted successfully!</span>
+        </div>
+      )}
+
+      {/* Create Manual Field Modal */}
+      {showCreateManualFieldModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-slate-800">Create Manual Field</h2>
+              <button
+                onClick={() => {
+                  setShowCreateManualFieldModal(false);
+                  setNewManualFieldName("");
+                  setManualFieldError("");
+                }}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <XMarkIcon className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-slate-700 mb-2">
+                Field Name
+              </label>
+              <input
+                type="text"
+                value={newManualFieldName}
+                onChange={(e) => setNewManualFieldName(e.target.value)}
+                placeholder="Enter field name..."
+                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter') {
+                    createManualField();
+                  }
+                }}
+              />
+            </div>
+
+            {manualFieldError && (
+              <div className="mb-4 text-red-600 text-sm p-3 bg-red-50 border border-red-200 rounded-lg">
+                {manualFieldError}
+              </div>
+            )}
+            
+            <div className="flex items-center justify-end gap-3">
+              <button
+                onClick={() => {
+                  setShowCreateManualFieldModal(false);
+                  setNewManualFieldName("");
+                  setManualFieldError("");
+                }}
+                className="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={createManualField}
+                disabled={creatingManualField}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+              >
+                {creatingManualField ? (
+                  <>
+                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Creating...
+                  </>
+                ) : (
+                  <>
+                    <PlusIcon className="w-4 h-4" />
+                    Create Field
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Manual Field Modal */}
+      {showEditManualFieldModal && editingManualField && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-slate-800">Edit Manual Field</h2>
+              <button
+                onClick={() => {
+                  setShowEditManualFieldModal(false);
+                  setEditingManualField(null);
+                  setEditingManualFieldName("");
+                  setManualFieldError("");
+                }}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <XMarkIcon className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-slate-700 mb-2">
+                Field Name
+              </label>
+              <input
+                type="text"
+                value={editingManualFieldName}
+                onChange={(e) => setEditingManualFieldName(e.target.value)}
+                placeholder="Enter field name..."
+                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter') {
+                    updateManualField();
+                  }
+                }}
+              />
+            </div>
+
+            {manualFieldError && (
+              <div className="mb-4 text-red-600 text-sm p-3 bg-red-50 border border-red-200 rounded-lg">
+                {manualFieldError}
+              </div>
+            )}
+            
+            <div className="flex items-center justify-end gap-3">
+              <button
+                onClick={() => {
+                  setShowEditManualFieldModal(false);
+                  setEditingManualField(null);
+                  setEditingManualFieldName("");
+                  setManualFieldError("");
+                }}
+                className="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={updateManualField}
+                disabled={updatingManualField}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+              >
+                {updatingManualField ? (
+                  <>
+                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Updating...
+                  </>
+                ) : (
+                  <>
+                    <PencilIcon className="w-4 h-4" />
+                    Update Field
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Manual Field Confirmation Modal */}
+      {showDeleteManualFieldModal && fieldToDelete && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-slate-800">Delete Manual Field</h2>
+              <button
+                onClick={() => {
+                  setShowDeleteManualFieldModal(false);
+                  setFieldToDelete(null);
+                }}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <XMarkIcon className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <div className="mb-6">
+              <p className="text-slate-700 mb-2">Are you sure you want to delete this manual field?</p>
+              <div className="bg-slate-50 p-3 rounded-lg">
+                <p className="text-sm text-slate-600">
+                  <span className="font-medium">Field Name:</span> {fieldToDelete.name}
+                </p>
+              </div>
+            </div>
+
+            {manualFieldError && (
+              <div className="mb-4 text-red-600 text-sm p-3 bg-red-50 border border-red-200 rounded-lg">
+                {manualFieldError}
+              </div>
+            )}
+            
+            <div className="flex items-center justify-end gap-3">
+              <button
+                onClick={() => {
+                  setShowDeleteManualFieldModal(false);
+                  setFieldToDelete(null);
+                }}
+                className="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={deleteManualField}
+                disabled={deletingManualField}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+              >
+                {deletingManualField ? (
+                  <>
+                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <TrashIcon className="w-4 h-4" />
+                    Delete Field
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

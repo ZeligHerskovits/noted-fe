@@ -45,7 +45,12 @@ const EMRTypes = () => {
   const [showAddFieldModal, setShowAddFieldModal] = useState(false);
   const [showEditFieldModal, setShowEditFieldModal] = useState(false);
   const [selectedField, setSelectedField] = useState(null);
-  const [fieldForm, setFieldForm] = useState({ name: "", type: "text" });
+  const [fieldForm, setFieldForm] = useState({ 
+    name: "", 
+    type: "text",
+    analyzable: "for_analyzing",
+    api_name: ""
+  });
   const [fieldFormLoading, setFieldFormLoading] = useState(false);
   const [fieldFormError, setFieldFormError] = useState("");
   const [showDeleteFieldModal, setShowDeleteFieldModal] = useState(false);
@@ -58,6 +63,11 @@ const EMRTypes = () => {
     { value: "object", label: "Object", color: "bg-orange-100 text-orange-800" },
     { value: "list", label: "List", color: "bg-yellow-100 text-yellow-800" },
     { value: "signature", label: "Signature", color: "bg-gray-100 text-gray-800" }
+  ];
+
+  const analyzableOptions = [
+    { value: "not_for_analyzing", label: "Not For Analyzing", color: "bg-gray-100 text-gray-800" },
+    { value: "for_analyzing", label: "For Analyzing", color: "bg-green-100 text-green-800" }
   ];
 
   // Fetch EMR Types
@@ -318,18 +328,24 @@ const EMRTypes = () => {
     setFormError("");
     setKeptFiles([]);
     setOriginalFiles([]);
+    setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "" });
   };
 
   // Field management functions
   const openAddFieldModal = () => {
-    setFieldForm({ name: "", type: "text" });
+    setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "" });
     setFieldFormError("");
     setShowAddFieldModal(true);
   };
 
   const openEditFieldModal = (field) => {
     setSelectedField(field);
-    setFieldForm({ name: field.name, type: field.type });
+    setFieldForm({ 
+      name: field.name, 
+      type: field.type,
+      analyzable: field.analyzable || "not_for_analyzing",
+      api_name: field.api_name || ""
+    });
     setFieldFormError("");
     setShowEditFieldModal(true);
   };
@@ -345,18 +361,21 @@ const EMRTypes = () => {
     setFieldFormError("");
 
     try {
+      // Don't send api_name since it's system managed
+      const { api_name, ...fieldDataToSend } = fieldForm;
+      
       const response = await fetch(`${environment.apiUrl}/emr-types-fields/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${getToken()}`,
         },
-        body: JSON.stringify(fieldForm),
+        body: JSON.stringify(fieldDataToSend),
       });
 
       if (response.ok) {
         setShowAddFieldModal(false);
-        setFieldForm({ name: "", type: "text" });
+        setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "" });
         fetchEmrFields();
       } else {
         const data = await response.json().catch(() => ({}));
@@ -375,19 +394,22 @@ const EMRTypes = () => {
     setFieldFormError("");
 
     try {
+      // Don't send api_name since it's system managed
+      const { api_name, ...fieldDataToSend } = fieldForm;
+      
       const response = await fetch(`${environment.apiUrl}/emr-types-fields/${selectedField.id}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${getToken()}`,
         },
-        body: JSON.stringify(fieldForm),
+        body: JSON.stringify(fieldDataToSend),
       });
 
       if (response.ok) {
         setShowEditFieldModal(false);
         setSelectedField(null);
-        setFieldForm({ name: "", type: "text" });
+        setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "" });
         fetchEmrFields();
       } else {
         const data = await response.json().catch(() => ({}));
@@ -630,6 +652,12 @@ const EMRTypes = () => {
                         Type
                       </th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                        Analyzable
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                        API Name
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
                         Created
                       </th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
@@ -643,7 +671,7 @@ const EMRTypes = () => {
                   <tbody className="bg-white divide-y divide-slate-200">
                     {emrFields.length === 0 ? (
                       <tr>
-                        <td colSpan="5" className="px-6 py-8 text-center text-slate-500">
+                        <td colSpan="7" className="px-6 py-8 text-center text-slate-500">
                           No fields found. Add your first field to get started.
                         </td>
                       </tr>
@@ -659,6 +687,16 @@ const EMRTypes = () => {
                             }`}>
                               {field.type}
                             </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
+                            <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                              analyzableOptions.find(o => o.value === field.analyzable)?.color || 'bg-gray-100 text-gray-800'
+                            }`}>
+                              {analyzableOptions.find(o => o.value === field.analyzable)?.label || field.analyzable}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
+                            {field.api_name || "—"}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
                             {field.created_at ? new Date(field.created_at).toLocaleDateString() : "—"}
@@ -988,6 +1026,23 @@ const EMRTypes = () => {
                     ))}
                   </select>
                 </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Analyzable
+                  </label>
+                  <select
+                    required
+                    value={fieldForm.analyzable}
+                    onChange={(e) => setFieldForm({ ...fieldForm, analyzable: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {analyzableOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               {fieldFormError && (
                 <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
@@ -1060,6 +1115,23 @@ const EMRTypes = () => {
                     ))}
                   </select>
                 </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Analyzable
+                  </label>
+                  <select
+                    required
+                    value={fieldForm.analyzable}
+                    onChange={(e) => setFieldForm({ ...fieldForm, analyzable: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {analyzableOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               {fieldFormError && (
                 <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
@@ -1095,16 +1167,16 @@ const EMRTypes = () => {
             <p className="mb-6">Are you sure you want to delete the field <span className="font-semibold">"{fieldToDelete.name}"</span>? This action cannot be undone.</p>
             <div className="flex gap-3 justify-center">
               <button
-                onClick={handleDeleteField}
-                className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
-              >
-                Delete
-              </button>
-              <button
                 onClick={() => { setShowDeleteFieldModal(false); setFieldToDelete(null); }}
                 className="px-6 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300"
               >
                 Cancel
+              </button>
+              <button
+                onClick={handleDeleteField}
+                className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+              >
+                Delete
               </button>
             </div>
           </div>

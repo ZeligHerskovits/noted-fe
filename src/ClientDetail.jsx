@@ -72,6 +72,11 @@ const ClientDetail = () => {
   const [loadingClients, setLoadingClients] = useState(false);
   const [clientsError, setClientsError] = useState('');
 
+  // EMR Type Results for dynamic field generation
+  const [emrTypeResults, setEmrTypeResults] = useState([]);
+  const [loadingResults, setLoadingResults] = useState(false);
+  const [resultsError, setResultsError] = useState('');
+
   // Helper function to get token
   function getToken() {
     return localStorage.getItem("token");
@@ -83,6 +88,7 @@ const ClientDetail = () => {
     fetchClientSessions();
     fetchEmrTypes();
     fetchClients();
+    fetchEmrTypeResults();
   }, [clientId]);
 
   // Auto-hide success message after 2 seconds
@@ -209,22 +215,88 @@ const ClientDetail = () => {
     console.log('Session data received:', session);
     console.log('session.client_id_name:', session.client_id_name);
     console.log('session.client field:', session.client);
+    console.log('All session keys:', Object.keys(session));
+    console.log('All session values:', Object.entries(session));
     setEditingSession(session);
     setEditError('');
+    
     // Pre-fill the edit form with current session data
-    setEditForm({
-      is_no_show: session.is_no_show || false,
-      no_show_action: session.no_show_action || '',
-      staff_providing_service: session.staff_providing_service || '',
-      program_name: session.program_name || '',
-      location_where_session_took_place: session.location_where_session_took_place || '',
-      service_facility_address: session.service_facility_address || '',
-      delivered_off_site: session.delivered_off_site || false,
-      client: session.client || '', // Keep this independent - don't use client_id_name
-      appt_date: session.appt_date || '',
-      duration: session.duration || ''
+    const editFormData = {
+      instructions: session.manual_instructions || ''
+    };
+    
+    // Get all available fields for this EMR type from emrTypeResults
+    const availableFields = [];
+    if (emrTypeResults && Array.isArray(emrTypeResults)) {
+      const confirmedFields = emrTypeResults.filter(result => 
+        result.emr_type_id === session.emr_type_id && result.status === "confirmed"
+      );
+      // Get unique field names to avoid duplicates (case-insensitive)
+      const fieldNames = confirmedFields.map(result => result.key);
+      const uniqueFieldNames = fieldNames.filter((fieldName, index, self) => 
+        self.findIndex(f => f.toLowerCase() === fieldName.toLowerCase()) === index
+      );
+      availableFields.push(...uniqueFieldNames);
+    }
+    
+    console.log('Available fields for this EMR type:', availableFields);
+    
+    // Add all available fields for this EMR type, with existing values or empty strings
+    availableFields.forEach(fieldName => {
+      // Try different possible field name variations
+      const variations = [
+        fieldName, // Original field name (e.g., "appt date")
+        fieldName.replace(/\s+/g, '_'), // Replace spaces with underscores (e.g., "appt_date")
+        fieldName.replace(/\s+/g, ''), // Remove spaces (e.g., "apptdate")
+        fieldName.toLowerCase().replace(/\s+/g, '_'), // Lowercase with underscores (e.g., "appt_date")
+        fieldName.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(''), // PascalCase (e.g., "ApptDate")
+        fieldName.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join('_'), // PascalCase with underscores (e.g., "Appt_Date")
+        // Additional variations for common field name patterns
+        fieldName.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''), // Clean snake_case
+        fieldName.replace(/\s+/g, '_').toLowerCase(), // Simple space to underscore conversion
+      ];
+      
+      console.log(`Trying variations for field "${fieldName}":`, variations);
+      
+      // Find which variation exists in the session data
+      let foundValue = null;
+      for (const variation of variations) {
+        console.log(`Checking variation "${variation}" for field "${fieldName}"`);
+        console.log(`session.hasOwnProperty("${variation}"):`, session.hasOwnProperty(variation));
+        console.log(`session["${variation}"]:`, session[variation]);
+        
+        if (session.hasOwnProperty(variation) && session[variation] !== null && session[variation] !== undefined) {
+          foundValue = session[variation];
+          console.log(`Found field "${fieldName}" as "${variation}" with value: "${foundValue}"`);
+          break;
+        }
+      }
+      
+      // If not found with variations, try case-insensitive search through all session keys
+      if (foundValue === null) {
+        console.log(`Trying case-insensitive search for field "${fieldName}"`);
+        const sessionKeys = Object.keys(session);
+        for (const key of sessionKeys) {
+          const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+          const normalizedFieldName = fieldName.toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (normalizedKey === normalizedFieldName) {
+            foundValue = session[key];
+            console.log(`Found field "${fieldName}" as "${key}" (case-insensitive match) with value: "${foundValue}"`);
+            break;
+          }
+        }
+      }
+      
+      if (foundValue === null) {
+        console.log(`Field "${fieldName}" not found in session data with any variation`);
+      }
+      
+      editFormData[fieldName] = foundValue || '';
     });
-    console.log('Edit form client field:', session.client || session.client_id_name || '');
+    
+    console.log('Edit form data being set:', editFormData);
+    console.log('All fields in edit form:', Object.keys(editFormData));
+    setEditForm(editFormData);
     setShowEditModal(true);
   };
 
@@ -248,26 +320,20 @@ const ClientDetail = () => {
     try {
       const updateData = {};
       
-      // Only include fields that are relevant to the session type
-      if (editingSession.emr_name === 'YSL') {
-        updateData.is_no_show = Boolean(editForm.is_no_show);
-        updateData.no_show_action = editForm.no_show_action || '';
-        updateData.staff_providing_service = editForm.staff_providing_service || '';
-        updateData.program_name = editForm.program_name || '';
-        updateData.location_where_session_took_place = editForm.location_where_session_took_place || '';
-        updateData.service_facility_address = editForm.service_facility_address || '';
-        updateData.delivered_off_site = Boolean(editForm.delivered_off_site);
-      } else if (editingSession.emr_name === 'Test Name') {
-        // Client field is independent - always send it as entered
-        updateData.client = editForm.client || '';
+      // Add manual_instructions field (common for all types)
+      updateData.manual_instructions = editForm.instructions || '';
+      
+      // Add all dynamic fields from the edit form - only send UI field names
+      Object.keys(editForm).forEach(fieldName => {
+        // Skip instructions field as it's handled separately above
+        if (fieldName === 'instructions') return;
         
-        updateData.appt_date = editForm.appt_date || null;
-        updateData.duration = editForm.duration || '';
-        updateData.is_no_show = Boolean(editForm.is_no_show);
-        updateData.no_show_action = editForm.no_show_action || '';
-        updateData.staff_providing_service = editForm.staff_providing_service || '';
-        updateData.program_name = editForm.program_name || '';
-      }
+        // Only send UI field names (with spaces, not underscores)
+        // This ensures we don't send both converted and original field names
+        if (fieldName.includes(' ')) {
+          updateData[fieldName] = editForm[fieldName] || '';
+        }
+      });
 
       console.log('Updating session with data:', updateData);
       console.log('Original session client_id_name:', editingSession.client_id_name);
@@ -289,19 +355,8 @@ const ClientDetail = () => {
         console.log('Updated session client_id_name:', updatedSession.client_id_name);
         console.log('Updated session client field:', updatedSession.client);
         
-        // Update the sessions list with the new data, preserving client_id_name
-        setSessions(prevSessions => 
-          prevSessions.map(session => 
-            session.id === editingSession.id 
-              ? { 
-                  ...session, 
-                  ...updatedSession,
-                  // Preserve client_id_name if it's not in the response
-                  client_id_name: updatedSession.client_id_name || session.client_id_name
-                }
-              : session
-          )
-        );
+        // Refresh the sessions list to get the updated data
+        await fetchClientSessions();
         
         // Close modal and show success
         setShowEditModal(false);
@@ -377,6 +432,29 @@ const ClientDetail = () => {
       setEmrTypesError('Network error');
     } finally {
       setLoadingEmrTypes(false);
+    }
+  };
+
+  // Fetch EMR Type Results for dynamic field generation
+  const fetchEmrTypeResults = async () => {
+    setLoadingResults(true);
+    setResultsError('');
+    try {
+      const response = await fetch(`${environment.apiUrl}/results`, {
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setEmrTypeResults(data);
+      } else {
+        setResultsError('Failed to fetch EMR type results');
+      }
+    } catch (err) {
+      setResultsError('Network error');
+    } finally {
+      setLoadingResults(false);
     }
   };
 
@@ -800,61 +878,18 @@ const ClientDetail = () => {
                       <table className="min-w-full divide-y divide-slate-200">
                         <thead className="bg-gradient-to-r from-blue-50 to-indigo-50">
                           <tr>
-                            {activeTab === 'Test Name' ? (
-                              <>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Type
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Client
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Appointment Date
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Duration
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Is No Show
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Created At
-                                </th>
-                              </>
-                            ) : activeTab === 'YSL' ? (
-                              <>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Type
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Client
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Staff
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Program
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Location
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Off Site
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Created At
-                                </th>
-                              </>
-                            ) : (
-                              <>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Type
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                                  Created At
-                                </th>
-                              </>
-                            )}
+                            <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
+                              Type
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
+                              Client
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
+                              Instructions
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
+                              Created At
+                            </th>
                             <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
                               Actions
                             </th>
@@ -867,81 +902,27 @@ const ClientDetail = () => {
                               className={`hover:bg-blue-100 transition-colors duration-150 cursor-pointer ${index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}`}
                               onClick={() => handleViewSessionDetails(session)}
                             >
-                              {activeTab === 'Test Name' ? (
-                                <>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                                    <span className="bg-indigo-100 text-indigo-800 px-2 py-1 rounded-md text-xs font-semibold">
-                                      {safeRender(session.emr_name)}
-                                    </span>
-                                  </td>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                                    {safeRender(session.client_id_name)}
-                                  </td>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                                    {safeRender(session.appt_date)}
-                                  </td>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                                    {safeRender(session.duration)}
-                                  </td>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                      session.is_no_show ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                                    }`}>
-                                      {session.is_no_show ? 'Yes' : 'No'}
-                                    </span>
-                                  </td>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                                    {safeRender(session.created_at)}
-                                  </td>
-                                </>
-                              ) : activeTab === 'YSL' ? (
-                                <>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                                    <span className="bg-indigo-100 text-indigo-800 px-2 py-1 rounded-md text-xs font-semibold">
-                                      {safeRender(session.emr_name)}
-                                    </span>
-                                  </td>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                                    {safeRender(session.client_id_name)}
-                                  </td>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                                    <span className="bg-purple-100 text-purple-800 px-2 py-1 rounded-md text-xs font-medium">
-                                      {safeRender(session.staff_providing_service)}
-                                    </span>
-                                  </td>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                                    <span className="bg-emerald-100 text-emerald-800 px-2 py-1 rounded-md text-xs font-medium">
-                                      {safeRender(session.program_name)}
-                                    </span>
-                                  </td>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                                    <span className="bg-amber-100 text-amber-800 px-2 py-1 rounded-md text-xs font-medium">
-                                      {safeRender(session.location_where_session_took_place)}
-                                    </span>
-                                  </td>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                      session.delivered_off_site ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                                    }`}>
-                                      {session.delivered_off_site ? 'Yes' : 'No'}
-                                    </span>
-                                  </td>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                                    {safeRender(session.created_at)}
-                                  </td>
-                                </>
-                              ) : (
-                                <>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                                    <span className="bg-indigo-100 text-indigo-800 px-2 py-1 rounded-md text-xs font-semibold">
-                                      {safeRender(session.emr_name)}
-                                    </span>
-                                  </td>
-                                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                                    {safeRender(session.created_at)}
-                                  </td>
-                                </>
-                              )}
+                              {/* Type */}
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
+                                <span className="bg-indigo-100 text-indigo-800 px-2 py-1 rounded-md text-xs font-semibold">
+                                  {safeRender(session.emr_name)}
+                                </span>
+                              </td>
+                              
+                              {/* Client */}
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
+                                {safeRender(session.client_id_name)}
+                              </td>
+                              
+                              {/* Instructions */}
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
+                                {safeRender(session.manual_instructions)}
+                              </td>
+                              
+                              {/* Created At */}
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
+                                {safeRender(formatDate(session.created_at))}
+                              </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
                                 <div className="flex gap-2">
                                   <button 
