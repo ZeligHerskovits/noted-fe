@@ -413,6 +413,13 @@ const EMRTypeDetails = () => {
   const handleGenerateResponse = async () => {
     setReportError("");
     setLoadingReport(true);
+    
+    // Immediately update UI status to "processing"
+    setEmrType(prev => ({
+      ...prev,
+      status: "processing"
+    }));
+    
     try {
       // Step 1: POST to analyze-emr-file endpoint
       const response = await fetch(`${environment.apiUrl}/ai/analyze-emr-file/`, {
@@ -428,32 +435,56 @@ const EMRTypeDetails = () => {
         const data = await response.json();
         console.log("Analysis response:", data); // Should be {"message": "Analysis completed successfully"}
         
-        // Step 2: GET results with response_only=true parameter
-        const resultsResponse = await fetch(`${environment.apiUrl}/emr-types/${id}?response_only=true`, {
-          headers: {
-            Authorization: `Bearer ${getToken()}`,
-          },
-        });
+        // Step 2: Poll for status changes while processing
+        let attempts = 0;
+        const maxAttempts = 30; // 30 seconds max
+        const pollInterval = setInterval(async () => {
+          attempts++;
+          
+          try {
+            const statusResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
+              headers: {
+                Authorization: `Bearer ${getToken()}`,
+              },
+            });
+            
+            if (statusResponse.ok) {
+              const statusData = await statusResponse.json();
+              setEmrType(statusData);
+              
+              // If status is no longer "processing", stop polling
+              if (statusData.status !== "processing") {
+                clearInterval(pollInterval);
+                
+                // If status is "generated", fetch the response
+                if (statusData.status === "generated") {
+                  const resultsResponse = await fetch(`${environment.apiUrl}/emr-types/${id}?response_only=true`, {
+                    headers: {
+                      Authorization: `Bearer ${getToken()}`,
+                    },
+                  });
+                  
+                  if (resultsResponse.ok) {
+                    const resultsData = await resultsResponse.json();
+                    setReport(resultsData.response || "No response generated.");
+                  } else {
+                    const resultsError = await resultsResponse.json().catch(() => ({}));
+                    setReportError(resultsError.detail || "Failed to fetch response.");
+                  }
+                }
+              }
+            }
+          } catch (error) {
+            console.error("Error polling status:", error);
+          }
+          
+          // Stop polling after max attempts
+          if (attempts >= maxAttempts) {
+            clearInterval(pollInterval);
+            setReportError("Generation timed out. Please try again.");
+          }
+        }, 1000); // Poll every 1 second
         
-        if (resultsResponse.ok) {
-          const resultsData = await resultsResponse.json();
-          setReport(resultsData.response || "No response generated.");
-        } else {
-          const resultsError = await resultsResponse.json().catch(() => ({}));
-          setReportError(resultsError.detail || "Failed to fetch response.");
-        }
-        
-        // Step 3: Refresh EMR type data to get updated status
-        const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
-          headers: {
-            Authorization: `Bearer ${getToken()}`,
-          },
-        });
-        
-        if (updatedResponse.ok) {
-          const updatedData = await updatedResponse.json();
-          setEmrType(updatedData);
-        }
       } else {
         const data = await response.json().catch(() => ({}));
         console.log("Generate Response Error:", data); // Debug log
