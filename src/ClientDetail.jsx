@@ -49,16 +49,7 @@ const ClientDetail = () => {
   const [selectedType, setSelectedType] = useState('');
   const [selectedClient, setSelectedClient] = useState('');
   const [sessionForm, setSessionForm] = useState({
-    is_no_show: false,
-    no_show_action: '',
-    staff_providing_service: '',
-    program_name: '',
-    location_where_session_took_place: '',
-    service_facility_address: '',
-    delivered_off_site: false,
-    client: '',
-    appt_date: '',
-    duration: ''
+    instructions: ''
   });
   
   // Session creation state
@@ -754,16 +745,7 @@ const ClientDetail = () => {
     setSelectedClient(clientId); // Pre-fill with current client
     setSelectedType('');
     setSessionForm({
-      is_no_show: false,
-      no_show_action: '',
-      staff_providing_service: '',
-      program_name: '',
-      location_where_session_took_place: '',
-      service_facility_address: '',
-      delivered_off_site: false,
-      client: '',
-      appt_date: '',
-      duration: ''
+      instructions: ''
     });
     setShowNewSessionModal(true);
   };
@@ -772,18 +754,9 @@ const ClientDetail = () => {
   const handleTypeChange = (emrTypeId) => {
     console.log('Type changed to:', emrTypeId);
     setSelectedType(emrTypeId);
-    // Reset form when type changes
+    // Reset form when type changes - only keep instructions
     setSessionForm({
-      is_no_show: false,
-      no_show_action: '',
-      staff_providing_service: '',
-      program_name: '',
-      location_where_session_took_place: '',
-      service_facility_address: '',
-      delivered_off_site: false,
-      client: '',
-      appt_date: '',
-      duration: ''
+      instructions: ''
     });
   };
 
@@ -795,17 +768,7 @@ const ClientDetail = () => {
     }));
   };
 
-  // Check if selected type is YSL
-  const isYSLType = () => {
-    const selectedEmrType = emrTypes.find(type => type.id === selectedType);
-    return selectedEmrType?.name === 'YSL';
-  };
 
-  // Check if selected type is Test Name
-  const isTestType = () => {
-    const selectedEmrType = emrTypes.find(type => type.id === selectedType);
-     return selectedEmrType?.name === 'Test Name';
-  };
 
   // Handle Create Session
   const handleCreateSession = async () => {
@@ -826,34 +789,60 @@ const ClientDetail = () => {
         manual_instructions: sessionForm.instructions || '',
       };
 
-      // Only add YSL-specific fields if it's a YSL type
-      if (isYSLType()) {
-        console.log('Adding YSL fields to session data');
-        const cleanedFormData = {
-          is_no_show: Boolean(sessionForm.is_no_show),
-          no_show_action: sessionForm.no_show_action || '',
-          staff_providing_service: sessionForm.staff_providing_service || '',
-          program_name: sessionForm.program_name || '',
-          location_where_session_took_place: sessionForm.location_where_session_took_place || '',
-          service_facility_address: sessionForm.service_facility_address || '',
-          delivered_off_site: Boolean(sessionForm.delivered_off_site),
-        };
-        Object.assign(sessionData, cleanedFormData);
-      }
-      
-      // Only add Test-specific fields if it's a Test type
-      if (isTestType()) {
-        console.log('Adding Test fields to session data');
-        const cleanedFormData = {
-          client: sessionForm.client || '',
-          appt_date: sessionForm.appt_date ? new Date(sessionForm.appt_date).toISOString() : null,  // Convert to ISO datetime
-          duration: sessionForm.duration || '',
-          is_no_show: Boolean(sessionForm.is_no_show),
-          no_show_action: sessionForm.no_show_action || '',
-          staff_providing_service: sessionForm.staff_providing_service || '',
-          program_name: sessionForm.program_name || '',
-        };
-        Object.assign(sessionData, cleanedFormData);
+      // Add dynamic fields from confirmed results
+      if (emrTypeResults && Array.isArray(emrTypeResults)) {
+        const confirmedFields = emrTypeResults.filter(result => 
+          result.emr_type_id === selectedType && result.status === "confirmed"
+        );
+        
+        console.log('Adding dynamic fields to session data:', confirmedFields);
+        
+        confirmedFields.forEach(result => {
+          const fieldName = result.key;
+          const fieldValue = sessionForm[fieldName];
+          
+          // Skip client field as it's handled by client_id
+          if (fieldName === 'client' || fieldName === 'client_id' || fieldName === 'client id') {
+            return;
+          }
+          
+          // Add field to session data - send ALL confirmed fields even if empty
+          if (fieldValue !== undefined && fieldValue !== null) {
+            // Handle different field types for empty values
+            const fieldType = result.type || 'text';
+            switch(fieldType) {
+              case 'date':
+              case 'datetime':
+                sessionData[fieldName] = fieldValue || null; // null for empty dates
+                break;
+              case 'boolean':
+                sessionData[fieldName] = fieldValue || false; // false for empty booleans
+                break;
+              case 'text':
+              case 'textarea':
+              default:
+                sessionData[fieldName] = fieldValue || ''; // empty string for empty text
+                break;
+            }
+          } else {
+            // Field value is undefined/null, set appropriate default based on type
+            const fieldType = result.type || 'text';
+            switch(fieldType) {
+              case 'date':
+              case 'datetime':
+                sessionData[fieldName] = null;
+                break;
+              case 'boolean':
+                sessionData[fieldName] = false;
+                break;
+              case 'text':
+              case 'textarea':
+              default:
+                sessionData[fieldName] = '';
+                break;
+            }
+          }
+        });
       }
 
       console.log('Creating session with data:', sessionData);
@@ -875,16 +864,7 @@ const ClientDetail = () => {
         setSelectedType('');
         setSelectedClient('');
         setSessionForm({
-          is_no_show: false,
-          no_show_action: '',
-          staff_providing_service: '',
-          program_name: '',
-          location_where_session_took_place: '',
-          service_facility_address: '',
-          delivered_off_site: false,
-          client: '',
-          appt_date: '',
-          duration: ''
+          instructions: ''
         });
         
         // Refresh sessions and update tabs
@@ -1238,28 +1218,84 @@ const ClientDetail = () => {
                 </button>
               </div>
 
-              {/* Session Info */}
-              <div className="bg-slate-50 rounded-lg p-4 mb-6">
-                <p className="text-sm font-medium text-slate-700 mb-2">Session Information:</p>
-                <div className="grid grid-cols-1 gap-3 text-sm text-slate-600">
-                  <div>
-                    <span className="font-medium">Type:</span> {editingSession?.emr_name}
+              {/* Session Info - Only show if there are confirmed fields */}
+              {(() => {
+                const availableFields = [];
+                if (emrTypeResults && Array.isArray(emrTypeResults)) {
+                  const confirmedFields = emrTypeResults.filter(result => 
+                    result.emr_type_id === editingSession.emr_type_id && result.status === "confirmed"
+                  );
+                  const fieldNames = confirmedFields.map(result => result.key);
+                  const uniqueFieldNames = fieldNames.filter((fieldName, index, self) => 
+                    self.findIndex(f => f.toLowerCase() === fieldName.toLowerCase()) === index
+                  );
+                  availableFields.push(...uniqueFieldNames);
+                }
+                
+                // Only show Session Info if there are confirmed fields
+                if (availableFields.length === 0) {
+                  return null;
+                }
+                
+                return (
+                  <div className="mb-6">
+                    <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4">
+                      <h4 className="text-lg font-semibold text-blue-900 mb-4 flex items-center gap-2">
+                        <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Session Information
+                      </h4>
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-3 p-3 bg-white/70 rounded-lg border border-blue-100">
+                          <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                            <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                          </div>
+                          <div>
+                            <span className="text-xs font-medium text-blue-600 uppercase tracking-wide">Type</span>
+                            <p className="text-sm font-semibold text-slate-900">{editingSession?.emr_name}</p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-center gap-3 p-3 bg-white/70 rounded-lg border border-blue-100">
+                          <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
+                            <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                            </svg>
+                          </div>
+                          <div>
+                            <span className="text-xs font-medium text-green-600 uppercase tracking-wide">Client</span>
+                            <p className="text-sm font-semibold text-slate-900">{editingSession?.client_id_name}</p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-center gap-3 p-3 bg-white/70 rounded-lg border border-blue-100">
+                          <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
+                            <svg className="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                          </div>
+                          <div>
+                            <span className="text-xs font-medium text-purple-600 uppercase tracking-wide">Created</span>
+                            <p className="text-sm font-semibold text-slate-900">
+                              {editingSession?.created_at ? new Date(editingSession.created_at).toLocaleDateString('en-US', {
+                                year: 'numeric',
+                                month: 'long',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                hour12: true
+                              }) : '—'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <span className="font-medium">Client:</span> {editingSession?.client_id_name}
-                  </div>
-                  <div>
-                    <span className="font-medium">Created:</span> {editingSession?.created_at ? new Date(editingSession.created_at).toLocaleDateString('en-US', {
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                      hour12: true
-                    }) : '—'}
-                  </div>
-                </div>
-              </div>
+                );
+              })()}
 
               {/* Edit Form */}
               <div className="space-y-4">
@@ -1283,6 +1319,29 @@ const ClientDetail = () => {
                       }
                       
                       console.log('Available fields for this EMR type in edit modal:', availableFields);
+                      
+                      // Show message if no confirmed fields available
+                      if (availableFields.length === 0) {
+                        return (
+                          <div className="text-center py-12">
+                            <div className="w-20 h-20 bg-gradient-to-br from-amber-100 to-orange-100 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
+                              <svg className="w-10 h-10 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                              </svg>
+                            </div>
+                            <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-6 shadow-sm">
+                              <h3 className="text-xl font-bold text-amber-900 mb-3">No confirmed fields available</h3>
+                              <p className="text-amber-700 text-base leading-relaxed">
+                                You don't have any confirmed fields in the results table yet. 
+                                <br />
+                                <span className="text-sm text-amber-600 mt-2 block">
+                                  Fields will appear here once they are confirmed in the EMR type analysis.
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      }
                       
                       return availableFields.map((fieldName) => {
                         // Get field type from emrTypeResults
@@ -1329,22 +1388,43 @@ const ClientDetail = () => {
                   </div>
                 )}
 
-                {/* Instructions Field - Common for all session types */}
-                <div className="space-y-4 border-t pt-4">
-                  <h4 className="text-lg font-medium text-slate-700">Instructions</h4>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Instructions
-                    </label>
-                    <textarea
-                      value={editForm.instructions || ''}
-                      onChange={(e) => setEditForm(prev => ({ ...prev, instructions: e.target.value }))}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      rows="3"
-                      placeholder="Enter session instructions"
-                    />
-                  </div>
-                </div>
+                {/* Instructions Field - Only show if there are confirmed fields */}
+                {(() => {
+                  const availableFields = [];
+                  if (emrTypeResults && Array.isArray(emrTypeResults)) {
+                    const confirmedFields = emrTypeResults.filter(result => 
+                      result.emr_type_id === editingSession.emr_type_id && result.status === "confirmed"
+                    );
+                    const fieldNames = confirmedFields.map(result => result.key);
+                    const uniqueFieldNames = fieldNames.filter((fieldName, index, self) => 
+                      self.findIndex(f => f.toLowerCase() === fieldName.toLowerCase()) === index
+                    );
+                    availableFields.push(...uniqueFieldNames);
+                  }
+                  
+                  // Only show Instructions if there are confirmed fields
+                  if (availableFields.length === 0) {
+                    return null;
+                  }
+                  
+                  return (
+                    <div className="space-y-4 border-t pt-4">
+                      <h4 className="text-lg font-medium text-slate-700">Instructions</h4>
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                          Instructions
+                        </label>
+                        <textarea
+                          value={editForm.instructions || ''}
+                          onChange={(e) => setEditForm(prev => ({ ...prev, instructions: e.target.value }))}
+                          className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          rows="3"
+                          placeholder="Enter session instructions"
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
 
               </div>
 
@@ -1482,22 +1562,12 @@ const ClientDetail = () => {
                     setSelectedType('');
                     setSelectedClient('');
                     setSessionForm({
-                      is_no_show: false,
-                      no_show_action: '',
-                      staff_providing_service: '',
-                      program_name: '',
-                      location_where_session_took_place: '',
-                      service_facility_address: '',
-                      delivered_off_site: false,
-                      client: '',
-                      appt_date: '',
-                      duration: '',
                       instructions: ''
                     });
                   }}
                   className="text-slate-400 hover:text-slate-700"
                 >
-                  <XMarkIcon className="w-6 h-6" />
+                  <XMarkIcon className="w-6 h-4" />
                 </button>
               </div>
               
@@ -1554,213 +1624,93 @@ const ClientDetail = () => {
                 )}
               </div>
 
-              {/* Session Details Fields - Show only for YSL type */}
-              {isYSLType() && (
-                <div className="space-y-4 border-t pt-4">
-                  <h4 className="text-lg font-medium text-slate-700">YSL Session Details</h4>
-                  
-                  {/* No Show Section */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="checkbox"
-                        id="is_no_show"
-                        checked={sessionForm.is_no_show}
-                        onChange={(e) => handleFormChange('is_no_show', e.target.checked)}
-                        className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                      />
-                      <label htmlFor="is_no_show" className="text-sm font-medium text-slate-700">
-                        Is No Show
-                      </label>
-                    </div>
+
+
+              {/* Dynamic Fields based on EMR Type Results */}
+              {(() => {
+                console.log('=== DYNAMIC FIELDS DEBUG ===');
+                console.log('selectedType:', selectedType);
+                console.log('selectedType type:', typeof selectedType);
+                console.log('emrTypeResults:', emrTypeResults);
+                console.log('emrTypeResults length:', emrTypeResults?.length);
+                console.log('========================');
+                
+                if (!selectedType) {
+                  console.log('No type selected, not showing dynamic fields section');
+                  return null;
+                }
+                
+                return (
+                  <div className="space-y-4 border-t pt-4">
+                    <h4 className="text-lg font-medium text-slate-700">Dynamic Fields</h4>
+                  {(() => {
+                    const availableFields = [];
+                    if (emrTypeResults && Array.isArray(emrTypeResults)) {
+                      const confirmedFields = emrTypeResults.filter(result => 
+                        result.emr_type_id === selectedType && result.status === "confirmed"
+                      );
+                      // Get unique field names to avoid duplicates (case-insensitive)
+                      const fieldNames = confirmedFields.map(result => result.key);
+                      const uniqueFieldNames = fieldNames.filter((fieldName, index, self) => 
+                        self.findIndex(f => f.toLowerCase() === fieldName.toLowerCase()) === index
+                      );
+                      availableFields.push(...uniqueFieldNames);
+                    }
                     
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-2">
-                        No Show Action
-                      </label>
-                      <textarea
-                        value={sessionForm.no_show_action}
-                        onChange={(e) => handleFormChange('no_show_action', e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        rows="2"
-                        placeholder="Describe the action taken for no-show"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Staff and Program */}
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Staff Providing Service
-                    </label>
-                    <input
-                      type="text"
-                      value={sessionForm.staff_providing_service}
-                      onChange={(e) => handleFormChange('staff_providing_service', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Enter staff name"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Program Name
-                    </label>
-                    <input
-                      type="text"
-                      value={sessionForm.program_name}
-                      onChange={(e) => handleFormChange('program_name', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Enter program name"
-                    />
-                  </div>
-
-                  {/* Location Section */}
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Location Where Session Took Place
-                    </label>
-                    <input
-                      type="text"
-                      value={sessionForm.location_where_session_took_place}
-                      onChange={(e) => handleFormChange('location_where_session_took_place', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Enter location"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Service Facility Address
-                    </label>
-                    <textarea
-                      value={sessionForm.service_facility_address}
-                      onChange={(e) => handleFormChange('service_facility_address', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      rows="2"
-                      placeholder="Enter facility address"
-                    />
-                  </div>
-
-                  {/* Off Site Delivery */}
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="checkbox"
-                      id="delivered_off_site"
-                      checked={sessionForm.delivered_off_site}
-                      onChange={(e) => handleFormChange('delivered_off_site', e.target.checked)}
-                      className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                    />
-                    <label htmlFor="delivered_off_site" className="text-sm font-medium text-slate-700">
-                      Delivered Off Site
-                    </label>
-                  </div>
-                </div>
-              )}
-
-              {/* Session Details Fields - Show only for Test Name type */}
-              {isTestType() && (
-                <div className="space-y-4 border-t pt-4">
-                  <h4 className="text-lg font-medium text-slate-700">Test Session Details</h4>
-                  
-                  {/* Client */}
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Client
-                    </label>
-                    <input
-                      type="text"
-                      value={sessionForm.client}
-                      onChange={(e) => handleFormChange('client', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Enter client name"
-                    />
-                  </div>
-
-                  {/* Appointment Date */}
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Appointment Date
-                    </label>
-                    <input
-                      type="datetime-local"
-                      value={sessionForm.appt_date}
-                      onChange={(e) => handleFormChange('appt_date', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
-
-                  {/* Duration */}
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Duration
-                    </label>
-                    <input
-                      type="text"
-                      value={sessionForm.duration}
-                      onChange={(e) => handleFormChange('duration', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Enter duration (e.g., 1 hour, 30 minutes)"
-                    />
-                  </div>
-
-                  {/* No Show Section */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="checkbox"
-                        id="test_is_no_show"
-                        checked={sessionForm.is_no_show}
-                        onChange={(e) => handleFormChange('is_no_show', e.target.checked)}
-                        className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                      />
-                      <label htmlFor="test_is_no_show" className="text-sm font-medium text-slate-700">
-                        Is No Show
-                      </label>
-                    </div>
+                    console.log('Available dynamic fields for this EMR type in create modal:', availableFields);
                     
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-2">
-                        No Show Action
-                      </label>
-                      <textarea
-                        value={sessionForm.no_show_action}
-                        onChange={(e) => handleFormChange('no_show_action', e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        rows="2"
-                        placeholder="Describe the action taken for no-show"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Staff and Program */}
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Staff Providing Service
-                    </label>
-                    <input
-                      type="text"
-                      value={sessionForm.staff_providing_service}
-                      onChange={(e) => handleFormChange('staff_providing_service', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Enter staff name"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Program Name
-                    </label>
-                    <input
-                      type="text"
-                      value={sessionForm.program_name}
-                      onChange={(e) => handleFormChange('program_name', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Enter program name"
-                    />
-                  </div>
+                    // Show message if no confirmed fields available
+                    if (availableFields.length === 0) {
+                      return (
+                        <div className="text-center py-12">
+                          <div className="w-20 h-20 bg-gradient-to-br from-amber-100 to-orange-100 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
+                            <svg className="w-10 h-10 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                          </div>
+                          <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-6 shadow-sm">
+                            <h3 className="text-xl font-bold text-amber-900 mb-3">No confirmed fields available</h3>
+                            <p className="text-amber-700 text-base leading-relaxed">
+                              You don't have any confirmed fields in the results table yet.
+                              <br />
+                              <span className="text-sm text-amber-600 mt-2 block">
+                                Fields will appear here once they are confirmed in the EMR type analysis.
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    }
+                    
+                    return availableFields.map((fieldName) => {
+                      // Get field type from emrTypeResults
+                      const fieldType = emrTypeResults.find(result => 
+                        result.emr_type_id === selectedType && 
+                        result.status === "confirmed" && 
+                        result.key === fieldName
+                      )?.type || 'text';
+                      
+                      // Skip client field as it's handled by the client dropdown
+                      if (fieldName === 'client' || fieldName === 'client_id' || fieldName === 'client id') {
+                        return null;
+                      }
+                      
+                      return (
+                        <div key={fieldName}>
+                          <label className="block text-sm font-medium text-slate-700 mb-2">
+                            {fieldName.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
+                          </label>
+                          {renderFieldByType(fieldName, sessionForm[fieldName], fieldType, (e) => {
+                            const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+                            handleFormChange(fieldName, value);
+                          })}
+                        </div>
+                      );
+                    });
+                  })()}
                 </div>
-              )}
+                );
+              })()}
 
               {/* Instructions Field - Common for all session types */}
               <div className="space-y-4 border-t pt-4">
@@ -1797,16 +1747,6 @@ const ClientDetail = () => {
                     setSelectedType('');
                     setSelectedClient('');
                     setSessionForm({
-                      is_no_show: false,
-                      no_show_action: '',
-                      staff_providing_service: '',
-                      program_name: '',
-                      location_where_session_took_place: '',
-                      service_facility_address: '',
-                      delivered_off_site: false,
-                      client: '',
-                      appt_date: '',
-                      duration: '',
                       instructions: ''
                     });
                   }}
