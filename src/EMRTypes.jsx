@@ -53,16 +53,16 @@ const EMRTypes = () => {
   });
   const [fieldFormLoading, setFieldFormLoading] = useState(false);
   const [fieldFormError, setFieldFormError] = useState("");
+  const [fieldFormSuccess, setFieldFormSuccess] = useState("");
   const [showDeleteFieldModal, setShowDeleteFieldModal] = useState(false);
   const [fieldToDelete, setFieldToDelete] = useState(null);
 
   const fieldTypes = [
     { value: "text", label: "Text", color: "bg-blue-100 text-blue-800" },
     { value: "date", label: "Date", color: "bg-green-100 text-green-800" },
+    { value: "datetime", label: "DateTime", color: "bg-indigo-100 text-indigo-800" },
     { value: "textarea", label: "Text Area", color: "bg-purple-100 text-purple-800" },
-    { value: "object", label: "Object", color: "bg-orange-100 text-orange-800" },
-    { value: "list", label: "List", color: "bg-yellow-100 text-yellow-800" },
-    { value: "signature", label: "Signature", color: "bg-gray-100 text-gray-800" }
+    { value: "boolean", label: "Boolean", color: "bg-red-100 text-red-800" }
   ];
 
   const analyzableOptions = [
@@ -335,6 +335,7 @@ const EMRTypes = () => {
   const openAddFieldModal = () => {
     setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "" });
     setFieldFormError("");
+    setFieldFormSuccess("");
     setShowAddFieldModal(true);
   };
 
@@ -347,6 +348,7 @@ const EMRTypes = () => {
       api_name: field.api_name || ""
     });
     setFieldFormError("");
+    setFieldFormSuccess("");
     setShowEditFieldModal(true);
   };
 
@@ -359,6 +361,7 @@ const EMRTypes = () => {
     e.preventDefault();
     setFieldFormLoading(true);
     setFieldFormError("");
+    setFieldFormSuccess("");
 
     try {
       // Don't send api_name since it's system managed
@@ -373,13 +376,18 @@ const EMRTypes = () => {
         body: JSON.stringify(fieldDataToSend),
       });
 
+      const data = await response.json().catch(() => ({}));
+
       if (response.ok) {
-        setShowAddFieldModal(false);
-        setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "" });
-        fetchEmrFields();
+        setFieldFormSuccess(data.message || "Field created successfully!");
+        setTimeout(() => {
+          setShowAddFieldModal(false);
+          setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "" });
+          setFieldFormSuccess("");
+          fetchEmrFields();
+        }, 1500);
       } else {
-        const data = await response.json().catch(() => ({}));
-        setFieldFormError(data.detail || "Failed to create field.");
+        setFieldFormError(data.detail || data.message || "Failed to create field.");
       }
     } catch (err) {
       setFieldFormError("Network error");
@@ -392,6 +400,7 @@ const EMRTypes = () => {
     e.preventDefault();
     setFieldFormLoading(true);
     setFieldFormError("");
+    setFieldFormSuccess("");
 
     try {
       // Don't send api_name since it's system managed
@@ -406,14 +415,19 @@ const EMRTypes = () => {
         body: JSON.stringify(fieldDataToSend),
       });
 
+      const data = await response.json().catch(() => ({}));
+
       if (response.ok) {
-        setShowEditFieldModal(false);
-        setSelectedField(null);
-        setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "" });
-        fetchEmrFields();
+        setFieldFormSuccess(data.message || "Field updated successfully!");
+        setTimeout(() => {
+          setShowEditFieldModal(false);
+          setSelectedField(null);
+          setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "" });
+          setFieldFormSuccess("");
+          fetchEmrFields();
+        }, 1500);
       } else {
-        const data = await response.json().catch(() => ({}));
-        setFieldFormError(data.detail || "Failed to update field.");
+        setFieldFormError(data.detail || data.message || "Failed to update field.");
       }
     } catch (err) {
       setFieldFormError("Network error");
@@ -456,23 +470,23 @@ const EMRTypes = () => {
   return (
     <div className="w-full">
       {/* Header with Tab Navigation */}
-      <div className="flex justify-between items-center mb-6">
-        <div className="flex border-b border-slate-200">
+      <div className="flex justify-between items-center mb-8">
+        <div className="flex bg-slate-100 rounded-xl p-1 shadow-sm">
           <button
-            className={`px-4 py-2 font-medium text-sm border-b-2 transition-colors ${
+            className={`px-6 py-3 font-semibold text-sm rounded-lg transition-all duration-200 ${
               activeTab === "types"
-                ? "border-blue-500 text-blue-600"
-                : "border-transparent text-slate-500 hover:text-slate-700"
+                ? "bg-white text-blue-600 shadow-md"
+                : "text-slate-600 hover:text-slate-800 hover:bg-slate-50"
             }`}
             onClick={() => setActiveTab("types")}
           >
             EMR Types
           </button>
           <button
-            className={`px-4 py-2 font-medium text-sm border-b-2 transition-colors ${
+            className={`px-6 py-3 font-semibold text-sm rounded-lg transition-all duration-200 ${
               activeTab === "fields"
-                ? "border-blue-500 text-blue-600"
-                : "border-transparent text-slate-500 hover:text-slate-700"
+                ? "bg-white text-blue-600 shadow-md"
+                : "text-slate-600 hover:text-slate-800 hover:bg-slate-50"
             }`}
             onClick={() => setActiveTab("fields")}
           >
@@ -482,7 +496,7 @@ const EMRTypes = () => {
         {activeTab === "types" && (
           <button
             onClick={() => setShowCreateModal(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+            className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 font-semibold"
           >
             <PlusIcon className="w-5 h-5" />
             Add EMR Type
@@ -494,88 +508,95 @@ const EMRTypes = () => {
         <>
           {/* Error Message */}
           {error && (
-            <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 shadow-sm">
               {error}
             </div>
           )}
 
           {/* EMR Types List */}
-          <div className="bg-white rounded-xl shadow-md overflow-hidden">
-            {emrTypes.length === 0 ? (
-              <div className="p-8 text-center text-slate-500">
-                <DocumentIcon className="w-12 h-12 mx-auto mb-4 text-slate-300" />
-                <p className="text-lg">No EMR types found</p>
-                <p className="text-sm">Create your first EMR type to get started</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-full">
-                  <thead className="bg-slate-50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                      <div className="bg-gradient-to-br from-blue-50 via-white to-indigo-50 rounded-xl shadow-lg p-6 border border-slate-200">
+              {emrTypes.length === 0 ? (
+                <div className="p-12 text-center text-slate-500">
+                  <div className="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <DocumentIcon className="w-10 h-10 text-slate-400" />
+                  </div>
+                  <p className="text-xl font-semibold text-slate-900 mb-2">No EMR types found</p>
+                  <p className="text-slate-600">Create your first EMR type to get started</p>
+                </div>
+              ) : (
+                <div className="rounded-xl">
+                  <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-gradient-to-r from-blue-50 to-indigo-50 text-slate-700 border-b border-slate-200">
+                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/6">
                         Name
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/6">
                         Session Type
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/5">
                         Documentation Methods
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/4">
                         Files
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/12">
                         Status
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/12">
                         Created
                       </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">
+                      <th className="px-4 py-4 text-right font-semibold text-slate-800 w-20">
                         Actions
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-slate-200">
+                  <tbody>
                     {emrTypes.map((emrType, index) => (
                       <tr
                         key={emrType.id}
-                        className={`hover:bg-blue-50 cursor-pointer`}
+                        className={`border-b border-slate-100 transition-all duration-200 ${
+                          index % 2 === 0 ? "bg-white" : "bg-slate-50"
+                        } hover:bg-blue-50 hover:shadow-sm cursor-pointer`}
                         onClick={() => navigate(`/emr-types/${emrType.id}`)}
                       >
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm font-medium text-slate-900">
-                            {emrType.name}
+                        <td className="px-4 py-4 font-medium text-slate-900">
+                          <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white text-xs font-semibold flex-shrink-0">
+                              {emrType.name ? emrType.name[0].toUpperCase() : "E"}
+                            </div>
+                            <span className="font-semibold truncate">{emrType.name}</span>
                           </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm text-slate-700">
+                        <td className="px-4 py-4 text-slate-700">
+                          <div className="text-sm truncate">
                             {emrType.session_type || "—"}
                           </div>
                         </td>
-                        <td className="px-6 py-4">
-                          <div className="text-sm text-slate-700 max-w-xs truncate">
+                        <td className="px-4 py-4">
+                          <div className="text-sm text-slate-700 truncate">
                             {emrType.documentation_methods || "—"}
                           </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
+                        <td className="px-4 py-4">
                           <div className="flex flex-wrap gap-1">
                             {emrType.files && emrType.files.length > 0 ? (
                               emrType.files.map((file, fileIndex) => (
-                                <div key={fileIndex} className="flex items-center gap-1 bg-blue-50 text-blue-700 px-2 py-1 rounded text-xs">
-                                  <PaperClipIcon className="w-3 h-3" />
-                                  <span className="truncate max-w-20">
+                                <div key={fileIndex} className="flex items-center gap-1 bg-blue-100 text-blue-700 px-2 py-1 rounded-lg text-xs font-medium shadow-sm">
+                                  <PaperClipIcon className="w-3 h-3 flex-shrink-0" />
+                                  <span className="truncate max-w-16">
                                     {file.filename || file.name || `File ${fileIndex + 1}`}
                                   </span>
                                 </div>
                               ))
                             ) : (
-                              <span className="text-slate-400 text-sm">No files</span>
+                              <span className="text-slate-400 text-sm bg-slate-100 px-2 py-1 rounded-lg">No files</span>
                             )}
                           </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
+                        <td className="px-4 py-4">
                           <div className="text-sm">
-                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold shadow-sm ${
                               (emrType.status || '').toLowerCase() === 'draft' ? 'bg-gray-100 text-gray-700 border border-gray-300' :
                               (emrType.status || '').toLowerCase() === 'analyzed' ? 'bg-blue-100 text-blue-700 border border-blue-300' :
                               (emrType.status || '').toLowerCase() === 'generated' ? 'bg-purple-100 text-purple-700 border border-purple-300' :
@@ -586,20 +607,28 @@ const EMRTypes = () => {
                             </span>
                           </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
-                          {new Date(emrType.created_at).toLocaleDateString()}
+                        <td className="px-4 py-4 text-slate-500">
+                          <div className="text-sm truncate">
+                            {new Date(emrType.created_at).toLocaleDateString("en-US", {
+                              year: "numeric",
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                          <div className="flex justify-end gap-2">
+                        <td className="px-4 py-4 text-right">
+                          <div className="flex justify-end gap-0.5">
                             <button
                               onClick={e => { e.stopPropagation(); openEditModal(emrType); }}
-                              className="text-blue-600 hover:text-blue-900 p-1"
+                              className="p-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all duration-200 hover:shadow-sm"
+                              title="Edit EMR type"
                             >
                               <PencilIcon className="w-4 h-4" />
                             </button>
                             <button
                               onClick={e => { e.stopPropagation(); setShowDeleteModal(true); setEmrTypeToDelete(emrType); }}
-                              className="text-red-600 hover:text-red-900 p-1"
+                              className="p-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all duration-200 hover:shadow-sm"
+                              title="Delete EMR type"
                             >
                               <TrashIcon className="w-4 h-4" />
                             </button>
@@ -619,102 +648,141 @@ const EMRTypes = () => {
         <div className="w-full">
           <div className="flex justify-between items-center mb-6">
             <div>
-              <h3 className="text-lg font-semibold text-slate-700 mb-2">EMR Type Fields</h3>
-              <p className="text-slate-600">Manage the fields that will be captured for EMR types.</p>
+              <h3 className="text-3xl font-bold text-slate-800 mb-2">EMR Type Fields</h3>
+              <p className="text-slate-600 text-lg">Manage the fields that will be captured for EMR types.</p>
             </div>
             <button
               onClick={openAddFieldModal}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 font-semibold"
             >
-              <PlusIcon className="w-4 h-4" />
+              <PlusIcon className="w-5 h-5" />
               Add Field
             </button>
           </div>
           
           {fieldsError && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm shadow-sm">
               {fieldsError}
             </div>
           )}
 
           {loadingFields ? (
-            <div className="text-center py-8 text-slate-500">Loading fields...</div>
+            <div className="text-center py-12 text-slate-500">
+              <div className="flex items-center justify-center gap-3">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+                <span className="text-lg">Loading fields...</span>
+              </div>
+            </div>
           ) : (
-            <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200">
-                  <thead className="bg-slate-50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+            <div className="bg-gradient-to-br from-blue-50 via-white to-indigo-50 rounded-xl shadow-lg p-6 border border-slate-200">
+              <div className="rounded-xl">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-gradient-to-r from-blue-50 to-indigo-50 text-slate-700 border-b border-slate-200">
+                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/5">
                         Name
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/8">
                         Type
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/8">
                         Analyzable
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/4">
                         API Name
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/8">
                         Created
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/8">
                         Updated
                       </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">
+                      <th className="px-4 py-4 text-right font-semibold text-slate-800 w-20">
                         Actions
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-slate-200">
+                  <tbody>
                     {emrFields.length === 0 ? (
                       <tr>
-                        <td colSpan="7" className="px-6 py-8 text-center text-slate-500">
-                          No fields found. Add your first field to get started.
+                        <td colSpan="7" className="px-6 py-12 text-center text-slate-500">
+                          <div className="flex flex-col items-center gap-3">
+                            <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center">
+                              <DocumentIcon className="w-8 h-8 text-slate-400" />
+                            </div>
+                            <div>
+                              <p className="text-lg font-medium text-slate-900 mb-1">No fields found</p>
+                              <p className="text-slate-600">Add your first field to get started.</p>
+                            </div>
+                          </div>
                         </td>
                       </tr>
                     ) : (
-                      emrFields.map((field) => (
-                        <tr key={field.id} className="hover:bg-slate-50">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">
-                            {field.name}
+                      emrFields.map((field, idx) => (
+                        <tr
+                          key={field.id}
+                          className={`border-b border-slate-100 transition-all duration-200 ${
+                            idx % 2 === 0 ? "bg-white" : "bg-slate-50"
+                          } hover:bg-blue-50 hover:shadow-sm cursor-pointer`}
+                        >
+                          <td className="px-4 py-4 font-medium text-slate-900">
+                            <div className="flex items-center gap-2">
+                              <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white text-xs font-semibold flex-shrink-0">
+                                {field.name ? field.name[0].toUpperCase() : "F"}
+                              </div>
+                              <span className="font-semibold truncate">{field.name}</span>
+                            </div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                            <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                          <td className="px-4 py-4 text-slate-700">
+                            <span className={`px-2 py-1 rounded-full text-xs font-semibold shadow-sm ${
                               fieldTypes.find(t => t.value === field.type)?.color || 'bg-gray-100 text-gray-800'
                             }`}>
                               {field.type}
                             </span>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                            <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                          <td className="px-4 py-4 text-slate-700">
+                            <span className={`px-2 py-1 rounded-full text-xs font-semibold shadow-sm ${
                               analyzableOptions.find(o => o.value === field.analyzable)?.color || 'bg-gray-100 text-gray-800'
                             }`}>
                               {analyzableOptions.find(o => o.value === field.analyzable)?.label || field.analyzable}
                             </span>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                            {field.api_name || "—"}
+                          <td className="px-4 py-4 text-slate-700">
+                            <span className="font-mono text-sm bg-slate-100 px-2 py-1 rounded text-slate-600 truncate block">
+                              {field.api_name || "—"}
+                            </span>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
-                            {field.created_at ? new Date(field.created_at).toLocaleDateString() : "—"}
+                          <td className="px-4 py-4 text-slate-500">
+                            <div className="text-sm truncate">
+                              {field.created_at ? new Date(field.created_at).toLocaleDateString("en-US", {
+                                year: "numeric",
+                                month: "short",
+                                day: "numeric",
+                              }) : "—"}
+                            </div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
-                            {field.updated_at ? new Date(field.updated_at).toLocaleDateString() : "—"}
+                          <td className="px-4 py-4 text-slate-500">
+                            <div className="text-sm truncate">
+                              {field.updated_at ? new Date(field.updated_at).toLocaleDateString("en-US", {
+                                year: "numeric",
+                                month: "short",
+                                day: "numeric",
+                              }) : "—"}
+                            </div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                            <div className="flex justify-end gap-2">
+                          <td className="px-4 py-4 text-right">
+                            <div className="flex justify-end gap-0.5">
                               <button
                                 onClick={() => openEditFieldModal(field)}
-                                className="text-blue-600 hover:text-blue-900 p-1"
+                                className="p-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all duration-200 hover:shadow-sm"
+                                title="Edit field"
                               >
                                 <PencilIcon className="w-4 h-4" />
                               </button>
                               <button
-                                onClick={() => openDeleteFieldModal(field)}
-                                className="text-red-600 hover:text-red-900 p-1"
+                                disabled
+                                className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all duration-200 cursor-not-allowed opacity-50"
+                                title="Delete functionality disabled"
                               >
                                 <TrashIcon className="w-4 h-4" />
                               </button>
@@ -1044,9 +1112,24 @@ const EMRTypes = () => {
                   </select>
                 </div>
               </div>
+              {fieldFormSuccess && (
+                <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-xl text-green-700 text-sm shadow-sm">
+                  <div className="flex items-center gap-2">
+                    <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span className="font-medium">{fieldFormSuccess}</span>
+                  </div>
+                </div>
+              )}
               {fieldFormError && (
-                <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-                  {fieldFormError}
+                <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm shadow-sm">
+                  <div className="flex items-center gap-2">
+                    <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                    <span className="font-medium">{fieldFormError}</span>
+                  </div>
                 </div>
               )}
               <div className="flex gap-3 mt-6">
@@ -1133,9 +1216,24 @@ const EMRTypes = () => {
                   </select>
                 </div>
               </div>
+              {fieldFormSuccess && (
+                <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-xl text-green-700 text-sm shadow-sm">
+                  <div className="flex items-center gap-2">
+                    <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span className="font-medium">{fieldFormSuccess}</span>
+                  </div>
+                </div>
+              )}
               {fieldFormError && (
-                <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-                  {fieldFormError}
+                <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm shadow-sm">
+                  <div className="flex items-center gap-2">
+                    <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                    <span className="font-medium">{fieldFormError}</span>
+                  </div>
                 </div>
               )}
               <div className="flex gap-3 mt-6">

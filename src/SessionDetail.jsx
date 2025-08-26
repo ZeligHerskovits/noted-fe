@@ -15,6 +15,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { environment } from './environment';
 import { getToken } from './App';
+import { getVisibleFieldsForEmrType, renderFieldValue, getFieldIcon, formatFieldName } from './utils';
 
 const SessionDetail = () => {
   const { sessionId } = useParams();
@@ -30,6 +31,27 @@ const SessionDetail = () => {
   const [generatingSessions, setGeneratingSessions] = useState(false);
   const [generatedData, setGeneratedData] = useState(null);
   const [generateError, setGenerateError] = useState('');
+
+  // Field display configuration
+  const [fieldDisplayConfig, setFieldDisplayConfig] = useState({});
+
+  // Load field display configuration from localStorage
+  useEffect(() => {
+    const savedConfig = localStorage.getItem('fieldDisplayConfig');
+    if (savedConfig) {
+      try {
+        const config = JSON.parse(savedConfig);
+        setFieldDisplayConfig(config);
+        console.log('=== SESSION DETAIL FIELD CONFIG LOADED ===');
+        console.log('Loaded config:', config);
+        console.log('Session emr_name:', session?.emr_name);
+        console.log('Visible fields for this session:', getVisibleFieldsForEmrType(session?.emr_name || 'Unknown', config));
+        console.log('==========================================');
+      } catch (error) {
+        console.error('Error parsing field display config:', error);
+      }
+    }
+  }, [session]);
 
   // Fetch session details
   useEffect(() => {
@@ -256,48 +278,42 @@ const SessionDetail = () => {
                   </h2>
                   <p className="text-slate-500 text-lg mb-6">Session Information</p>
                   
-                  {/* Single Session Information Box */}
+                  {/* Dynamic Session Information Box */}
                   <div className="bg-white/70 backdrop-blur-sm rounded-lg p-6 border border-slate-100">
                     <h3 className="text-xl font-semibold text-slate-800 mb-4 flex items-center gap-3">
                       <ClipboardDocumentIcon className="w-8 h-8 text-black" />
                       Session Information
                     </h3>
                     <div className="space-y-4">
-                      {/* Type Field */}
-                      <div className="flex items-center gap-4">
-                        <DocumentTextIcon className="w-6 h-6 text-black" />
-                        <div>
-                          <p className="text-sm font-bold text-slate-900">Type</p>
-                          <p className="text-slate-500 font-normal">{session.emr_name || ''}</p>
-                        </div>
-                      </div>
-                      
-                      {/* Client Field */}
-                      <div className="flex items-center gap-4">
-                        <UserIcon className="w-6 h-6 text-black" />
-                        <div>
-                          <p className="text-sm font-bold text-slate-900">Client</p>
-                          <p className="text-slate-500 font-normal">{session.client_id_name || ''}</p>
-                        </div>
-                      </div>
-                      
-                      {/* Instructions Field */}
-                      <div className="flex items-start gap-4">
-                        <DocumentTextIcon className="w-6 h-6 text-black mt-1" />
-                        <div>
-                          <p className="text-sm font-bold text-slate-900">Instructions</p>
-                          <p className="text-slate-500 font-normal whitespace-pre-wrap">{session.manual_instructions || ''}</p>
-                        </div>
-                      </div>
-                      
-                      {/* Created At Field */}
-                      <div className="flex items-center gap-4">
-                        <CalendarIcon className="w-6 h-6 text-black" />
-                        <div>
-                          <p className="text-sm font-bold text-slate-900">Created At</p>
-                          <p className="text-slate-500 font-normal">{formatDate(session.created_at)}</p>
-                        </div>
-                      </div>
+                      {getVisibleFieldsForEmrType(session.emr_name || 'Unknown', fieldDisplayConfig).map((fieldName) => {
+                        const fieldValue = renderFieldValue(session, fieldName, formatDate);
+                        const iconName = getFieldIcon(fieldName);
+                        
+                        // Get the appropriate icon component
+                        let IconComponent = DocumentTextIcon; // default
+                        switch (iconName) {
+                          case 'UserIcon':
+                            IconComponent = UserIcon;
+                            break;
+                          case 'CalendarIcon':
+                            IconComponent = CalendarIcon;
+                            break;
+                          case 'DocumentTextIcon':
+                          default:
+                            IconComponent = DocumentTextIcon;
+                            break;
+                        }
+                        
+                        return (
+                          <div key={fieldName} className="flex items-start gap-4">
+                            <IconComponent className="w-6 h-6 text-black mt-1" />
+                            <div>
+                              <p className="text-sm font-bold text-slate-900">{formatFieldName(fieldName)}</p>
+                              <p className="text-slate-500 font-normal whitespace-pre-wrap">{fieldValue}</p>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>

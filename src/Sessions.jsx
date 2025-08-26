@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { environment } from './environment';
-import { PlusIcon, PencilIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { PlusIcon, PencilIcon, TrashIcon, XMarkIcon, ChevronRightIcon, ChevronLeftIcon, ChevronUpIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
+import { renderFieldValue, formatFieldName } from './utils';
 
 // TEST LOG - If you see this, the file is loading
 console.log('=== SESSIONS.JSX FILE LOADED ===');
@@ -94,6 +95,14 @@ const Sessions = () => {
   // Tab management
   const [activeTab, setActiveTab] = useState('');
   const [sessionTabs, setSessionTabs] = useState([]);
+
+  // Fields to Display feature state
+  const [showFieldsModal, setShowFieldsModal] = useState(false);
+  const [availableFields, setAvailableFields] = useState([]);
+  const [visibleFields, setVisibleFields] = useState([]);
+  const [selectedAvailableField, setSelectedAvailableField] = useState(null);
+  const [selectedVisibleField, setSelectedVisibleField] = useState(null);
+  const [fieldDisplayConfig, setFieldDisplayConfig] = useState({});
 
   // Fetch Sessions
   const fetchSessions = async () => {
@@ -224,6 +233,18 @@ const Sessions = () => {
       setLoadingResults(false);
     }
   };
+
+  useEffect(() => {
+    // Load field display configuration from localStorage
+    const savedConfig = localStorage.getItem('fieldDisplayConfig');
+    if (savedConfig) {
+      try {
+        setFieldDisplayConfig(JSON.parse(savedConfig));
+      } catch (error) {
+        console.error('Error parsing field display config:', error);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     // Fetch all data on component mount
@@ -380,19 +401,34 @@ const Sessions = () => {
         console.log(`Field "${fieldName}" not found in session data with any variation`);
       }
       
-      editFormData[fieldName] = foundValue || '';
-    });
-    
-    // Also add any additional fields that exist in the session but might not be in emrTypeResults
-    Object.keys(session).forEach(key => {
-      // Skip internal fields, fields we handle separately, and manual_instructions
-      if (!['id', 'emr_type_id', 'client_id', 'user_id', 'emr_name', 'client_id_name', 'created_at', 'updated_at', 'session_response', 'manual_instructions'].includes(key)) {
-        // Only add if not already added from availableFields
-        if (!availableFields.includes(key)) {
-          editFormData[key] = session[key] || '';
-        }
+      // Get field type to set appropriate default value
+      const fieldType = emrTypeResults.find(result => 
+        result.emr_type_id === session.emr_type_id && 
+        result.status === "confirmed" && 
+        result.key === fieldName
+      )?.type || 'text';
+      
+      // Set appropriate default value based on field type
+      switch(fieldType) {
+        case 'date':
+          editFormData[fieldName] = foundValue || null;  // null for empty date
+          break;
+        case 'datetime':
+          editFormData[fieldName] = foundValue || null;  // null for empty datetime
+          break;
+        case 'boolean':
+          editFormData[fieldName] = foundValue !== null && foundValue !== undefined ? foundValue : false;  // false for empty boolean
+          break;
+        case 'text':
+        case 'textarea':
+        default:
+          editFormData[fieldName] = foundValue || '';  // empty string for empty text
+          break;
       }
     });
+    
+    // Only use fields from emrTypeResults to avoid duplicate field names
+    // (UI display names vs API names)
     
     console.log('Edit form data being set:', editFormData);
     console.log('All fields in edit form:', Object.keys(editFormData));
@@ -423,15 +459,57 @@ const Sessions = () => {
       // Add manual_instructions field (common for all types)
       updateData.manual_instructions = editForm.instructions || '';
       
-      // Add all dynamic fields from the edit form - only send UI field names
+      // Get field types from emrTypeResults
+      const fieldTypes = {};
+      if (emrTypeResults && Array.isArray(emrTypeResults)) {
+        const confirmedFields = emrTypeResults.filter(result => 
+          result.emr_type_id === editingSession.emr_type_id && result.status === "confirmed"
+        );
+        confirmedFields.forEach(field => {
+          fieldTypes[field.key] = field.type;
+        });
+      }
+      
+      // Add all dynamic fields from the edit form with proper type handling
+      // Only send the original field names from emrTypeResults (UI display names)
       Object.keys(editForm).forEach(fieldName => {
         // Skip instructions field as it's handled separately above
         if (fieldName === 'instructions') return;
         
-        // Only send UI field names (with spaces, not underscores)
-        // This ensures we don't send both converted and original field names
-        if (fieldName.includes(' ')) {
-          updateData[fieldName] = editForm[fieldName] || '';
+        const fieldType = fieldTypes[fieldName] || 'text';
+        const fieldValue = editForm[fieldName];
+        
+        // Handle different field types according to backend requirements
+        switch(fieldType) {
+          case 'text':
+            updateData[fieldName] = fieldValue || '';  // Empty string for empty text
+            break;
+          case 'date':
+            if (fieldValue) {
+              // Convert date string to ISO date format (YYYY-MM-DD)
+              const date = new Date(fieldValue);
+              updateData[fieldName] = date.toISOString().split('T')[0];
+            } else {
+              updateData[fieldName] = null;  // null for empty date
+            }
+            break;
+          case 'datetime':
+            if (fieldValue) {
+              // Convert datetime-local string to timestamp without timezone
+              const date = new Date(fieldValue);
+              updateData[fieldName] = date.toISOString().replace('Z', '');
+            } else {
+              updateData[fieldName] = null;  // null for empty date
+            }
+            break;
+          case 'boolean':
+            updateData[fieldName] = fieldValue ? 'true' : 'false';  // true/false for boolean
+            break;
+          case 'textarea':
+            updateData[fieldName] = fieldValue || '';  // Empty string for empty textarea
+            break;
+          default:
+            updateData[fieldName] = fieldValue || '';
         }
       });
 
@@ -601,23 +679,51 @@ const Sessions = () => {
       console.log('sessionData.manual_instructions after assignment:', sessionData.manual_instructions);
       console.log('========================');
 
-      // Add dynamic fields based on EMR type results
+      // Add dynamic fields based on EMR type results with proper type handling
+      // Only send the original field names from emrTypeResults (UI display names)
       const dynamicFields = getDynamicFields();
       if (dynamicFields.length > 0) {
         dynamicFields.forEach(fieldName => {
           // Always send the field, even if empty
           if (sessionForm[fieldName] !== undefined) {
-            // Handle boolean fields properly
-            if (fieldName === 'is_no_show' || fieldName === 'delivered_off_site') {
-              // Convert string values to boolean
-              if (typeof sessionForm[fieldName] === 'string') {
-                sessionData[fieldName] = sessionForm[fieldName].toLowerCase() === 'true';
-              } else {
-                sessionData[fieldName] = Boolean(sessionForm[fieldName]);
-              }
-            } else {
-              // Treat other fields as text
-              sessionData[fieldName] = sessionForm[fieldName] || '';
+            // Get field type from emrTypeResults
+            const fieldType = emrTypeResults.find(result => 
+              result.emr_type_id === selectedType && 
+              result.status === "confirmed" && 
+              result.key === fieldName
+            )?.type || 'text';
+            
+            // Handle different field types according to backend requirements
+            switch(fieldType) {
+              case 'text':
+                sessionData[fieldName] = sessionForm[fieldName] || '';  // Empty string for empty text
+                break;
+              case 'date':
+                if (sessionForm[fieldName]) {
+                  // Convert date string to ISO date format (YYYY-MM-DD)
+                  const date = new Date(sessionForm[fieldName]);
+                  sessionData[fieldName] = date.toISOString().split('T')[0];
+                } else {
+                  sessionData[fieldName] = null;  // null for empty date
+                }
+                break;
+              case 'datetime':
+                if (sessionForm[fieldName]) {
+                  // Convert datetime-local string to timestamp without timezone
+                  const date = new Date(sessionForm[fieldName]);
+                  sessionData[fieldName] = date.toISOString().replace('Z', '');
+                } else {
+                  sessionData[fieldName] = null;  // null for empty date
+                }
+                break;
+              case 'boolean':
+                sessionData[fieldName] = sessionForm[fieldName] ? 'true' : 'false';  // true/false for boolean
+                break;
+              case 'textarea':
+                sessionData[fieldName] = sessionForm[fieldName] || '';  // Empty string for empty textarea
+                break;
+              default:
+                sessionData[fieldName] = sessionForm[fieldName] || '';
             }
           }
         });
@@ -806,6 +912,68 @@ const Sessions = () => {
     return fallback;
   };
 
+  // Helper function to render field based on type
+  const renderFieldByType = (fieldName, fieldValue, fieldType, onChangeHandler = null) => {
+    // Use provided onChangeHandler or default to setEditForm
+    const handleChange = onChangeHandler || ((e) => setEditForm(prev => ({ ...prev, [fieldName]: e.target.value })));
+    const handleCheckboxChange = onChangeHandler || ((e) => setEditForm(prev => ({ ...prev, [fieldName]: e.target.checked })));
+    
+    switch(fieldType) {
+      case 'date':
+        return (
+          <input
+            type="date"
+            value={fieldValue || ''}
+            onChange={handleChange}
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          />
+        );
+      case 'datetime':
+        return (
+          <input
+            type="datetime-local"
+            value={fieldValue || ''}
+            onChange={handleChange}
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          />
+        );
+      case 'boolean':
+        const booleanValue = typeof fieldValue === 'string' 
+          ? fieldValue.toLowerCase() === 'true'
+          : Boolean(fieldValue);
+        return (
+          <input
+            type="checkbox"
+            id={`field_${fieldName}`}
+            checked={booleanValue}
+            onChange={handleCheckboxChange}
+            className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+          />
+        );
+      case 'textarea':
+        return (
+          <textarea
+            value={fieldValue || ''}
+            onChange={handleChange}
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            rows="2"
+            placeholder={`Enter ${fieldName.toLowerCase()}`}
+          />
+        );
+      case 'text':
+      default:
+        return (
+          <input
+            type="text"
+            value={fieldValue || ''}
+            onChange={handleChange}
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            placeholder={`Enter ${fieldName.toLowerCase()}`}
+          />
+        );
+    }
+  };
+
   // Format date helper function
   const formatDate = (dateString) => {
     if (!dateString) return '';
@@ -871,6 +1039,125 @@ const Sessions = () => {
       .split(' ')
       .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
       .join(' ');
+  };
+
+  // Fields to Display functionality
+  const openFieldsModal = () => {
+    if (!activeTab) return;
+    
+    // Get the EMR type ID for the active tab
+    const activeEmrType = emrTypes.find(type => type.name === activeTab);
+    if (!activeEmrType) {
+      console.warn('EMR type not found for active tab:', activeTab);
+      return;
+    }
+    
+    // Get all available fields for this EMR type
+    const allFields = [];
+    if (emrTypeResults && Array.isArray(emrTypeResults)) {
+      const confirmedFields = emrTypeResults.filter(result => 
+        result.emr_type_id === activeEmrType.id && result.status === "confirmed"
+      );
+      allFields.push(...confirmedFields.map(result => result.key));
+    }
+    
+    // Add common fields that are always available
+    const commonFields = ['Type', 'Client', 'Instructions', 'Created At'];
+    allFields.push(...commonFields);
+    
+    // Get current visible fields from config or use defaults
+    const currentConfig = fieldDisplayConfig[activeTab] || ['Type', 'Client', 'Instructions', 'Created At'];
+    
+    // Set available fields (all fields minus visible fields)
+    const available = allFields.filter(field => !currentConfig.includes(field));
+    
+    console.log('=== FIELDS MODAL DEBUG ===');
+    console.log('Active tab:', activeTab);
+    console.log('Active EMR type:', activeEmrType);
+    console.log('All fields:', allFields);
+    console.log('Current config:', currentConfig);
+    console.log('Available fields:', available);
+    console.log('========================');
+    
+    setAvailableFields(available);
+    setVisibleFields(currentConfig);
+    setSelectedAvailableField(null);
+    setSelectedVisibleField(null);
+    setShowFieldsModal(true);
+  };
+
+  const moveFieldToVisible = () => {
+    if (!selectedAvailableField) return;
+    
+    setVisibleFields(prev => [...prev, selectedAvailableField]);
+    setAvailableFields(prev => prev.filter(field => field !== selectedAvailableField));
+    setSelectedAvailableField(null);
+  };
+
+  const moveFieldToAvailable = () => {
+    if (!selectedVisibleField) return;
+    
+    setAvailableFields(prev => [...prev, selectedVisibleField]);
+    setVisibleFields(prev => prev.filter(field => field !== selectedVisibleField));
+    setSelectedVisibleField(null);
+  };
+
+  const moveFieldUp = () => {
+    if (!selectedVisibleField) return;
+    
+    const currentIndex = visibleFields.indexOf(selectedVisibleField);
+    if (currentIndex <= 0) return;
+    
+    const newVisibleFields = [...visibleFields];
+    [newVisibleFields[currentIndex], newVisibleFields[currentIndex - 1]] = 
+    [newVisibleFields[currentIndex - 1], newVisibleFields[currentIndex]];
+    
+    setVisibleFields(newVisibleFields);
+  };
+
+  const moveFieldDown = () => {
+    if (!selectedVisibleField) return;
+    
+    const currentIndex = visibleFields.indexOf(selectedVisibleField);
+    if (currentIndex >= visibleFields.length - 1) return;
+    
+    const newVisibleFields = [...visibleFields];
+    [newVisibleFields[currentIndex], newVisibleFields[currentIndex + 1]] = 
+    [newVisibleFields[currentIndex + 1], newVisibleFields[currentIndex]];
+    
+    setVisibleFields(newVisibleFields);
+  };
+
+  const saveFieldDisplayConfig = () => {
+    const newConfig = {
+      ...fieldDisplayConfig,
+      [activeTab]: visibleFields
+    };
+    setFieldDisplayConfig(newConfig);
+    
+    // Save to localStorage
+    localStorage.setItem('fieldDisplayConfig', JSON.stringify(newConfig));
+    
+    setShowFieldsModal(false);
+  };
+
+  const getVisibleFieldsForCurrentTab = () => {
+    return fieldDisplayConfig[activeTab] || ['Type', 'Client', 'Instructions', 'Created At'];
+  };
+
+  const renderFieldValueForTable = (session, fieldName) => {
+    const value = renderFieldValue(session, fieldName, formatDate);
+    
+    switch (fieldName) {
+      case 'Type':
+        return (
+          <span className="bg-indigo-100 text-indigo-800 px-2 py-1 rounded-md text-xs font-semibold">
+            {safeRender(value)}
+          </span>
+        );
+      default:
+        return safeRender(value);
+    }
   };
 
 
@@ -1029,20 +1316,26 @@ const Sessions = () => {
               {/* Dynamic Fields based on EMR Type Results */}
               {selectedType && getDynamicFields().length > 0 && (
                 <div className="space-y-4 border-t pt-4">
-                  {getDynamicFields().map((fieldName, index) => (
-                    <div key={index}>
-                      <label className="block text-sm font-medium text-slate-700 mb-2">
-                        {formatFieldName(fieldName)}
-                      </label>
-                      <input
-                        type="text"
-                        value={sessionForm[fieldName] || ''}
-                        onChange={(e) => handleFormChange(fieldName, e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        placeholder={`Enter ${formatFieldName(fieldName).toLowerCase()}`}
-                      />
-                    </div>
-                  ))}
+                  {getDynamicFields().map((fieldName, index) => {
+                    // Get field type from emrTypeResults
+                    const fieldType = emrTypeResults.find(result => 
+                      result.emr_type_id === selectedType && 
+                      result.status === "confirmed" && 
+                      result.key === fieldName
+                    )?.type || 'text';
+                    
+                    return (
+                      <div key={index}>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                          {formatFieldName(fieldName)}
+                        </label>
+                        {renderFieldByType(fieldName, sessionForm[fieldName], fieldType, (e) => {
+                          const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+                          handleFormChange(fieldName, value);
+                        })}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
@@ -1131,9 +1424,17 @@ const Sessions = () => {
               <div>
                 <div className="flex items-center justify-between mb-6">
                   <h3 className="text-xl font-semibold text-slate-800">{activeTab} Sessions</h3>
-                  <span className="text-sm text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
-                    {getSessionsByType(activeTab).length} session{getSessionsByType(activeTab).length !== 1 ? 's' : ''}
-                  </span>
+                  <div className="flex items-center gap-4">
+                    <span className="text-sm text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
+                      {getSessionsByType(activeTab).length} session{getSessionsByType(activeTab).length !== 1 ? 's' : ''}
+                    </span>
+                    <button
+                      onClick={openFieldsModal}
+                      className="text-sm text-blue-600 hover:text-blue-800 hover:underline font-medium transition-colors"
+                    >
+                      Fields to Display
+                    </button>
+                  </div>
                 </div>
                 {getSessionsByType(activeTab).length === 0 ? (
                   <div className="text-center py-12">
@@ -1150,18 +1451,11 @@ const Sessions = () => {
                     <table className="min-w-full divide-y divide-slate-200">
                       <thead className="bg-gradient-to-r from-blue-50 to-indigo-50">
                         <tr>
-                          <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                            Type
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                            Client
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                            Instructions
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
-                            Created At
-                          </th>
+                          {getVisibleFieldsForCurrentTab().map((fieldName) => (
+                            <th key={fieldName} className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
+                              {fieldName}
+                            </th>
+                          ))}
                           <th className="px-6 py-3 text-left text-xs font-semibold text-blue-700 uppercase tracking-wider">
                             Actions
                           </th>
@@ -1174,20 +1468,11 @@ const Sessions = () => {
                             className={`hover:bg-blue-100 transition-colors duration-150 cursor-pointer ${index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}`}
                             onClick={() => handleViewSessionDetails(session)}
                           >
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                              <span className="bg-indigo-100 text-indigo-800 px-2 py-1 rounded-md text-xs font-semibold">
-                                {safeRender(session.emr_name)}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
-                              {safeRender(session.client_id_name)}
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                              {safeRender(session.manual_instructions)}
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                              {safeRender(formatDate(session.created_at))}
-                            </td>
+                            {getVisibleFieldsForCurrentTab().map((fieldName) => (
+                              <td key={fieldName} className="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
+                                {renderFieldValueForTable(session, fieldName)}
+                              </td>
+                            ))}
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
                           <div className="flex gap-2">
                                 <button 
@@ -1260,10 +1545,7 @@ const Sessions = () => {
               {/* Session Info */}
               <div className="bg-slate-50 rounded-lg p-4 mb-6">
                 <p className="text-sm font-medium text-slate-700 mb-2">Session Information:</p>
-                <div className="grid grid-cols-2 gap-4 text-sm text-slate-600">
-                  <div>
-                    <span className="font-medium">ID:</span> {editingSession?.id?.slice(0, 8)}...
-                  </div>
+                <div className="grid grid-cols-1 gap-3 text-sm text-slate-600">
                   <div>
                     <span className="font-medium">Type:</span> {editingSession?.emr_name}
                   </div>
@@ -1271,7 +1553,14 @@ const Sessions = () => {
                     <span className="font-medium">Client:</span> {editingSession?.client_id_name}
                   </div>
                   <div>
-                    <span className="font-medium">Created:</span> {editingSession?.created_at}
+                    <span className="font-medium">Created:</span> {editingSession?.created_at ? new Date(editingSession.created_at).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      hour12: true
+                    }) : '—'}
                   </div>
                 </div>
               </div>
@@ -1300,104 +1589,46 @@ const Sessions = () => {
                       console.log('Available fields for this EMR type in edit modal:', availableFields);
                       
                       return availableFields.map((fieldName) => {
-                      
-                      // Handle boolean fields (like is_no_show, delivered_off_site)
-                      if (fieldName === 'is_no_show' || fieldName === 'delivered_off_site') {
-                        // Convert string values to boolean for checkbox
-                        const booleanValue = typeof editForm[fieldName] === 'string' 
-                          ? editForm[fieldName].toLowerCase() === 'true'
-                          : Boolean(editForm[fieldName]);
+                        // Get field type from emrTypeResults
+                        const fieldType = emrTypeResults.find(result => 
+                          result.emr_type_id === editingSession.emr_type_id && 
+                          result.status === "confirmed" && 
+                          result.key === fieldName
+                        )?.type || 'text';
                         
-                        return (
-                          <div key={fieldName} className="flex items-center gap-3">
-                            <input
-                              type="checkbox"
-                              id={`edit_${fieldName}`}
-                              checked={booleanValue}
-                              onChange={(e) => setEditForm(prev => ({ ...prev, [fieldName]: e.target.checked }))}
-                              className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                            />
-                            <label htmlFor={`edit_${fieldName}`} className="text-sm font-medium text-slate-700">
-                              {fieldName.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
-                            </label>
-                          </div>
-                        );
-                      }
-                      
-                      // Handle textarea fields (like no_show_action, service_facility_address)
-                      if (fieldName === 'no_show_action' || fieldName === 'service_facility_address') {
-                        return (
-                          <div key={fieldName}>
-                            <label className="block text-sm font-medium text-slate-700 mb-2">
-                              {fieldName.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
-                            </label>
-                            <textarea
-                              value={editForm[fieldName] || ''}
-                              onChange={(e) => setEditForm(prev => ({ ...prev, [fieldName]: e.target.value }))}
-                              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                              rows="2"
-                              placeholder={`Enter ${fieldName.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ').toLowerCase()}`}
-                            />
-                          </div>
-                        );
-                      }
-                      
-                      // Handle date fields (like appt_date)
-                      if (fieldName === 'appt_date') {
+                        // Handle client field specially - show client name instead of ID
+                        if (fieldName === 'client') {
+                          return (
+                            <div key={fieldName}>
+                              <label className="block text-sm font-medium text-slate-700 mb-2">
+                                Client
+                              </label>
+                              <input
+                                type="text"
+                                value={editingSession?.client_id_name || editForm[fieldName] || ''}
+                                onChange={(e) => setEditForm(prev => ({ ...prev, [fieldName]: e.target.value }))}
+                                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                placeholder="Enter client name"
+                              />
+                            </div>
+                          );
+                        }
+                        
+                        // Skip client_id and client id fields as they're handled by the client field above
+                        if (fieldName === 'client_id' || fieldName === 'client id') {
+                          return null;
+                        }
+                        
+                        // Use the renderFieldByType function for all other fields
                         return (
                           <div key={fieldName}>
                             <label className="block text-sm font-medium text-slate-700 mb-2">
-                              {fieldName.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
+                              {fieldName.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
                             </label>
-                            <input
-                              type="datetime-local"
-                              value={editForm[fieldName] || ''}
-                              onChange={(e) => setEditForm(prev => ({ ...prev, [fieldName]: e.target.value }))}
-                              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                            />
+                            {renderFieldByType(fieldName, editForm[fieldName], fieldType)}
                           </div>
                         );
-                      }
-                      
-                      // Handle client field specially - show client name instead of ID
-                      if (fieldName === 'client') {
-                        return (
-                          <div key={fieldName}>
-                            <label className="block text-sm font-medium text-slate-700 mb-2">
-                              Client
-                            </label>
-                            <input
-                              type="text"
-                              value={editingSession?.client_id_name || editForm[fieldName] || ''}
-                              onChange={(e) => setEditForm(prev => ({ ...prev, [fieldName]: e.target.value }))}
-                              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                              placeholder="Enter client name"
-                            />
-                          </div>
-                        );
-                      }
-                      
-                      // Skip client_id and client id fields as they're handled by the client field above
-                      if (fieldName === 'client_id' || fieldName === 'client id') {
-                        return null;
-                      }
-                      
-                      // Handle all other fields as regular text inputs
-                      return (
-                        <div key={fieldName}>
-                          <label className="block text-sm font-medium text-slate-700 mb-2">
-                            {fieldName.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
-                          </label>
-                          <input
-                            type="text"
-                            value={editForm[fieldName] || ''}
-                            onChange={(e) => setEditForm(prev => ({ ...prev, [fieldName]: e.target.value }))}
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                            placeholder={`Enter ${fieldName.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ').toLowerCase()}`}
-                          />
-                        </div>
-                      );
-                    });
+                      });
                     })()}
                   </div>
                 )}
@@ -1537,6 +1768,149 @@ const Sessions = () => {
                 ) : (
                   'Delete Session'
                 )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fields to Display Modal */}
+      {showFieldsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl mx-4 overflow-hidden">
+            {/* Header */}
+            <div className="bg-blue-50 px-6 py-4 border-b border-blue-200">
+              <div className="flex justify-between items-center">
+                <h3 className="text-lg font-medium text-blue-800">Select Fields to Display</h3>
+                <button
+                  onClick={() => setShowFieldsModal(false)}
+                  className="text-blue-400 hover:text-blue-600 bg-white rounded-full p-1"
+                >
+                  <XMarkIcon className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Content */}
+            <div className="p-6">
+              <div className="grid grid-cols-3 gap-0">
+                {/* Available Fields */}
+                <div className="space-y-2">
+                  <h4 className="text-sm font-medium text-slate-700">Available Fields</h4>
+                  <div className="border border-slate-200 rounded-lg h-64 overflow-y-auto">
+                    {availableFields.map((field) => (
+                      <div
+                        key={field}
+                        onClick={() => setSelectedAvailableField(field)}
+                        className={`p-3 cursor-pointer border-b border-slate-100 last:border-b-0 hover:bg-slate-50 transition-colors ${
+                          selectedAvailableField === field ? 'bg-blue-50 border-blue-200' : ''
+                        }`}
+                      >
+                        <span className="text-sm text-slate-700">{formatFieldName(field)}</span>
+                      </div>
+                    ))}
+                    {availableFields.length === 0 && (
+                      <div className="p-3 text-sm text-slate-500 text-center">
+                        No available fields
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Movement Controls */}
+                <div className="flex flex-col justify-center items-center">
+                  <button
+                    onClick={moveFieldToVisible}
+                    disabled={!selectedAvailableField}
+                    className={`p-1.5 rounded-t transition-colors border-b-0 ${
+                      selectedAvailableField
+                        ? 'bg-blue-600 text-white hover:bg-blue-700'
+                        : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                    }`}
+                  >
+                    <ChevronRightIcon className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={moveFieldToAvailable}
+                    disabled={!selectedVisibleField}
+                    className={`p-1.5 rounded-b transition-colors border-t-0 ${
+                      selectedVisibleField
+                        ? 'bg-blue-600 text-white hover:bg-blue-700'
+                        : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                    }`}
+                  >
+                    <ChevronLeftIcon className="w-4 h-4" />
+                  </button>
+                </div>
+
+                                {/* Visible Fields */}
+                <div className="space-y-2">
+                  <h4 className="text-sm font-medium text-slate-700">Visible Fields</h4>
+                  <div className="flex items-start gap-2">
+                    <div className="border border-slate-200 rounded-lg h-64 overflow-y-auto flex-1">
+                      {visibleFields.map((field) => (
+                        <div
+                          key={field}
+                          onClick={() => setSelectedVisibleField(field)}
+                          className={`p-3 cursor-pointer border-b border-slate-100 last:border-b-0 hover:bg-slate-50 transition-colors ${
+                            selectedVisibleField === field ? 'bg-blue-50 border-blue-200' : ''
+                          }`}
+                        >
+                          <span className="text-sm text-slate-700">{field}</span>
+                        </div>
+                      ))}
+                      {visibleFields.length === 0 && (
+                        <div className="p-3 text-sm text-slate-500 text-center">
+                          No visible fields
+                        </div>
+                      )}
+                    </div>
+                    
+                    {/* Reorder Controls - Positioned outside on the right side */}
+                    <div className="flex flex-col justify-center items-center">
+                      <button
+                        onClick={moveFieldUp}
+                        disabled={!selectedVisibleField || visibleFields.indexOf(selectedVisibleField) <= 0}
+                        className={`p-1.5 rounded-t transition-colors border-b-0 ${
+                          selectedVisibleField && visibleFields.indexOf(selectedVisibleField) > 0
+                            ? 'bg-blue-600 text-white hover:bg-blue-700'
+                            : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                        }`}
+                        title="Move field up"
+                      >
+                        <ChevronUpIcon className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={moveFieldDown}
+                        disabled={!selectedVisibleField || visibleFields.indexOf(selectedVisibleField) >= visibleFields.length - 1}
+                        className={`p-1.5 rounded-b transition-colors border-t-0 ${
+                          selectedVisibleField && visibleFields.indexOf(selectedVisibleField) < visibleFields.length - 1
+                            ? 'bg-blue-600 text-white hover:bg-blue-700'
+                            : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                        }`}
+                        title="Move field down"
+                      >
+                        <ChevronDownIcon className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="bg-slate-50 px-6 py-4 flex gap-3 justify-end">
+              <button
+                onClick={() => setShowFieldsModal(false)}
+                className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveFieldDisplayConfig}
+                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+              >
+                Save
               </button>
             </div>
           </div>

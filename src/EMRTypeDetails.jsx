@@ -1209,7 +1209,6 @@ const EMRTypeDetails = () => {
             if (chunkResponse && chunkResponse.all_chunks) {
               try {
                 console.log("Grid chunks detected, calling API before navigation...");
-                // Add your API call here
                 const response = await fetch(`${environment.apiUrl}/emr-types/${id}/back-action`, {
                   method: "PUT",
                   headers: {
@@ -1226,6 +1225,112 @@ const EMRTypeDetails = () => {
                 console.log("API call error, but continuing with navigation:", error);
               }
             }
+            
+            // If analysis is in progress (progress bar is showing), call API before navigation
+            if (analyzeProgress && analyzeProgress.progress < 100) {
+              try {
+                console.log("Analysis in progress detected, calling API before navigation...");
+                const response = await fetch(`${environment.apiUrl}/emr-types/${id}/back-action`, {
+                  method: "PUT",
+                  headers: {
+                    Authorization: `Bearer ${getToken()}`,
+                  },
+                });
+                
+                if (response.ok) {
+                  console.log("Back action API call successful for in-progress analysis");
+                } else {
+                  console.log("Back action API call failed, but continuing with navigation");
+                }
+              } catch (error) {
+                console.log("Back action API call error, but continuing with navigation:", error);
+              }
+            }
+            
+            // If analysis is loading but progress hasn't started yet, also call API
+            if (analyzeLoading && (!analyzeProgress || analyzeProgress.progress === 0)) {
+              try {
+                console.log("Analysis loading detected, calling API before navigation...");
+                const response = await fetch(`${environment.apiUrl}/emr-types/${id}/back-action`, {
+                  method: "PUT",
+                  headers: {
+                    Authorization: `Bearer ${getToken()}`,
+                  },
+                });
+                
+                if (response.ok) {
+                  console.log("Back action API call successful for loading analysis");
+                } else {
+                  console.log("Back action API call failed, but continuing with navigation");
+                }
+              } catch (error) {
+                console.log("Back action API call error, but continuing with navigation:", error);
+              }
+            }
+            
+            // If analysis is complete but status is still "processing" (user hasn't confirmed results yet)
+            if (emrType.status === "processing" && (!analyzeProgress || analyzeProgress?.progress >= 100)) {
+              try {
+                console.log("Analysis complete but status still processing, calling API before navigation...");
+                const response = await fetch(`${environment.apiUrl}/emr-types/${id}/back-action`, {
+                  method: "PUT",
+                  headers: {
+                    Authorization: `Bearer ${getToken()}`,
+                  },
+                });
+                
+                if (response.ok) {
+                  console.log("Back action API call successful for completed but unconfirmed analysis");
+                } else {
+                  console.log("Back action API call failed, but continuing with navigation");
+                }
+              } catch (error) {
+                console.log("Back action API call error, but continuing with navigation:", error);
+              }
+            }
+            
+            // If generate response is in progress
+            if (loadingReport) {
+              try {
+                console.log("Generate response in progress, calling API before navigation...");
+                const response = await fetch(`${environment.apiUrl}/emr-types/${id}/back-action`, {
+                  method: "PUT",
+                  headers: {
+                    Authorization: `Bearer ${getToken()}`,
+                  },
+                });
+                
+                if (response.ok) {
+                  console.log("Back action API call successful for generate response");
+                } else {
+                  console.log("Back action API call failed, but continuing with navigation");
+                }
+              } catch (error) {
+                console.log("Back action API call error, but continuing with navigation:", error);
+              }
+            }
+            
+            // If finalize is in progress
+            if (finalizeLoading) {
+              try {
+                console.log("Finalize in progress, calling API before navigation...");
+                const response = await fetch(`${environment.apiUrl}/emr-types/${id}/back-action`, {
+                  method: "PUT",
+                  headers: {
+                    Authorization: `Bearer ${getToken()}`,
+                  },
+                });
+                
+                if (response.ok) {
+                  console.log("Back action API call successful for finalize");
+                } else {
+                  console.log("Back action API call failed, but continuing with navigation");
+                }
+              } catch (error) {
+                console.log("Back action API call error, but continuing with navigation:", error);
+              }
+            }
+            
             // Always navigate back
             navigate(-1);
           }}
@@ -1260,29 +1365,71 @@ const EMRTypeDetails = () => {
             
             {/* Analyze Button - Middle */}
             <button
-              className="px-4 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-semibold disabled:opacity-60"
+              className={`px-4 py-1.5 rounded-lg transition-colors text-sm font-semibold flex items-center gap-2 ${
+                analyzeLoading 
+                  ? "bg-blue-100 text-blue-700 border border-blue-300" 
+                  : "bg-blue-600 text-white hover:bg-blue-700"
+              }`}
               onClick={handleAnalyze}
               disabled={analyzeLoading}
             >
-              {analyzeLoading ? "Analyzing..." : "Analyze"}
+              {analyzeLoading ? (
+                <>
+                  <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Analyzing...
+                </>
+              ) : (
+                "Analyze"
+              )}
             </button>
             
             {/* Generate Response Button - Right */}
             <button
-              className="px-4 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-semibold disabled:opacity-60"
+              className={`px-4 py-1.5 rounded-lg transition-colors text-sm font-semibold flex items-center gap-2 ${
+                loadingReport 
+                  ? "bg-blue-100 text-blue-700 border border-blue-300" 
+                  : "bg-blue-600 text-white hover:bg-blue-700"
+              }`}
               onClick={handleGenerateResponse}
               disabled={loadingReport}
             >
-              {loadingReport ? "Generating..." : "Generate Response"}
+              {loadingReport ? (
+                <>
+                  <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Generating...
+                </>
+              ) : (
+                "Generate Response"
+              )}
             </button>
             
             {/* Finalized Button - New */}
             <button
-              className="px-4 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-semibold disabled:opacity-60"
+              className={`px-4 py-1.5 rounded-lg transition-colors text-sm font-semibold flex items-center gap-2 ${
+                finalizeLoading 
+                  ? "bg-blue-100 text-blue-700 border border-blue-300" 
+                  : "bg-blue-600 text-white hover:bg-blue-700"
+              }`}
               onClick={handleFinalize}
               disabled={finalizeLoading}
             >
-              {finalizeLoading ? "Finalizing..." : "Finalized"}
+              {finalizeLoading ? (
+                <>
+                  <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Finalizing...
+                </>
+              ) : (
+                "Finalized"
+              )}
             </button>
           </div>
           
