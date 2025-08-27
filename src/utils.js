@@ -40,6 +40,20 @@ export const renderFieldValue = (session, fieldName, formatDate) => {
       return session.manual_instructions || "";
     case "Created At":
       return formatDate ? formatDate(session.created_at) : session.created_at;
+    case "Client Id":
+    case "client_id":
+    case "client id":
+      // Special handling for client_id field - show client__id (custom data) instead of client_id (UUID)
+      if (
+        session.hasOwnProperty("client__id") &&
+        session.client__id !== null &&
+        session.client__id !== undefined &&
+        session.client__id !== ""
+      ) {
+        return session.client__id;
+      } else {
+        return ""; // Show empty if no custom data
+      }
     default:
       // For dynamic fields, try to find the value in session data
       // Try multiple variations of the field name

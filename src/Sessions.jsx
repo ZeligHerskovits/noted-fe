@@ -363,15 +363,38 @@ const Sessions = () => {
       
       // Find which variation exists in the session data
       let foundValue = null;
-      for (const variation of variations) {
-        console.log(`Checking variation "${variation}" for field "${fieldName}"`);
-        console.log(`session.hasOwnProperty("${variation}"):`, session.hasOwnProperty(variation));
-        console.log(`session["${variation}"]:`, session[variation]);
+      
+      // Special handling for client_id field - look for client__id (double underscore) instead
+      if (fieldName === 'client id' || fieldName === 'client_id') {
+        console.log('=== CLIENT_ID FIELD DEBUG ===');
+        console.log('session.hasOwnProperty("client__id"):', session.hasOwnProperty('client__id'));
+        console.log('session.client__id value:', session.client__id);
+        console.log('session.client__id type:', typeof session.client__id);
+        console.log('session.client_id (UUID):', session.client_id);
+        console.log('All session keys:', Object.keys(session));
         
-        if (session.hasOwnProperty(variation) && session[variation] !== null && session[variation] !== undefined) {
-          foundValue = session[variation];
-          console.log(`Found field "${fieldName}" as "${variation}" with value: "${foundValue}"`);
-          break;
+        if (session.hasOwnProperty('client__id') && session.client__id !== null && session.client__id !== undefined && session.client__id !== '') {
+          foundValue = session.client__id;
+          console.log(`Found client_id field as "client__id" with value: "${foundValue}"`);
+        } else {
+          // If client__id is empty/null/undefined, don't show anything (not the UUID)
+          foundValue = '';
+          console.log(`client__id field is empty, setting to empty string`);
+        }
+        console.log('Final foundValue for client_id:', foundValue);
+        console.log('=== END CLIENT_ID DEBUG ===');
+      } else {
+        // Normal field lookup for all other fields
+        for (const variation of variations) {
+          console.log(`Checking variation "${variation}" for field "${fieldName}"`);
+          console.log(`session.hasOwnProperty("${variation}"):`, session.hasOwnProperty(variation));
+          console.log(`session["${variation}"]:`, session[variation]);
+          
+          if (session.hasOwnProperty(variation) && session[variation] !== null && session[variation] !== undefined) {
+            foundValue = session[variation];
+            console.log(`Found field "${fieldName}" as "${variation}" with value: "${foundValue}"`);
+            break;
+          }
         }
       }
       
@@ -1419,9 +1442,15 @@ const Sessions = () => {
                     </span>
                     <button
                       onClick={openFieldsModal}
-                      className="text-sm text-blue-600 hover:text-blue-800 hover:underline font-medium transition-colors"
+                      className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-all duration-200 group relative"
+                      title="Fields to Display"
                     >
-                      Fields to Display
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                      </svg>
+                      <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-1 bg-slate-800 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
+                        Fields to Display
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -1682,10 +1711,27 @@ const Sessions = () => {
                           );
                         }
                         
-                        // Skip client_id and client id fields as they're handled by the client field above
-                        if (fieldName === 'client_id' || fieldName === 'client id') {
-                          return null;
+                        // Handle client_id field specially - ensure it shows custom data, not UUID
+                        if (fieldName === 'client id' || fieldName === 'client_id') {
+                          // Get the value from editForm (which should already be handled by our special logic)
+                          const fieldValue = editForm[fieldName] || '';
+                          return (
+                            <div key={fieldName}>
+                              <label className="block text-sm font-medium text-slate-700 mb-2">
+                                {fieldName.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
+                              </label>
+                              <input
+                                type="text"
+                                value={fieldValue}
+                                onChange={(e) => setEditForm(prev => ({ ...prev, [fieldName]: e.target.value }))}
+                                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                placeholder={`Enter ${fieldName.toLowerCase()}`}
+                              />
+                            </div>
+                          );
                         }
+                        
+
                         
                         // Use the renderFieldByType function for all other fields
                         return (
