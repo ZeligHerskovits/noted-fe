@@ -49,7 +49,8 @@ const EMRTypes = () => {
     name: "", 
     type: "text",
     analyzable: "for_analyzing",
-    api_name: ""
+    api_name: "",
+    dropdown_values: ""
   });
   const [fieldFormLoading, setFieldFormLoading] = useState(false);
   const [fieldFormError, setFieldFormError] = useState("");
@@ -62,7 +63,8 @@ const EMRTypes = () => {
     { value: "date", label: "Date", color: "bg-green-100 text-green-800" },
     { value: "datetime", label: "DateTime", color: "bg-indigo-100 text-indigo-800" },
     { value: "textarea", label: "Text Area", color: "bg-purple-100 text-purple-800" },
-    { value: "boolean", label: "Boolean", color: "bg-red-100 text-red-800" }
+    { value: "boolean", label: "Boolean", color: "bg-red-100 text-red-800" },
+    { value: "dropdown", label: "Dropdown", color: "bg-gradient-to-r from-blue-400 to-indigo-500 text-white font-medium" }
   ];
 
   const analyzableOptions = [
@@ -328,12 +330,12 @@ const EMRTypes = () => {
     setFormError("");
     setKeptFiles([]);
     setOriginalFiles([]);
-    setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "" });
+    setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "", dropdown_values: "" });
   };
 
   // Field management functions
   const openAddFieldModal = () => {
-    setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "" });
+    setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "", dropdown_values: "" });
     setFieldFormError("");
     setFieldFormSuccess("");
     setShowAddFieldModal(true);
@@ -345,7 +347,8 @@ const EMRTypes = () => {
       name: field.name, 
       type: field.type,
       analyzable: field.analyzable || "not_for_analyzing",
-      api_name: field.api_name || ""
+      api_name: field.api_name || "",
+      dropdown_values: field.dropdown_values || ""
     });
     setFieldFormError("");
     setFieldFormSuccess("");
@@ -363,9 +366,21 @@ const EMRTypes = () => {
     setFieldFormError("");
     setFieldFormSuccess("");
 
+    // Validate dropdown values if type is dropdown
+    if (fieldForm.type === "dropdown" && (!fieldForm.dropdown_values || !fieldForm.dropdown_values.trim())) {
+      setFieldFormError("Dropdown values are required when type is dropdown.");
+      setFieldFormLoading(false);
+      return;
+    }
+
     try {
       // Don't send api_name since it's system managed
       const { api_name, ...fieldDataToSend } = fieldForm;
+      
+      // Only include dropdown_values if type is dropdown
+      if (fieldForm.type !== "dropdown") {
+        delete fieldDataToSend.dropdown_values;
+      }
       
       const response = await fetch(`${environment.apiUrl}/emr-types-fields/`, {
         method: "POST",
@@ -382,7 +397,7 @@ const EMRTypes = () => {
         setFieldFormSuccess(data.message || "Field created successfully!");
         setTimeout(() => {
           setShowAddFieldModal(false);
-          setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "" });
+          setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "", dropdown_values: "" });
           setFieldFormSuccess("");
           fetchEmrFields();
         }, 1500);
@@ -402,9 +417,21 @@ const EMRTypes = () => {
     setFieldFormError("");
     setFieldFormSuccess("");
 
+    // Validate dropdown values if type is dropdown
+    if (fieldForm.type === "dropdown" && (!fieldForm.dropdown_values || !fieldForm.dropdown_values.trim())) {
+      setFieldFormError("Dropdown values are required when type is dropdown.");
+      setFieldFormLoading(false);
+      return;
+    }
+
     try {
       // Don't send api_name since it's system managed
       const { api_name, ...fieldDataToSend } = fieldForm;
+      
+      // Only include dropdown_values if type is dropdown
+      if (fieldForm.type !== "dropdown") {
+        delete fieldDataToSend.dropdown_values;
+      }
       
       const response = await fetch(`${environment.apiUrl}/emr-types-fields/${selectedField.id}`, {
         method: "PUT",
@@ -422,7 +449,7 @@ const EMRTypes = () => {
         setTimeout(() => {
           setShowEditFieldModal(false);
           setSelectedField(null);
-          setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "" });
+          setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "", dropdown_values: "" });
           setFieldFormSuccess("");
           fetchEmrFields();
         }, 1500);
@@ -1111,6 +1138,24 @@ const EMRTypes = () => {
                     ))}
                   </select>
                 </div>
+                {fieldForm.type === "dropdown" && (
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">
+                      Dropdown Values *
+                    </label>
+                    <textarea
+                      required
+                      value={fieldForm.dropdown_values}
+                      onChange={(e) => setFieldForm({ ...fieldForm, dropdown_values: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      placeholder="Yes&#10;No&#10;Cancel&#10;Maybe&#10;Pending"
+                      rows="8"
+                    />
+                    <p className="text-xs text-slate-500 mt-1">
+                      Enter each value on a new line. You can copy and paste multiple values at once from Excel, Word, or any text editor.
+                    </p>
+                  </div>
+                )}
               </div>
               {fieldFormSuccess && (
                 <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-xl text-green-700 text-sm shadow-sm">
@@ -1215,6 +1260,24 @@ const EMRTypes = () => {
                     ))}
                   </select>
                 </div>
+                {fieldForm.type === "dropdown" && (
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">
+                      Dropdown Values *
+                    </label>
+                    <textarea
+                      required
+                      value={fieldForm.dropdown_values}
+                      onChange={(e) => setFieldForm({ ...fieldForm, dropdown_values: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      placeholder="Yes&#10;No&#10;Cancel&#10;Maybe&#10;Pending"
+                      rows="8"
+                    />
+                    <p className="text-xs text-slate-500 mt-1">
+                      Enter each value on a new line. You can copy and paste multiple values at once from Excel, Word, or any text editor.
+                    </p>
+                  </div>
+                )}
               </div>
               {fieldFormSuccess && (
                 <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-xl text-green-700 text-sm shadow-sm">

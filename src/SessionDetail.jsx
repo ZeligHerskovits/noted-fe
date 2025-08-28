@@ -106,13 +106,15 @@ const SessionDetail = () => {
   const formatDate = (dateString) => {
     if (!dateString) return '';
     try {
-      return new Date(dateString).toLocaleDateString('en-US', {
+      const formattedDate = new Date(dateString).toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
         hour: '2-digit',
         minute: '2-digit'
       });
+      // Remove the word "at" from the formatted date string
+      return formattedDate.replace(' at ', ' ');
     } catch (error) {
       return dateString;
     }

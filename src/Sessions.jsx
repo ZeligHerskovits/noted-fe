@@ -71,6 +71,11 @@ const Sessions = () => {
   const [loadingEmrTypes, setLoadingEmrTypes] = useState(false);
   const [emrTypesError, setEmrTypesError] = useState('');
   
+  // EMR Fields from API (for dropdown values)
+  const [emrFields, setEmrFields] = useState([]);
+  const [loadingEmrFields, setLoadingEmrFields] = useState(false);
+  const [emrFieldsError, setEmrFieldsError] = useState('');
+  
   // Real clients from API
   const [clients, setClients] = useState([]);
   const [loadingClients, setLoadingClients] = useState(false);
@@ -80,6 +85,11 @@ const Sessions = () => {
   const [emrTypeResults, setEmrTypeResults] = useState([]);
   const [loadingResults, setLoadingResults] = useState(false);
   const [resultsError, setResultsError] = useState('');
+
+  // Manual Fields from API
+  const [manualFields, setManualFields] = useState([]);
+  const [loadingManualFields, setLoadingManualFields] = useState(false);
+  const [manualFieldsError, setManualFieldsError] = useState('');
 
   // Session form data
   const [sessionForm, setSessionForm] = useState({
@@ -187,6 +197,30 @@ const Sessions = () => {
     }
   };
 
+  // Fetch EMR Fields (for dropdown values)
+  const fetchEmrFields = async () => {
+    setLoadingEmrFields(true);
+    setEmrFieldsError('');
+    try {
+      const response = await fetch(`${environment.apiUrl}/emr-types-fields/`, {
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        console.log('EMR Fields fetched:', data);
+        setEmrFields(data);
+      } else {
+        setEmrFieldsError('Failed to fetch EMR fields');
+      }
+    } catch (err) {
+      setEmrFieldsError('Network error');
+    } finally {
+      setLoadingEmrFields(false);
+    }
+  };
+
   // Fetch Clients
   const fetchClients = async () => {
     setLoadingClients(true);
@@ -238,6 +272,51 @@ const Sessions = () => {
     }
   };
 
+  // Fetch Manual Fields
+  const fetchManualFields = async () => {
+    setLoadingManualFields(true);
+    setManualFieldsError('');
+    try {
+      const response = await fetch(`${environment.apiUrl}/manual-fields/`, {
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        console.log('Manual fields fetched:', data);
+        setManualFields(data);
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Failed to fetch manual fields:', response.status, errorData);
+        
+        // Enhanced error handling for manual fields fetch
+        let errorMessage = 'Failed to fetch manual fields';
+        
+        if (errorData.detail) {
+          if (typeof errorData.detail === 'string') {
+            errorMessage = errorData.detail;
+          } else if (Array.isArray(errorData.detail)) {
+            errorMessage = errorData.detail.map(err => err.msg || err.message || 'Validation error').join(', ');
+          } else if (typeof errorData.detail === 'object') {
+            errorMessage = errorData.detail.msg || errorData.detail.message || 'Validation error';
+          }
+        } else if (errorData.message) {
+          errorMessage = errorData.message;
+        } else if (errorData.error) {
+          errorMessage = errorData.error;
+        }
+        
+        setManualFieldsError(errorMessage);
+      }
+    } catch (err) {
+      console.error('Network error fetching manual fields:', err);
+      setManualFieldsError('Network error: ' + err.message);
+    } finally {
+      setLoadingManualFields(false);
+    }
+  };
+
   useEffect(() => {
     // Load field display configuration from localStorage
     const savedConfig = localStorage.getItem('fieldDisplayConfig');
@@ -254,8 +333,10 @@ const Sessions = () => {
     // Fetch all data on component mount
     fetchSessions();
     fetchEmrTypes();
+    fetchEmrFields();
     fetchClients();
     fetchEmrTypeResults();
+    fetchManualFields();
   }, []);
 
   // Auto-hide success message after 2 seconds
@@ -329,19 +410,14 @@ const Sessions = () => {
       instructions: session.manual_instructions || ''
     };
     
-    // Get all available fields for this EMR type from emrTypeResults
-    const availableFields = [];
-    if (emrTypeResults && Array.isArray(emrTypeResults)) {
-      const confirmedFields = emrTypeResults.filter(result => 
-        result.emr_type_id === session.emr_type_id && result.status === "confirmed"
-      );
-      availableFields.push(...confirmedFields.map(result => result.key));
-    }
+    // Get all available fields for this EMR type (dynamic + manual)
+    const availableFields = getAllFieldsForType(session.emr_type_id);
     
     console.log('Available fields for this EMR type:', availableFields);
     console.log('emrTypeResults for this EMR type:', emrTypeResults.filter(result => 
       result.emr_type_id === session.emr_type_id && result.status === "confirmed"
     ));
+    console.log('Manual fields for this EMR type:', getManualFieldsForType(session.emr_type_id));
     
     // Create a mapping of possible field name variations
     const fieldNameMapping = {};
@@ -475,14 +551,32 @@ const Sessions = () => {
       // Add manual_instructions field (common for all types)
       updateData.manual_instructions = editForm.instructions || '';
       
-      // Get field types from emrTypeResults
+      // Get field types from EMR field definitions first, then fallback to emrTypeResults or manual fields
       const fieldTypes = {};
+      if (emrFields && Array.isArray(emrFields)) {
+        // First try to get types from EMR field definitions
+        emrFields.forEach(field => {
+          fieldTypes[field.name] = field.type;
+        });
+      }
+      // Add manual field types
+      const typeManualFields = getManualFieldsForType(editingSession.emr_type_id);
+      if (typeManualFields && Array.isArray(typeManualFields)) {
+        typeManualFields.forEach(field => {
+          if (!fieldTypes[field.name]) { // Only set if not already set by EMR field definitions
+            fieldTypes[field.name] = field.type;
+          }
+        });
+      }
+      // Fallback to emrTypeResults for fields not found in EMR definitions or manual fields
       if (emrTypeResults && Array.isArray(emrTypeResults)) {
         const confirmedFields = emrTypeResults.filter(result => 
           result.emr_type_id === editingSession.emr_type_id && result.status === "confirmed"
         );
         confirmedFields.forEach(field => {
-          fieldTypes[field.key] = field.type;
+          if (!fieldTypes[field.key]) { // Only set if not already set by EMR field definitions or manual fields
+            fieldTypes[field.key] = field.type;
+          }
         });
       }
       
@@ -523,6 +617,9 @@ const Sessions = () => {
             break;
           case 'textarea':
             updateData[fieldName] = fieldValue || '';  // Empty string for empty textarea
+            break;
+          case 'dropdown':
+            updateData[fieldName] = fieldValue || '';  // Empty string for empty dropdown
             break;
           default:
             updateData[fieldName] = fieldValue || '';
@@ -588,19 +685,39 @@ const Sessions = () => {
         console.error('Error detail:', errorData.detail);
         console.error('Error detail type:', typeof errorData.detail);
         
-        // Expand the error detail to see the specific validation error
-        if (Array.isArray(errorData.detail)) {
-          console.error('Validation errors:');
-          errorData.detail.forEach((error, index) => {
-            console.error(`Error ${index + 1}:`, error);
-            console.error(`  Type: ${error.type}`);
-            console.error(`  Location: ${error.loc}`);
-            console.error(`  Message: ${error.msg}`);
-            console.error(`  Input: ${error.input}`);
-          });
+        // Enhanced error handling for different error types
+        let errorMessage = 'Failed to update session';
+        
+        if (errorData.detail) {
+          if (typeof errorData.detail === 'string') {
+            errorMessage = errorData.detail;
+          } else if (Array.isArray(errorData.detail)) {
+            // Handle validation errors array
+            console.error('Validation errors:');
+            errorData.detail.forEach((error, index) => {
+              console.error(`Error ${index + 1}:`, error);
+              console.error(`  Type: ${error.type}`);
+              console.error(`  Location: ${error.loc}`);
+              console.error(`  Message: ${error.msg}`);
+              console.error(`  Input: ${error.input}`);
+            });
+            errorMessage = errorData.detail.map(err => err.msg || err.message || 'Validation error').join(', ');
+          } else if (typeof errorData.detail === 'object') {
+            errorMessage = errorData.detail.msg || errorData.detail.message || 'Validation error';
+          }
+        } else if (errorData.message) {
+          errorMessage = errorData.message;
+        } else if (errorData.error) {
+          errorMessage = errorData.error;
         }
+        
+        // Special handling for field already exists error
+        if (errorMessage.includes("already exists") || errorMessage.includes("field with name")) {
+          errorMessage = `Field Error: ${errorMessage}`;
+        }
+        
         console.error('========================');
-        setEditError(typeof errorData.detail === 'string' ? errorData.detail : 'Failed to update session');
+        setEditError(errorMessage);
       }
     } catch (err) {
       console.error('Network error updating session:', err);
@@ -694,17 +811,36 @@ const Sessions = () => {
       console.log('sessionData.manual_instructions after assignment:', sessionData.manual_instructions);
       console.log('========================');
 
-      // Add dynamic fields based on EMR type results with proper type handling
-      // Send ALL confirmed fields even if they don't exist in sessionForm
-      const dynamicFields = getDynamicFields();
-      if (dynamicFields.length > 0) {
-        dynamicFields.forEach(fieldName => {
-          // Get field type from emrTypeResults
-          const fieldType = emrTypeResults.find(result => 
-            result.emr_type_id === selectedType && 
-            result.status === "confirmed" && 
-            result.key === fieldName
-          )?.type || 'text';
+      // Add all fields (dynamic + manual) based on EMR type with proper type handling
+      // Send ALL fields even if they don't exist in sessionForm
+      const allFields = getAllFieldsForType(selectedType);
+      if (allFields.length > 0) {
+        allFields.forEach(fieldName => {
+          // Get field type from EMR field definitions first, then fallback to manual fields or emrTypeResults
+          let fieldType = 'text';
+          
+          // First try to find in EMR field definitions
+          const emrField = emrFields.find(field => 
+            field.name.toLowerCase() === fieldName.toLowerCase()
+          );
+          if (emrField) {
+            fieldType = emrField.type;
+          } else {
+            // Try to find in manual fields
+            const manualField = getManualFieldsForType(selectedType).find(field => 
+              field.name.toLowerCase() === fieldName.toLowerCase()
+            );
+            if (manualField) {
+              fieldType = manualField.type;
+            } else {
+              // Fallback to emrTypeResults
+              fieldType = emrTypeResults.find(result => 
+                result.emr_type_id === selectedType && 
+                result.status === "confirmed" && 
+                result.key === fieldName
+              )?.type || 'text';
+            }
+          }
           
           // Always send the field, even if empty
           const fieldValue = sessionForm[fieldName];
@@ -737,6 +873,9 @@ const Sessions = () => {
               break;
             case 'textarea':
               sessionData[fieldName] = fieldValue || '';  // Empty string for empty textarea
+              break;
+            case 'dropdown':
+              sessionData[fieldName] = fieldValue || '';  // Empty string for empty dropdown
               break;
             default:
               sessionData[fieldName] = fieldValue || '';
@@ -847,7 +986,31 @@ const Sessions = () => {
         const errorData = await response.json().catch(() => ({}));
         console.log('Error response data:', errorData);
         console.log('====================');
-        setSessionError(errorData.detail || 'Failed to create session');
+        
+        // Enhanced error handling for different error types
+        let errorMessage = 'Failed to create session';
+        
+        if (errorData.detail) {
+          if (typeof errorData.detail === 'string') {
+            errorMessage = errorData.detail;
+          } else if (Array.isArray(errorData.detail)) {
+            // Handle validation errors array
+            errorMessage = errorData.detail.map(err => err.msg || err.message || 'Validation error').join(', ');
+          } else if (typeof errorData.detail === 'object') {
+            errorMessage = errorData.detail.msg || errorData.detail.message || 'Validation error';
+          }
+        } else if (errorData.message) {
+          errorMessage = errorData.message;
+        } else if (errorData.error) {
+          errorMessage = errorData.error;
+        }
+        
+        // Special handling for field already exists error
+        if (errorMessage.includes("already exists") || errorMessage.includes("field with name")) {
+          errorMessage = `Field Error: ${errorMessage}`;
+        }
+        
+        setSessionError(errorMessage);
       }
     } catch (err) {
       setSessionError('Network error creating session');
@@ -958,6 +1121,28 @@ const Sessions = () => {
             placeholder={`Enter ${fieldName.toLowerCase()}`}
           />
         );
+      case 'dropdown':
+        // Get dropdown values from EMR field definitions
+        const dropdownField = emrFields.find(field => 
+          field.name.toLowerCase() === fieldName.toLowerCase() && 
+          field.type === 'dropdown'
+        );
+        const dropdownOptions = dropdownField?.dropdown_values?.split('\n').filter(val => val.trim()) || [];
+        
+        return (
+          <select
+            value={fieldValue || ''}
+            onChange={handleChange}
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          >
+            <option value="">Select an option</option>
+            {dropdownOptions.map((option, index) => (
+              <option key={index} value={option.trim()}>
+                {option.trim()}
+              </option>
+            ))}
+          </select>
+        );
       case 'text':
       default:
         return (
@@ -976,13 +1161,16 @@ const Sessions = () => {
   const formatDate = (dateString) => {
     if (!dateString) return '';
     try {
-      return new Date(dateString).toLocaleDateString('en-US', {
+      const date = new Date(dateString);
+      const formattedDate = date.toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
         hour: '2-digit',
         minute: '2-digit'
       });
+      // Remove the word "at" from the formatted date string
+      return formattedDate.replace(' at ', ' ');
     } catch (error) {
       return dateString;
     }
@@ -1035,6 +1223,53 @@ const Sessions = () => {
     return uniqueFields;
   };
 
+  // Get all fields (dynamic + manual) for a specific EMR type
+  const getAllFieldsForType = (emrTypeId) => {
+    const dynamicFields = [];
+    const manualFields = [];
+    
+    // Get dynamic fields from emrTypeResults
+    if (emrTypeResults && Array.isArray(emrTypeResults)) {
+      const confirmedFields = emrTypeResults.filter(result => 
+        result.emr_type_id === emrTypeId && result.status === "confirmed"
+      );
+      dynamicFields.push(...confirmedFields.map(result => result.key));
+    }
+    
+    // Get manual fields
+    const typeManualFields = getManualFieldsForType(emrTypeId);
+    if (typeManualFields.length > 0) {
+      manualFields.push(...typeManualFields.map(field => field.name));
+    }
+    
+    // Combine and return unique fields
+    const allFields = [...dynamicFields, ...manualFields];
+    const uniqueFields = [...new Set(allFields)];
+    
+    console.log('All fields for EMR type:', emrTypeId, {
+      dynamicFields,
+      manualFields,
+      allFields: uniqueFields
+    });
+    
+    return uniqueFields;
+  };
+
+  // Get manual fields for a specific EMR type
+  const getManualFieldsForType = (emrTypeId) => {
+    if (!emrTypeId || !manualFields || !Array.isArray(manualFields)) {
+      return [];
+    }
+    
+    // Filter manual fields by emr_type_id
+    const typeManualFields = manualFields.filter(field => 
+      field.emr_type_id === emrTypeId
+    );
+    
+    console.log('Manual fields for EMR type:', emrTypeId, typeManualFields);
+    return typeManualFields;
+  };
+
   // Format field name for display (e.g., "client id" -> "Client Id")
   const formatFieldName = (fieldName) => {
     return fieldName
@@ -1054,14 +1289,8 @@ const Sessions = () => {
       return;
     }
     
-    // Get all available fields for this EMR type
-    const allFields = [];
-    if (emrTypeResults && Array.isArray(emrTypeResults)) {
-      const confirmedFields = emrTypeResults.filter(result => 
-        result.emr_type_id === activeEmrType.id && result.status === "confirmed"
-      );
-      allFields.push(...confirmedFields.map(result => result.key));
-    }
+    // Get all available fields for this EMR type (dynamic + manual)
+    const allFields = getAllFieldsForType(activeEmrType.id);
     
     // Add common fields that are always available
     const commonFields = ['Type', 'Client', 'Instructions', 'Created At'];
@@ -1305,17 +1534,76 @@ const Sessions = () => {
                 )}
               </div>
 
-              {/* Dynamic Fields based on EMR Type Results */}
+              {/* All Fields based on EMR Type (Dynamic + Manual) */}
               {selectedType && (
                 <div className="space-y-4 border-t pt-4">
-                  {getDynamicFields().length > 0 ? (
-                    getDynamicFields().map((fieldName, index) => {
-                      // Get field type from emrTypeResults
-                      const fieldType = emrTypeResults.find(result => 
-                        result.emr_type_id === selectedType && 
-                        result.status === "confirmed" && 
-                        result.key === fieldName
-                      )?.type || 'text';
+                  {/* Manual Fields Error Display */}
+                  {manualFieldsError && (
+                    <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg mb-4">
+                      <div className="flex items-center">
+                        <div className="flex-shrink-0">
+                          <svg className="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
+                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                          </svg>
+                        </div>
+                        <div className="ml-3">
+                          <p className="text-sm font-medium">Manual Fields Error: {manualFieldsError}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {(() => {
+                    const allFields = getAllFieldsForType(selectedType);
+                    
+                    if (allFields.length === 0) {
+                      return (
+                        <div className="text-center py-12">
+                          <div className="w-20 h-20 bg-gradient-to-br from-amber-100 to-orange-100 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
+                            <svg className="w-10 h-10 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                          </div>
+                          <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-6 shadow-sm">
+                            <h3 className="text-xl font-bold text-amber-900 mb-3">No fields available</h3>
+                            <p className="text-amber-700 text-base leading-relaxed">
+                              You don't have any confirmed fields or manual fields configured for this EMR type yet.
+                              <br />
+                              <span className="text-sm text-amber-600 mt-2 block">
+                                Fields will appear here once they are confirmed in the EMR type analysis or configured as manual fields.
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    }
+                    
+                    return allFields.map((fieldName, index) => {
+                      // Get field type from EMR field definitions first, then fallback to manual fields or emrTypeResults
+                      let fieldType = 'text';
+                      
+                      // First try to find in EMR field definitions
+                      const emrField = emrFields.find(field => 
+                        field.name.toLowerCase() === fieldName.toLowerCase()
+                      );
+                      if (emrField) {
+                        fieldType = emrField.type;
+                      } else {
+                        // Try to find in manual fields
+                        const manualField = getManualFieldsForType(selectedType).find(field => 
+                          field.name.toLowerCase() === fieldName.toLowerCase()
+                        );
+                        if (manualField) {
+                          fieldType = manualField.type;
+                        } else {
+                          // Fallback to emrTypeResults
+                          fieldType = emrTypeResults.find(result => 
+                            result.emr_type_id === selectedType && 
+                            result.status === "confirmed" && 
+                            result.key === fieldName
+                          )?.type || 'text';
+                        }
+                      }
                       
                       return (
                         <div key={index}>
@@ -1328,26 +1616,8 @@ const Sessions = () => {
                           })}
                         </div>
                       );
-                    })
-                  ) : (
-                    <div className="text-center py-12">
-                      <div className="w-20 h-20 bg-gradient-to-br from-amber-100 to-orange-100 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
-                        <svg className="w-10 h-10 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                      </div>
-                      <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-6 shadow-sm">
-                        <h3 className="text-xl font-bold text-amber-900 mb-3">No confirmed fields available</h3>
-                        <p className="text-amber-700 text-base leading-relaxed">
-                          You don't have any confirmed fields in the results table yet.
-                          <br />
-                          <span className="text-sm text-amber-600 mt-2 block">
-                            Fields will appear here once they are confirmed in the EMR type analysis.
-                          </span>
-                        </p>
-                      </div>
-                    </div>
-                  )}
+                    });
+                  })()}
                 </div>
               )}
 
@@ -1622,14 +1892,17 @@ const Sessions = () => {
                           <div>
                             <span className="text-xs font-medium text-purple-600 uppercase tracking-wide">Created</span>
                             <p className="text-sm font-semibold text-slate-900">
-                              {editingSession?.created_at ? new Date(editingSession.created_at).toLocaleDateString('en-US', {
-                                year: 'numeric',
-                                month: 'long',
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                hour12: true
-                              }) : '—'}
+                              {editingSession?.created_at ? (() => {
+                                const formattedDate = new Date(editingSession.created_at).toLocaleDateString('en-US', {
+                                  year: 'numeric',
+                                  month: 'long',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  hour12: true
+                                });
+                                return formattedDate.replace(' at ', ' ');
+                              })() : '—'}
                             </p>
                           </div>
                         </div>
@@ -1647,18 +1920,7 @@ const Sessions = () => {
                     <h4 className="text-lg font-medium text-slate-700">Session Fields</h4>
                     {/* Get all available fields for this EMR type */}
                     {(() => {
-                      const availableFields = [];
-                      if (emrTypeResults && Array.isArray(emrTypeResults)) {
-                        const confirmedFields = emrTypeResults.filter(result => 
-                          result.emr_type_id === editingSession.emr_type_id && result.status === "confirmed"
-                        );
-                        // Get unique field names to avoid duplicates (case-insensitive)
-                        const fieldNames = confirmedFields.map(result => result.key);
-                        const uniqueFieldNames = fieldNames.filter((fieldName, index, self) => 
-                          self.findIndex(f => f.toLowerCase() === fieldName.toLowerCase()) === index
-                        );
-                        availableFields.push(...uniqueFieldNames);
-                      }
+                      const availableFields = getAllFieldsForType(editingSession.emr_type_id);
                       
                       console.log('Available fields for this EMR type in edit modal:', availableFields);
                       
@@ -1686,12 +1948,31 @@ const Sessions = () => {
                       }
                       
                       return availableFields.map((fieldName) => {
-                        // Get field type from emrTypeResults
-                        const fieldType = emrTypeResults.find(result => 
-                          result.emr_type_id === editingSession.emr_type_id && 
-                          result.status === "confirmed" && 
-                          result.key === fieldName
-                        )?.type || 'text';
+                        // Get field type from EMR field definitions first, then fallback to manual fields or emrTypeResults
+                        let fieldType = 'text';
+                        
+                        // First try to find in EMR field definitions
+                        const emrField = emrFields.find(field => 
+                          field.name.toLowerCase() === fieldName.toLowerCase()
+                        );
+                        if (emrField) {
+                          fieldType = emrField.type;
+                        } else {
+                          // Try to find in manual fields
+                          const manualField = getManualFieldsForType(editingSession.emr_type_id).find(field => 
+                            field.name.toLowerCase() === fieldName.toLowerCase()
+                          );
+                          if (manualField) {
+                            fieldType = manualField.type;
+                          } else {
+                            // Fallback to emrTypeResults
+                            fieldType = emrTypeResults.find(result => 
+                              result.emr_type_id === editingSession.emr_type_id && 
+                              result.status === "confirmed" && 
+                              result.key === fieldName
+                            )?.type || 'text';
+                          }
+                        }
                         
                         // Handle client field specially - show client name instead of ID
                         if (fieldName === 'client') {

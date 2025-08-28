@@ -87,7 +87,6 @@ const EMRTypeDetails = () => {
   const [manualFields, setManualFields] = useState([]);
   const [loadingManualFields, setLoadingManualFields] = useState(false);
   const [showCreateManualFieldModal, setShowCreateManualFieldModal] = useState(false);
-  const [newManualFieldName, setNewManualFieldName] = useState("");
   const [creatingManualField, setCreatingManualField] = useState(false);
   const [showEditManualFieldModal, setShowEditManualFieldModal] = useState(false);
   const [editingManualField, setEditingManualField] = useState(null);
@@ -97,6 +96,13 @@ const EMRTypeDetails = () => {
   const [manualFieldError, setManualFieldError] = useState("");
   const [showDeleteManualFieldModal, setShowDeleteManualFieldModal] = useState(false);
   const [fieldToDelete, setFieldToDelete] = useState(null);
+  const [originalManualFieldId, setOriginalManualFieldId] = useState(null);
+
+  // Add state for EMR Type Fields lookup
+  const [emrTypeFields, setEmrTypeFields] = useState([]);
+  const [loadingEmrTypeFields, setLoadingEmrTypeFields] = useState(false);
+  const [emrTypeFieldsError, setEmrTypeFieldsError] = useState("");
+  const [selectedLookupField, setSelectedLookupField] = useState(null);
 
   useEffect(() => {
     const fetchEmrType = async () => {
@@ -976,6 +982,7 @@ const EMRTypeDetails = () => {
   useEffect(() => {
     if (activeTab === "manual" && id) {
       fetchManualFields();
+      fetchEmrTypeFields(); // Also fetch EMR Type Fields for lookup
     }
   }, [activeTab, id]);
 
@@ -1004,10 +1011,39 @@ const EMRTypeDetails = () => {
     }
   };
 
+  // Function to fetch EMR Type Fields for lookup
+  const fetchEmrTypeFields = async () => {
+    setLoadingEmrTypeFields(true);
+    setEmrTypeFieldsError("");
+    try {
+      const response = await fetch(`${environment.apiUrl}/emr-types-fields/`, {
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        console.log('EMR Type Fields fetched for lookup:', data);
+        // Only show fields where analyzable = 'not_for_analyzing'
+        const notForAnalyzingFields = data.filter(field => field.analyzable === 'not_for_analyzing');
+        console.log('Filtered not_for_analyzing fields:', notForAnalyzingFields);
+        setEmrTypeFields(notForAnalyzingFields);
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        setEmrTypeFieldsError(errorData.detail || "Failed to fetch EMR type fields");
+      }
+    } catch (err) {
+      setEmrTypeFieldsError("Network error fetching EMR type fields");
+    } finally {
+      setLoadingEmrTypeFields(false);
+    }
+  };
+
   // Function to create manual field
   const createManualField = async () => {
-    if (!newManualFieldName.trim()) {
-      setManualFieldError("Field name is required");
+    if (!selectedLookupField) {
+      setManualFieldError("You must select a field from the dropdown");
       return;
     }
 
@@ -1021,7 +1057,7 @@ const EMRTypeDetails = () => {
           Authorization: `Bearer ${getToken()}`,
         },
         body: JSON.stringify({
-          name: newManualFieldName.trim(),
+          name: selectedLookupField.name,
           emr_type_id: id
         }),
       });
@@ -1029,7 +1065,7 @@ const EMRTypeDetails = () => {
       if (response.ok) {
         const data = await response.json();
         setManualFields(prev => [...prev, data]);
-        setNewManualFieldName("");
+        setSelectedLookupField(null);
         setShowCreateManualFieldModal(false);
       } else {
         const errorData = await response.json().catch(() => ({}));
@@ -1052,7 +1088,26 @@ const EMRTypeDetails = () => {
     setUpdatingManualField(true);
     setManualFieldError("");
     try {
-      const response = await fetch(`${environment.apiUrl}/manual-fields/${editingManualField.id}`, {
+      // When editing, we need to use the original manual field ID, not the selected EMR type field ID
+      // The originalManualFieldId is stored when opening the edit modal
+      let manualFieldId;
+      
+      if (originalManualFieldId) {
+        // We're editing an existing manual field - use the stored original ID
+        manualFieldId = originalManualFieldId;
+        console.log('Editing existing manual field with ID:', manualFieldId);
+      } else {
+        // We're creating a new manual field
+        manualFieldId = editingManualField?.id;
+        console.log('Creating new manual field with ID:', manualFieldId);
+      }
+      
+      if (!manualFieldId) {
+        setManualFieldError("Invalid manual field ID");
+        return;
+      }
+
+      const response = await fetch(`${environment.apiUrl}/manual-fields/${manualFieldId}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -1066,10 +1121,11 @@ const EMRTypeDetails = () => {
       if (response.ok) {
         const data = await response.json();
         setManualFields(prev => prev.map(field => 
-          field.id === editingManualField.id ? data : field
+          field.id === manualFieldId ? data : field
         ));
         setEditingManualFieldName("");
         setEditingManualField(null);
+        setOriginalManualFieldId(null);
         setShowEditManualFieldModal(false);
       } else {
         const errorData = await response.json().catch(() => ({}));
@@ -1119,8 +1175,29 @@ const EMRTypeDetails = () => {
 
   // Function to open edit modal
   const openEditModal = (field) => {
-    setEditingManualField(field);
-    setEditingManualFieldName(field.name);
+    // When editing an existing manual field, we need to find the corresponding EMR type field
+    // to show in the dropdown, while preserving the original manual field data
+    console.log('Opening edit modal for manual field:', field);
+    
+    // Find the corresponding EMR type field by name
+    const correspondingEmrField = emrTypeFields.find(emrField => 
+      emrField.name === field.name
+    );
+    
+    if (correspondingEmrField) {
+      // Set the EMR type field in the dropdown, but preserve the original manual field data
+      setEditingManualField(correspondingEmrField);
+      setEditingManualFieldName(field.name);
+      setOriginalManualFieldId(field.id); // Store the original manual field ID
+      console.log('Found corresponding EMR field:', correspondingEmrField.name, 'Stored original manual field ID:', field.id);
+    } else {
+      // Fallback: just set the manual field directly
+      setEditingManualField(field);
+      setEditingManualFieldName(field.name);
+      setOriginalManualFieldId(field.id);
+      console.log('No corresponding EMR field found, using manual field directly');
+    }
+    
     setShowEditManualFieldModal(true);
   };
   
@@ -2527,8 +2604,8 @@ const EMRTypeDetails = () => {
               <button
                 onClick={() => {
                   setShowCreateManualFieldModal(false);
-                  setNewManualFieldName("");
                   setManualFieldError("");
+                  setSelectedLookupField(null);
                 }}
                 className="text-slate-400 hover:text-slate-600"
               >
@@ -2538,20 +2615,65 @@ const EMRTypeDetails = () => {
             
             <div className="mb-4">
               <label className="block text-sm font-medium text-slate-700 mb-2">
-                Field Name
+                Lookup Not-For-Analyzing EMR Type Field
               </label>
-              <input
-                type="text"
-                value={newManualFieldName}
-                onChange={(e) => setNewManualFieldName(e.target.value)}
-                placeholder="Enter field name..."
-                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                onKeyPress={(e) => {
-                  if (e.key === 'Enter') {
-                    createManualField();
+              <select
+                value={selectedLookupField ? selectedLookupField.id : ""}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    const selectedField = emrTypeFields.find(field => field.id === e.target.value);
+                    if (selectedField) {
+                      setSelectedLookupField(selectedField);
+                    }
+                  } else {
+                    setSelectedLookupField(null);
                   }
                 }}
-              />
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent mb-3"
+                disabled={loadingEmrTypeFields}
+                required
+              >
+                <option value="">
+                  {loadingEmrTypeFields ? 'Loading not-for-analyzing EMR Type Fields...' : 'Select a Field...'}
+                </option>
+                {emrTypeFields.map((field) => (
+                  <option key={field.id} value={field.id}>
+                    {field.name} ({field.type})
+                  </option>
+                ))}
+              </select>
+              
+              {emrTypeFieldsError && (
+                <p className="text-red-600 text-xs mb-2">{emrTypeFieldsError}</p>
+              )}
+              
+              {/* Show selected field details */}
+              {selectedLookupField && (
+                <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <h4 className="text-sm font-medium text-blue-800 mb-2">Selected Field Details:</h4>
+                  <div className="space-y-1 text-xs text-blue-700">
+                    <div><span className="font-medium">Name:</span> {selectedLookupField.name}</div>
+                    <div><span className="font-medium">Type:</span> {selectedLookupField.type}</div>
+                    <div><span className="font-medium">Analyzable:</span> {selectedLookupField.analyzable}</div>
+                    {selectedLookupField.type === 'dropdown' && selectedLookupField.dropdown_values && (
+                      <div>
+                        <span className="font-medium">Dropdown Options:</span>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {selectedLookupField.dropdown_values.split('\n').filter(val => val.trim()).map((option, idx) => (
+                            <span key={idx} className="inline-block bg-blue-100 text-blue-700 text-xs px-2 py-1 rounded border border-blue-200">
+                              {option.trim()}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              
+              <p className="text-xs text-slate-500 mt-3">
+                You must select a field from the dropdown above
+              </p>
             </div>
 
             {manualFieldError && (
@@ -2564,8 +2686,8 @@ const EMRTypeDetails = () => {
               <button
                 onClick={() => {
                   setShowCreateManualFieldModal(false);
-                  setNewManualFieldName("");
                   setManualFieldError("");
+                  setSelectedLookupField(null);
                 }}
                 className="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors"
               >
@@ -2573,7 +2695,7 @@ const EMRTypeDetails = () => {
               </button>
               <button
                 onClick={createManualField}
-                disabled={creatingManualField}
+                disabled={creatingManualField || !selectedLookupField}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center gap-2"
               >
                 {creatingManualField ? (
@@ -2608,6 +2730,7 @@ const EMRTypeDetails = () => {
                   setEditingManualField(null);
                   setEditingManualFieldName("");
                   setManualFieldError("");
+                  setOriginalManualFieldId(null);
                 }}
                 className="text-slate-400 hover:text-slate-600"
               >
@@ -2617,20 +2740,67 @@ const EMRTypeDetails = () => {
             
             <div className="mb-4">
               <label className="block text-sm font-medium text-slate-700 mb-2">
-                Field Name
+                Select EMR Type Field
               </label>
-              <input
-                type="text"
-                value={editingManualFieldName}
-                onChange={(e) => setEditingManualFieldName(e.target.value)}
-                placeholder="Enter field name..."
-                className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                onKeyPress={(e) => {
-                  if (e.key === 'Enter') {
-                    updateManualField();
+              <select
+                value={editingManualField?.id || ""}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    const selectedField = emrTypeFields.find(field => field.id === e.target.value);
+                    if (selectedField) {
+                      setEditingManualField(selectedField);
+                      setEditingManualFieldName(selectedField.name);
+                    }
+                  } else {
+                    setEditingManualField(null);
+                    setEditingManualFieldName("");
                   }
                 }}
-              />
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                disabled={loadingEmrTypeFields}
+                required
+              >
+                <option value="">
+                  {loadingEmrTypeFields ? 'Loading EMR Type Fields...' : 'Select a Field...'}
+                </option>
+                {emrTypeFields.map((field) => (
+                  <option key={field.id} value={field.id}>
+                    {field.name} ({field.type})
+                  </option>
+                ))}
+              </select>
+              
+              {emrTypeFieldsError && (
+                <p className="text-red-600 text-xs mb-2">{emrTypeFieldsError}</p>
+              )}
+              
+              {/* Show selected field details */}
+              {editingManualField && (
+                <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <h4 className="text-sm font-medium text-blue-800 mb-2">Selected Field Details:</h4>
+                  <div className="space-y-1 text-xs text-blue-700">
+                    <div><span className="font-medium">Name:</span> {editingManualField.name}</div>
+                    <div><span className="font-medium">Type:</span> {editingManualField.type}</div>
+                    <div><span className="font-medium">Analyzable:</span> {editingManualField.analyzable}</div>
+                    {editingManualField.type === 'dropdown' && editingManualField.dropdown_values && (
+                      <div>
+                        <span className="font-medium">Dropdown Options:</span>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {editingManualField.dropdown_values.split('\n').filter(val => val.trim()).map((option, idx) => (
+                            <span key={idx} className="inline-block bg-blue-100 text-blue-700 text-xs px-2 py-1 rounded border border-blue-200">
+                              {option.trim()}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              
+              <p className="text-xs text-slate-500 mt-3">
+                You must select a field from the dropdown above
+              </p>
             </div>
 
             {manualFieldError && (
@@ -2646,6 +2816,7 @@ const EMRTypeDetails = () => {
                   setEditingManualField(null);
                   setEditingManualFieldName("");
                   setManualFieldError("");
+                  setOriginalManualFieldId(null);
                 }}
                 className="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors"
               >
@@ -2653,7 +2824,7 @@ const EMRTypeDetails = () => {
               </button>
               <button
                 onClick={updateManualField}
-                disabled={updatingManualField}
+                disabled={updatingManualField || !editingManualField}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center gap-2"
               >
                 {updatingManualField ? (

@@ -1116,6 +1116,8 @@ const Users = () => {
     })
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
       .then((data) => {
+        console.log("Users API response:", data);
+        console.log("First user data:", data[0]);
         setUsers(data);
         setLoading(false);
       })
@@ -1265,6 +1267,8 @@ const Companies = () => {
     })
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
       .then((data) => {
+        console.log("Companies API response:", data);
+        console.log("First company data:", data[0]);
         setCompanies(data);
         setLoading(false);
       })
