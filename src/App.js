@@ -147,7 +147,7 @@ const Login = () => {
             const userData = await meRes.json();
             setUser(userData);
           }
-          navigate("/Clients");
+          navigate("/dashboard");
         }
       } else {
         const data = await res.json().catch(() => ({}));
@@ -874,7 +874,7 @@ const VerifyOTP = () => {
           auth.setUser(userData);
         }
         setSuccess("OTP verified! You can now proceed.");
-        setTimeout(() => navigate("/Clients"), 1200);
+        setTimeout(() => navigate("/dashboard"), 1200);
       } else {
         const data = await res.json();
         setError(

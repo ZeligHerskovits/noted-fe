@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { HomeIcon, UsersIcon, UserIcon, ClipboardIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, BuildingOffice2Icon, DocumentTextIcon, ClockIcon } from '@heroicons/react/24/outline';
 import { useAuth } from './App.js';
 
@@ -18,6 +18,7 @@ const Layout = ({ children, pageTitle }) => {
   const [showDropdown, setShowDropdown] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const dropdownRef = useRef(null);
 
   // Close profile dropdown when clicking outside
@@ -61,16 +62,31 @@ const Layout = ({ children, pageTitle }) => {
               return user && user.role_id === 3; // Only super admin (role_id === 3) can see EMR Types
             }
             return true;
-          }).map(({ to, label, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              className={`flex items-center ${collapsed ? 'justify-center' : 'justify-start'} w-11/12 py-2 mb-1 rounded-lg text-lg font-medium text-slate-800 hover:bg-blue-100 hover:text-blue-700 transition text-center group`}
-            >
-              <Icon className="w-6 h-6 mr-0.5 text-blue-500 group-hover:text-blue-700" />
-              {!collapsed && <span className="ml-3">{label}</span>}
-            </Link>
-          ))}
+          }).map(({ to, label, icon: Icon }) => {
+            const isActive = location.pathname === to || 
+              (to === '/Clients' && location.pathname.startsWith('/Clients/')) ||
+              (to === '/sessions' && location.pathname.startsWith('/sessions/')) ||
+              (to === '/users' && location.pathname.startsWith('/user/')) ||
+              (to === '/companies' && location.pathname.startsWith('/companies/')) ||
+              (to === '/emr-types' && location.pathname.startsWith('/emr-types/'));
+            
+            return (
+              <Link
+                key={to}
+                to={to}
+                className={`flex items-center ${collapsed ? 'justify-center' : 'justify-start'} w-11/12 py-2 mb-1 rounded-lg text-lg font-medium transition text-center group ${
+                  isActive 
+                    ? 'bg-blue-100 text-blue-700 shadow-sm' 
+                    : 'text-slate-800 hover:bg-blue-100 hover:text-blue-700'
+                }`}
+              >
+                <Icon className={`w-6 h-6 mr-0.5 group-hover:text-blue-700 ${
+                  isActive ? 'text-blue-700' : 'text-blue-500'
+                }`} />
+                {!collapsed && <span className="ml-3">{label}</span>}
+              </Link>
+            );
+          })}
         </nav>
       </aside>
       {/* Main area (with left margin for sidebar) */}
