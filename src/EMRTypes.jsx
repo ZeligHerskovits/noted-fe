@@ -50,7 +50,8 @@ const EMRTypes = () => {
     type: "text",
     analyzable: "for_analyzing",
     api_name: "",
-    dropdown_values: ""
+    dropdown_values: "",
+    instructions: ""
   });
   const [fieldFormLoading, setFieldFormLoading] = useState(false);
   const [fieldFormError, setFieldFormError] = useState("");
@@ -330,12 +331,12 @@ const EMRTypes = () => {
     setFormError("");
     setKeptFiles([]);
     setOriginalFiles([]);
-    setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "", dropdown_values: "" });
+    setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "", dropdown_values: "", instructions: "" });
   };
 
   // Field management functions
   const openAddFieldModal = () => {
-    setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "", dropdown_values: "" });
+    setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "", dropdown_values: "", instructions: "" });
     setFieldFormError("");
     setFieldFormSuccess("");
     setShowAddFieldModal(true);
@@ -348,7 +349,8 @@ const EMRTypes = () => {
       type: field.type,
       analyzable: field.analyzable || "not_for_analyzing",
       api_name: field.api_name || "",
-      dropdown_values: field.dropdown_values || ""
+      dropdown_values: field.dropdown_values || "",
+      instructions: field.instructions || ""
     });
     setFieldFormError("");
     setFieldFormSuccess("");
@@ -397,7 +399,7 @@ const EMRTypes = () => {
         setFieldFormSuccess(data.message || "Field created successfully!");
         setTimeout(() => {
           setShowAddFieldModal(false);
-          setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "", dropdown_values: "" });
+          setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "", dropdown_values: "", instructions: "" });
           setFieldFormSuccess("");
           fetchEmrFields();
         }, 1500);
@@ -449,7 +451,7 @@ const EMRTypes = () => {
         setTimeout(() => {
           setShowEditFieldModal(false);
           setSelectedField(null);
-          setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "", dropdown_values: "" });
+          setFieldForm({ name: "", type: "text", analyzable: "for_analyzing", api_name: "", dropdown_values: "", instructions: "" });
           setFieldFormSuccess("");
           fetchEmrFields();
         }, 1500);
@@ -724,6 +726,9 @@ const EMRTypes = () => {
                       <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/8">
                         Updated
                       </th>
+                      <th className="px-4 py-4 text-center font-semibold text-slate-800 w-24">
+                        Instructions
+                      </th>
                       <th className="px-4 py-4 text-right font-semibold text-slate-800 w-20">
                         Actions
                       </th>
@@ -732,7 +737,7 @@ const EMRTypes = () => {
                   <tbody>
                     {emrFields.length === 0 ? (
                       <tr>
-                        <td colSpan="7" className="px-6 py-12 text-center text-slate-500">
+                        <td colSpan="8" className="px-6 py-12 text-center text-slate-500">
                           <div className="flex flex-col items-center gap-3">
                             <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center">
                               <DocumentIcon className="w-8 h-8 text-slate-400" />
@@ -796,6 +801,31 @@ const EMRTypes = () => {
                                 day: "numeric",
                               }) : "—"}
                             </div>
+                          </td>
+                          <td className="px-4 py-4 text-center">
+                            <button
+                              onClick={() => {
+                                setFieldForm({ 
+                                  name: field.name, 
+                                  type: field.type,
+                                  analyzable: field.analyzable || "not_for_analyzing",
+                                  api_name: field.api_name || "",
+                                  dropdown_values: field.dropdown_values || "",
+                                  instructions: field.instructions || ""
+                                });
+                                setShowEditFieldModal(true);
+                              }}
+                              className={`p-2 rounded-lg transition-colors ${
+                                field.instructions 
+                                  ? 'text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100' 
+                                  : 'text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100'
+                              }`}
+                              title={field.instructions ? "Edit instructions" : "Add instructions"}
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                              </svg>
+                            </button>
                           </td>
                           <td className="px-4 py-4 text-right">
                             <div className="flex justify-end gap-0.5">
@@ -1156,6 +1186,21 @@ const EMRTypes = () => {
                     </p>
                   </div>
                 )}
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Instructions
+                  </label>
+                  <textarea
+                    value={fieldForm.instructions}
+                    onChange={(e) => setFieldForm({ ...fieldForm, instructions: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Enter instructions for this field..."
+                    rows="4"
+                  />
+                  <p className="text-xs text-slate-500 mt-1">
+                    Optional instructions to guide users on how to fill this field.
+                  </p>
+                </div>
               </div>
               {fieldFormSuccess && (
                 <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-xl text-green-700 text-sm shadow-sm">
@@ -1288,6 +1333,21 @@ const EMRTypes = () => {
                     </p>
                   </div>
                 )}
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Instructions
+                  </label>
+                  <textarea
+                    value={fieldForm.instructions}
+                    onChange={(e) => setFieldForm({ ...fieldForm, instructions: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Enter instructions for this field..."
+                    rows="4"
+                  />
+                  <p className="text-xs text-slate-500 mt-1">
+                    Optional instructions to guide users on how to fill this field.
+                  </p>
+                </div>
               </div>
               {fieldFormSuccess && (
                 <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-xl text-green-700 text-sm shadow-sm">

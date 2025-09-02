@@ -141,8 +141,18 @@ const SessionDetail = () => {
         console.log('Generated sessions data:', data);
         setGeneratedData(data);
         
-        // The backend should automatically save the response to session_response field
-        // If not, we would need to make a separate PUT request to update the session
+        // Refresh the session data to get the updated database values
+        const sessionResponse = await fetch(`${environment.apiUrl}/sessions/${sessionId}`, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
+        });
+        
+        if (sessionResponse.ok) {
+          const updatedSession = await sessionResponse.json();
+          console.log('Updated session data:', updatedSession);
+          setSession(updatedSession);
+        }
       } else {
         const errorData = await response.json().catch(() => ({}));
         console.error('Failed to generate sessions:', errorData);
@@ -327,7 +337,7 @@ const SessionDetail = () => {
 
           {/* Right Side - 3 Big Boxes */}
           <div className="space-y-6">
-            {/* Box 1 */}
+            {/* Box 1 - Methods Response */}
             <div className="bg-white border-2 border-slate-200 rounded-xl p-6 h-48 overflow-y-auto">
               {generateError ? (
                 <div className="text-center h-full flex items-center justify-center">
@@ -336,13 +346,14 @@ const SessionDetail = () => {
                     <p className="text-sm">Error: {generateError}</p>
                   </div>
                 </div>
-              ) : generatedData ? (
+              ) : (generatedData?.methods || session?.methods_response) ? (
                 <div>
                   <h4 className="font-semibold text-slate-800 mb-3 flex items-center gap-2">
+                    Methods Response
                   </h4>
-                  <pre className="text-xs text-slate-600 whitespace-pre-wrap overflow-hidden">
-                    {JSON.stringify(generatedData, null, 2)}
-                  </pre>
+                  <div className="text-sm text-slate-600 whitespace-pre-wrap overflow-hidden">
+                    {generatedData?.methods || session?.methods_response}
+                  </div>
                 </div>
               ) : (
                 <div className="text-center h-full flex items-center justify-center">
@@ -353,7 +364,7 @@ const SessionDetail = () => {
               )}
             </div>
 
-            {/* Box 2 */}
+            {/* Box 2 - Progress Towards Goal Response */}
             <div className="bg-white border-2 border-slate-200 rounded-xl p-6 h-48 overflow-y-auto">
               {generateError ? (
                 <div className="text-center h-full flex items-center justify-center">
@@ -362,13 +373,14 @@ const SessionDetail = () => {
                     <p className="text-sm">Error: {generateError}</p>
                   </div>
                 </div>
-              ) : generatedData ? (
+              ) : (generatedData?.progress_towards_goal || session?.progress_towards_goal_response) ? (
                 <div>
                   <h4 className="font-semibold text-slate-800 mb-3 flex items-center gap-2">
+                    Progress Towards Goal Response
                   </h4>
-                  <pre className="text-xs text-slate-600 whitespace-pre-wrap overflow-hidden">
-                    {JSON.stringify(generatedData, null, 2)}
-                  </pre>
+                  <div className="text-sm text-slate-600 whitespace-pre-wrap overflow-hidden">
+                    {generatedData?.progress_towards_goal || session?.progress_towards_goal_response}
+                  </div>
                 </div>
               ) : (
                 <div className="text-center h-full flex items-center justify-center">
@@ -379,7 +391,7 @@ const SessionDetail = () => {
               )}
             </div>
 
-            {/* Box 3 */}
+            {/* Box 3 - Recommended Changes Response */}
             <div className="bg-white border-2 border-slate-200 rounded-xl p-6 h-48 overflow-y-auto">
               {generateError ? (
                 <div className="text-center h-full flex items-center justify-center">
@@ -388,13 +400,14 @@ const SessionDetail = () => {
                     <p className="text-sm">Error: {generateError}</p>
                   </div>
                 </div>
-              ) : generatedData ? (
+              ) : (generatedData?.recommended_changes || session?.recommended_changes_response) ? (
                 <div>
                   <h4 className="font-semibold text-slate-800 mb-3 flex items-center gap-2">
+                    Recommended Changes Response
                   </h4>
-                  <pre className="text-xs text-slate-600 whitespace-pre-wrap overflow-hidden">
-                    {JSON.stringify(generatedData, null, 2)}
-                  </pre>
+                  <div className="text-sm text-slate-600 whitespace-pre-wrap overflow-hidden">
+                    {generatedData?.recommended_changes || session?.recommended_changes_response}
+                  </div>
                 </div>
               ) : (
                 <div className="text-center h-full flex items-center justify-center">

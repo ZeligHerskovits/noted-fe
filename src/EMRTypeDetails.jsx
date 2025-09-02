@@ -104,6 +104,16 @@ const EMRTypeDetails = () => {
   const [emrTypeFieldsError, setEmrTypeFieldsError] = useState("");
   const [selectedLookupField, setSelectedLookupField] = useState(null);
 
+  // Add state for session instructions
+  const [showSessionInstructionsModal, setShowSessionInstructionsModal] = useState(false);
+  const [sessionInstructions, setSessionInstructions] = useState("");
+  const [methodsInstructions, setMethodsInstructions] = useState("");
+  const [progressTowardsGoalInstructions, setProgressTowardsGoalInstructions] = useState("");
+  const [recommendedChangesInstructions, setRecommendedChangesInstructions] = useState("");
+  const [topHeaderText, setTopHeaderText] = useState("");
+  const [savingSessionInstructions, setSavingSessionInstructions] = useState(false);
+  const [sessionInstructionsError, setSessionInstructionsError] = useState("");
+
   useEffect(() => {
     const fetchEmrType = async () => {
       setLoading(true);
@@ -1266,6 +1276,80 @@ const EMRTypeDetails = () => {
     }
   };
 
+  // Function to save session instructions
+  const saveSessionInstructions = async () => {
+    if (!methodsInstructions.trim() && !progressTowardsGoalInstructions.trim() && !recommendedChangesInstructions.trim()) {
+      setSessionInstructionsError("At least one section must have content");
+      return;
+    }
+
+    setSavingSessionInstructions(true);
+    setSessionInstructionsError("");
+    
+    // Combine all sections into full session instructions with clean formatting
+    const fullSessionInstructions = `Section 1: Field "Methods"
+${methodsInstructions.trim()}
+
+Section 2: Field "Progress_towards_goal"
+${progressTowardsGoalInstructions.trim()}
+
+Section 3: Field "Recommended_changes"
+${recommendedChangesInstructions.trim()}`;
+    
+    // Prepare the individual field data with complete sections including headers
+    // methods_instructions should contain everything from start until Section 2
+    const methodsInstructionsComplete = topHeaderText.trim() + "\n\n" + methodsInstructions.trim();
+    const progressTowardsGoalInstructionsComplete = 'Section 2: Field "Progress_towards_goal "\n' + progressTowardsGoalInstructions.trim();
+    const recommendedChangesInstructionsComplete = 'Section 3: Field "Recommended_changes "\n' + recommendedChangesInstructions.trim();
+    
+    try {
+      const response = await fetch(`${environment.apiUrl}/emr-types/save-session-instructions/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          emr_type_id: id,
+          session_instructions: fullSessionInstructions,
+          methods_instructions: methodsInstructionsComplete,
+          progress_towards_goal_instructions: progressTowardsGoalInstructionsComplete,
+          recommended_changes_instructions: recommendedChangesInstructionsComplete
+        }),
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        console.log("Session instructions saved successfully:", data);
+        
+        // Update the EMR type with new session instructions
+        setEmrType(prev => ({
+          ...prev,
+          session_instructions: fullSessionInstructions
+        }));
+        
+        // Close the modal
+        setShowSessionInstructionsModal(false);
+        setSessionInstructions("");
+        setTopHeaderText("");
+        setMethodsInstructions("");
+        setProgressTowardsGoalInstructions("");
+        setRecommendedChangesInstructions("");
+        
+        // Show success message
+        setShowSuccessMessage(true);
+        setTimeout(() => setShowSuccessMessage(false), 3000);
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        setSessionInstructionsError(errorData.detail || "Failed to save session instructions");
+      }
+    } catch (err) {
+      setSessionInstructionsError("Network error saving session instructions");
+    } finally {
+      setSavingSessionInstructions(false);
+    }
+  };
+
   if (loading) {
     return <div className="text-center text-slate-500 py-12">Loading EMR type...</div>;
   }
@@ -1568,28 +1652,293 @@ const EMRTypeDetails = () => {
         {/* Main content: Tabbed Interface */}
         <div className="flex flex-col h-full max-w-4xl">
           {/* Tab Navigation */}
-          <div className="flex border-b border-slate-200 mb-6">
+          <div className="flex border-b border-slate-200 mb-6 items-center justify-between">
+            <div className="flex">
+              <button
+                onClick={() => setActiveTab("analysis")}
+                className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
+                  activeTab === "analysis"
+                    ? "border-blue-500 text-blue-600"
+                    : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
+                }`}
+              >
+                Analysis Results
+              </button>
+              <button
+                onClick={() => setActiveTab("manual")}
+                className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
+                  activeTab === "manual"
+                    ? "border-blue-500 text-blue-600"
+                    : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
+                }`}
+              >
+                Manual Fields
+              </button>
+            </div>
+            
+            {/* Instructions Button - positioned on the right side of the tabs */}
             <button
-              onClick={() => setActiveTab("analysis")}
-              className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === "analysis"
-                  ? "border-blue-500 text-blue-600"
-                  : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
-              }`}
+              onClick={async () => {
+                console.log('=== BUTTON CLICKED ===');
+                console.log('Current emrType:', emrType);
+                console.log('Current emrType.session_instructions:', emrType.session_instructions);
+                
+                // Refresh EMR type data to get latest session instructions from database
+                console.log('=== MAKING API CALL ===');
+                console.log('API URL:', `${environment.apiUrl}/emr-types/${id}`);
+                try {
+                  const response = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
+                    headers: {
+                      Authorization: `Bearer ${getToken()}`,
+                    },
+                  });
+                  
+                  if (response.ok) {
+                    const updatedEmrType = await response.json();
+                    console.log('Fresh data from API:', updatedEmrType);
+                    console.log('Fresh session_instructions:', updatedEmrType.session_instructions);
+                    
+                    setEmrType(updatedEmrType);
+                    
+                    // SIMPLE APPROACH: Find the exact pattern we see in the data
+                    console.log('=== SIMPLE PARSING APPROACH ===');
+                    
+                                          // The pattern we're looking for: "Section 1: Field 'Methods '" (with trailing space)
+                      const searchPattern = 'Section 1: Field "Methods "';
+                      const patternIndex = updatedEmrType.methods_instructions.indexOf(searchPattern);
+                      
+                      if (patternIndex !== -1) {
+                        // Everything up to and including "Section 1: Field 'Methods '" goes in top header
+                        const topHeaderEndIndex = patternIndex + searchPattern.length;
+                        const topHeader = updatedEmrType.methods_instructions.substring(0, topHeaderEndIndex).trim();
+                        console.log('Top header extracted (up to Section 1: Field Methods):', topHeader);
+                        
+                        // Find the SECOND Section 1: Field 'Methods ' to separate top header from methods content
+                        console.log('=== DEBUG: Looking for SECOND Section 1: Field Methods ===');
+                        console.log('Searching for SECOND "Section 1: Field "Methods "" starting from index:', topHeaderEndIndex);
+                        
+                        const secondSection1Index = updatedEmrType.methods_instructions.indexOf('Section 1: Field "Methods "', topHeaderEndIndex);
+                        console.log('Found SECOND Section 1 at index:', secondSection1Index);
+                        
+                        let methodsContent;
+                        
+                        if (secondSection1Index !== -1) {
+                          // Top header = everything up to second Section 1
+                          const topHeader = updatedEmrType.methods_instructions.substring(0, secondSection1Index).trim();
+                          // Methods content = everything after second Section 1
+                          methodsContent = updatedEmrType.methods_instructions.substring(secondSection1Index).trim();
+                          
+                          console.log('✅ SUCCESS: Display logic - Top header and methods content separated');
+                          console.log('Top header length:', topHeader.length);
+                          console.log('Methods content length:', methodsContent.length);
+                        } else {
+                          // Fallback: if no second Section 1 found, take everything after first Section 1
+                          methodsContent = updatedEmrType.methods_instructions.substring(topHeaderEndIndex).trim();
+                          console.log('⚠️ FALLBACK: Display logic - No second Section 1 found, using fallback');
+                          console.log('Methods content length:', methodsContent.length);
+                        }
+                      
+                      setTopHeaderText(topHeader);
+                      setMethodsInstructions(methodsContent);
+                    } else {
+                      console.log('Pattern not found, using fallback');
+                      // Fallback: everything before the last "Section 1: Field 'Methods '" (with trailing space)
+                      const lastMethodsIndex = updatedEmrType.methods_instructions.lastIndexOf('Section 1: Field "Methods "');
+                      if (lastMethodsIndex !== -1) {
+                        const topHeader = updatedEmrType.methods_instructions.substring(0, lastMethodsIndex).trim();
+                        
+                        // Find the SECOND Section 1: Field 'Methods ' to separate top header from methods content
+                        console.log('=== DEBUG: Fallback - Looking for SECOND Section 1: Field Methods ===');
+                        console.log('Searching for SECOND "Section 1: Field "Methods "" starting from index:', lastMethodsIndex);
+                        
+                        const secondSection1Index = updatedEmrType.methods_instructions.indexOf('Section 1: Field "Methods "', lastMethodsIndex);
+                        console.log('Found SECOND Section 1 at index:', secondSection1Index);
+                        
+                        let methodsContent;
+                        
+                        if (secondSection1Index !== -1) {
+                          // Top header = everything up to second Section 1
+                          const topHeader = updatedEmrType.methods_instructions.substring(0, secondSection1Index).trim();
+                          // Methods content = everything after second Section 1
+                          methodsContent = updatedEmrType.methods_instructions.substring(secondSection1Index).trim();
+                          
+                          console.log('✅ SUCCESS: Fallback Display logic - Top header and methods content separated');
+                          console.log('Top header length:', topHeader.length);
+                          console.log('Methods content length:', methodsContent.length);
+                        } else {
+                          // Fallback: if no second Section 1 found, take everything after last Section 1
+                          methodsContent = updatedEmrType.methods_instructions.substring(lastMethodsIndex + 'Section 1: Field "Methods "'.length).trim();
+                          console.log('⚠️ FALLBACK: Fallback Display logic - No second Section 1 found, using fallback');
+                          console.log('Methods content length:', methodsContent.length);
+                        }
+                        
+                        setTopHeaderText(topHeader);
+                        setMethodsInstructions(methodsContent);
+                      }
+                    }
+
+                    // Extract Progress towards goal section content from progress_towards_goal_instructions field
+                    if (updatedEmrType.progress_towards_goal_instructions) {
+                      console.log('=== EXTRACTING PROGRESS FROM SEPARATE FIELD ===');
+                      console.log('progress_towards_goal_instructions field content:', updatedEmrType.progress_towards_goal_instructions);
+                      
+                      // Extract content after "Section 2: Field 'Progress_towards_goal '"
+                      const progressIndex = updatedEmrType.progress_towards_goal_instructions.indexOf('Section 2: Field "Progress_towards_goal "');
+                      console.log('progressIndex:', progressIndex);
+                      if (progressIndex !== -1) {
+                        const startIndex = progressIndex + 'Section 2: Field "Progress_towards_goal "'.length;
+                        console.log('progress startIndex:', startIndex);
+                        const progressContent = updatedEmrType.progress_towards_goal_instructions.substring(startIndex).trim();
+                        console.log('Progress content extracted:', progressContent);
+                        setProgressTowardsGoalInstructions(progressContent);
+                      } else {
+                        console.log('Section 2 header not found in progress_towards_goal_instructions');
+                        console.log('Available text in field:', updatedEmrType.progress_towards_goal_instructions);
+                      }
+                    }
+
+                    // Extract Recommended changes section content from recommended_changes_instructions field
+                    if (updatedEmrType.recommended_changes_instructions) {
+                      console.log('=== EXTRACTING RECOMMENDED FROM SEPARATE FIELD ===');
+                      console.log('recommended_changes_instructions field content:', updatedEmrType.recommended_changes_instructions);
+                      
+                      // Extract content after "Section 3: Field 'Recommended_changes '"
+                      const recommendedIndex = updatedEmrType.recommended_changes_instructions.indexOf('Section 3: Field "Recommended_changes "');
+                      console.log('recommendedIndex:', recommendedIndex);
+                      if (recommendedIndex !== -1) {
+                        const startIndex = recommendedIndex + 'Section 3: Field "Recommended_changes "'.length;
+                        console.log('recommended startIndex:', startIndex);
+                        const recommendedContent = updatedEmrType.recommended_changes_instructions.substring(startIndex).trim();
+                        console.log('Recommended changes content extracted:', recommendedContent);
+                        setRecommendedChangesInstructions(recommendedContent);
+                      } else {
+                        console.log('Section 3 header not found in recommended_changes_instructions');
+                        console.log('Available text in field:', updatedEmrType.recommended_changes_instructions);
+                      }
+                    }
+                    console.log('=== END DEBUG ===');
+                  } else {
+                    console.log('API refresh failed, using current data');
+                    // Parse current data if refresh fails
+                    if (emrType.methods_instructions) {
+                      // Extract top header content (everything until the LAST "Section 1: Field 'Methods '")
+                      const topHeaderMatch = emrType.methods_instructions.match(/(.*?)(?=Section 1: Field "Methods ".*?Section 1: Field "Methods " ?)/s);
+                      const topHeader = topHeaderMatch ? topHeaderMatch[1].trim() : "";
+                      setTopHeaderText(topHeader);
+
+                      // Find the SECOND Section 1: Field 'Methods ' to separate top header from methods content
+                      console.log('=== DEBUG: Regex Fallback 1 - Looking for SECOND Section 1: Field Methods ===');
+                      console.log('Full methods_instructions content:', emrType.methods_instructions);
+                      
+                      // Find the SECOND occurrence of "Section 1: Field 'Methods '"
+                      const secondSection1Index = emrType.methods_instructions.indexOf('Section 1: Field "Methods "', emrType.methods_instructions.indexOf('Section 1: Field "Methods "') + 1);
+                      console.log('Found SECOND Section 1 at index:', secondSection1Index);
+                      
+                      if (secondSection1Index !== -1) {
+                        // Top header = everything up to second Section 1
+                        const topHeader = emrType.methods_instructions.substring(0, secondSection1Index).trim();
+                        // Methods content = everything after second Section 1
+                        const methodsContent = emrType.methods_instructions.substring(secondSection1Index).trim();
+                        
+                        console.log('✅ SUCCESS: Regex Fallback 1 - Top header and methods content separated');
+                        console.log('Top header length:', topHeader.length);
+                        console.log('Methods content length:', methodsContent.length);
+                        
+                        setTopHeaderText(topHeader);
+                        setMethodsInstructions(methodsContent);
+                      } else {
+                        // Fallback: if no second Section 1 found, use regex approach
+                        const methodsMatch = emrType.methods_instructions.match(/Section 1: Field "Methods ".*?Section 1: Field "Methods " ?\s*(.*?)(?=Section 2:|$)/s);
+                        console.log('⚠️ FALLBACK: Regex Fallback 1 - No second Section 1 found, using regex fallback');
+                        setMethodsInstructions(methodsMatch ? methodsMatch[1].trim() : "");
+                      }
+
+                      // Extract Progress towards goal section content (after "Section 2: Field 'Progress_towards_goal '")
+                      if (emrType.progress_towards_goal_instructions) {
+                        const progressMatch = emrType.progress_towards_goal_instructions.match(/Section 2: Field "Progress_towards_goal "\s*(.*?)(?=Section 3:|$)/s);
+                        setProgressTowardsGoalInstructions(progressMatch ? progressMatch[1].trim() : "");
+                      }
+
+                      // Extract Recommended changes section content (after "Section 3: Field 'Recommended_changes '")
+                      if (emrType.recommended_changes_instructions) {
+                        const recommendedMatch = emrType.recommended_changes_instructions.match(/Section 3: Field "Recommended_changes "\s*(.*?)$/s);
+                        setRecommendedChangesInstructions(recommendedMatch ? recommendedMatch[1].trim() : "");
+                      }
+                    } else {
+                      setTopHeaderText("");
+                      setMethodsInstructions("");
+                      setProgressTowardsGoalInstructions("");
+                      setRecommendedChangesInstructions("");
+                    }
+                  }
+                } catch (err) {
+                  console.log('API refresh error:', err);
+                  // Parse current data if refresh fails
+                  if (emrType.methods_instructions) {
+                    // Extract top header content (everything until the LAST "Section 1: Field 'Methods '")
+                    const topHeaderMatch = emrType.methods_instructions.match(/(.*?)(?=Section 1: Field "Methods ".*?Section 1: Field "Methods " ?)/s);
+                    const topHeader = topHeaderMatch ? topHeaderMatch[1].trim() : "";
+                    setTopHeaderText(topHeader);
+
+                    // Find the SECOND Section 1: Field 'Methods ' to separate top header from methods content
+                    console.log('=== DEBUG: Regex Fallback 2 - Looking for SECOND Section 1: Field Methods ===');
+                    console.log('Full methods_instructions content:', emrType.methods_instructions);
+                    
+                    // Find the SECOND occurrence of "Section 1: Field 'Methods '"
+                    const secondSection1Index = emrType.methods_instructions.indexOf('Section 1: Field "Methods "', emrType.methods_instructions.indexOf('Section 1: Field "Methods "') + 1);
+                    console.log('Found SECOND Section 1 at index:', secondSection1Index);
+                    
+                    if (secondSection1Index !== -1) {
+                      // Top header = everything up to second Section 1
+                      const topHeader = emrType.methods_instructions.substring(0, secondSection1Index).trim();
+                      // Methods content = everything after second Section 1
+                      const methodsContent = emrType.methods_instructions.substring(secondSection1Index).trim();
+                      
+                      console.log('✅ SUCCESS: Regex Fallback 2 - Top header and methods content separated');
+                      console.log('Top header length:', topHeader.length);
+                      console.log('Methods content length:', methodsContent.length);
+                      
+                      setTopHeaderText(topHeader);
+                      setMethodsInstructions(methodsContent);
+                    } else {
+                      // Fallback: if no second Section 1 found, use regex approach
+                      const methodsMatch = emrType.methods_instructions.match(/Section 1: Field "Methods ".*?Section 1: Field "Methods " ?\s*(.*?)(?=Section 2:|$)/s);
+                      console.log('⚠️ FALLBACK: Regex Fallback 2 - No second Section 1 found, using regex fallback');
+                      setMethodsInstructions(methodsMatch ? methodsMatch[1].trim() : "");
+                    }
+
+                    // Extract Progress towards goal section content (after "Section 2: Field 'Progress_towards_goal '")
+                    if (emrType.progress_towards_goal_instructions) {
+                      const progressMatch = emrType.progress_towards_goal_instructions.match(/Section 2: Field "Progress_towards_goal "\s*(.*?)(?=Section 3:|$)/s);
+                      setProgressTowardsGoalInstructions(progressMatch ? progressMatch[1].trim() : "");
+                    }
+
+                    // Extract Recommended changes section content (after "Section 3: Field 'Recommended_changes '")
+                    if (emrType.recommended_changes_instructions) {
+                      const recommendedMatch = emrType.recommended_changes_instructions.match(/Section 3: Field "Recommended_changes "\s*(.*?)$/s);
+                      setRecommendedChangesInstructions(recommendedMatch ? recommendedMatch[1].trim() : "");
+                    }
+                  } else {
+                    setTopHeaderText("");
+                    setMethodsInstructions("");
+                    setProgressTowardsGoalInstructions("");
+                    setRecommendedChangesInstructions("");
+                  }
+                }
+                
+                setSessionInstructionsError("");
+                setShowSessionInstructionsModal(true);
+              }}
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
             >
-              Analysis Results
-            </button>
-            <button
-              onClick={() => setActiveTab("manual")}
-              className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === "manual"
-                  ? "border-blue-500 text-blue-600"
-                  : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
-              }`}
-            >
-              Manual Fields
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+              {emrType.session_instructions ? "Edit Session Instructions" : "Add Session Instructions"}
             </button>
           </div>
+
+
 
           {/* Analysis Results Tab Content */}
           {activeTab === "analysis" && (
@@ -1711,6 +2060,7 @@ const EMRTypeDetails = () => {
                             statusFilter === 'confirmed' ? 'bg-purple-50 border-purple-300 hover:bg-purple-100' :
                             'bg-slate-50 border-slate-300 hover:bg-slate-100'
                           }`}
+                          style={{display: showSessionInstructionsModal ? 'none' : 'flex'}}
                         >
                           <span className={`truncate flex-1 mr-1 text-left ${
                             statusFilter === 'found' ? 'text-green-800' :
@@ -1729,7 +2079,7 @@ const EMRTypeDetails = () => {
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                           </svg>
                         </button>
-                        {statusDropdownOpen && (
+                        {statusDropdownOpen && !showSessionInstructionsModal && (
                           <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-[999999] min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{maxWidth: '200px', position: 'absolute', top: '100%', left: 0, marginTop: '4px', isolation: 'isolate', transform: 'translate3d(0, 0, 0)', willChange: 'transform'}}>
                             <div className="py-1">
                               <button
@@ -2671,9 +3021,11 @@ const EMRTypeDetails = () => {
                 </div>
               )}
               
-              <p className="text-xs text-slate-500 mt-3">
-                You must select a field from the dropdown above
-              </p>
+              {!selectedLookupField && (
+                <p className="text-xs text-slate-500 mt-3">
+                  You must select a field from the dropdown above
+                </p>
+              )}
             </div>
 
             {manualFieldError && (
@@ -2734,7 +3086,7 @@ const EMRTypeDetails = () => {
                 }}
                 className="text-slate-400 hover:text-slate-600"
               >
-                <XMarkIcon className="w-6 h-6" />
+                <XMarkIcon className="w-6 h-6" />  
               </button>
             </div>
             
@@ -2798,9 +3150,11 @@ const EMRTypeDetails = () => {
                 </div>
               )}
               
-              <p className="text-xs text-slate-500 mt-3">
-                You must select a field from the dropdown above
-              </p>
+              {!editingManualField && (
+                <p className="text-xs text-slate-500 mt-3">
+                  You must select a field from the dropdown above
+                </p>
+              )}
             </div>
 
             {manualFieldError && (
@@ -2906,6 +3260,138 @@ const EMRTypeDetails = () => {
                   <>
                     <TrashIcon className="w-4 h-4" />
                     Delete Field
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Session Instructions Modal */}
+      {showSessionInstructionsModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl p-6 w-full max-w-6xl mx-4 overflow-hidden flex flex-col" style={{height: '90vh', minHeight: '90vh'}}>
+            <div className="flex items-center justify-between mb-4 flex-shrink-0">
+              <h2 className="text-xl font-bold text-slate-800">Session Instructions</h2>
+              <button
+                onClick={() => {
+                  setShowSessionInstructionsModal(false);
+                  setSessionInstructions("");
+                  setMethodsInstructions("");
+                  setProgressTowardsGoalInstructions("");
+                  setRecommendedChangesInstructions("");
+                  setSessionInstructionsError("");
+                }}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <XMarkIcon className="w-6 h-6" />
+              </button>
+            </div>
+            
+                         <div className="mb-4 flex-1 overflow-y-auto">
+               {/* Main Instructions Header - Non-editable - Only show when there's content */}
+               {topHeaderText && (
+                 <div className="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-lg">
+                   <h3 className="text-lg font-bold text-slate-800 mb-3">{topHeaderText}</h3>
+                   <p className="text-slate-700 mb-2">For each session, I need 3 notes as follows:</p>
+                   <ul className="text-slate-700 space-y-1 mb-3">
+                     <li><strong>Section 1:</strong> Field "Methods"</li>
+                     <li><strong>Section 2:</strong> Field "Progress_towards_goal"</li>
+                     <li><strong>Section 3:</strong> Field "Recommended_changes"</li>
+                   </ul>
+                   <p className="text-slate-700 font-medium">Session Notes Examples and Templates</p>
+                 </div>
+               )}
+
+                                             {/* Section 1: Methods - Always visible */}
+               <div className="mb-6">
+                 <h4 className="text-lg font-bold text-slate-800 mb-3 bg-blue-50 p-3 rounded-lg border border-blue-200">
+                   Section 1: Field "Methods"
+                 </h4>
+                 <textarea
+                   value={methodsInstructions}
+                   onChange={(e) => setMethodsInstructions(e.target.value)}
+                   placeholder="Enter methods used in this session..."
+                   className="w-full h-48 px-3 py-2 border-2 border-slate-300 rounded-lg focus:outline-none focus:ring-4 focus:ring-blue-300 focus:border-blue-500 resize-none transition-all duration-200"
+                   disabled={savingSessionInstructions}
+                 />
+               </div>
+
+                                             {/* Section 2: Progress towards goal - Always visible */}
+               <div className="mb-6">
+                 <h4 className="text-lg font-bold text-slate-800 mb-3 bg-green-50 p-3 rounded-lg border border-green-200">
+                   Section 2: Field "Progress_towards_goal"
+                   </h4>
+                   <textarea
+                     value={progressTowardsGoalInstructions}
+                     onChange={(e) => setProgressTowardsGoalInstructions(e.target.value)}
+                     placeholder="Enter progress towards goals in this session..."
+                     className="w-full h-48 px-3 py-2 border-2 border-slate-300 rounded-lg focus:outline-none focus:ring-4 focus:ring-blue-300 focus:border-blue-500 resize-none transition-all duration-200"
+                     disabled={savingSessionInstructions}
+                   />
+                 </div>
+
+                              {/* Section 3: Recommended changes - Always visible */}
+                              <div className="mb-6">
+                                <h4 className="text-lg font-bold text-slate-800 mb-3 bg-purple-50 p-3 rounded-lg border border-purple-200">
+                                  Section 3: Field "Recommended_changes"
+                                </h4>
+                                <textarea
+                                  value={recommendedChangesInstructions}
+                                  onChange={(e) => setRecommendedChangesInstructions(e.target.value)}
+                                  placeholder="Enter recommended changes for next session..."
+                                  className="w-full h-48 px-3 py-2 border-2 border-slate-300 rounded-lg focus:outline-none focus:ring-4 focus:ring-blue-300 focus:border-blue-500 resize-none transition-all duration-200"
+                                  disabled={savingSessionInstructions}
+                                />
+                              </div>
+            
+
+          </div>
+
+            {sessionInstructionsError && (
+              <div className="mb-4 text-red-600 text-sm p-3 bg-red-50 border border-red-200 rounded-lg">
+                {sessionInstructionsError}
+              </div>
+            )}
+            
+            {/* Clean separator line */}
+            <div className="border-t border-slate-200 mb-4 flex-shrink-0"></div>
+            
+            <div className="flex items-center justify-end gap-3 flex-shrink-0">
+              <button
+                onClick={() => {
+                  setShowSessionInstructionsModal(false);
+                  setSessionInstructions("");
+                  setTopHeaderText("");
+                  setMethodsInstructions("");
+                  setProgressTowardsGoalInstructions("");
+                  setRecommendedChangesInstructions("");
+                  setSessionInstructionsError("");
+                }}
+                className="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveSessionInstructions}
+                disabled={savingSessionInstructions || (!methodsInstructions.trim() && !progressTowardsGoalInstructions.trim() && !recommendedChangesInstructions.trim())}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+              >
+                {savingSessionInstructions ? (
+                  <>
+                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    Save Instructions
                   </>
                 )}
               </button>
