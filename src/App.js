@@ -37,6 +37,7 @@ import EMRTypes from "./EMRTypes";
 import EMRTypeDetails from "./EMRTypeDetails";
 import { getOrCreateDeviceId } from "./utils";
 import Reports from "./Reports";
+import "./utils/logger"; // Initialize the logger system
 
 const industryOptions = [
   "Technology",
