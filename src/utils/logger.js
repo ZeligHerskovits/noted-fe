@@ -1,4 +1,4 @@
-// Simplified logger utility for automatically capturing console.log calls and saving them to debug files
+// Simplified logger utility for capturing console.log calls and saving them to a local file
 class Logger {
   constructor() {
     this.logs = [];
@@ -25,7 +25,7 @@ class Logger {
 
     // Log the logger initialization
     this.originalConsoleLog(
-      "🔧 Logger initialized - capturing all console output to files"
+      "🔧 Logger initialized - capturing all console output to memory and local file"
     );
   }
 
@@ -66,8 +66,8 @@ class Logger {
         break;
     }
 
-    // Automatically save to file
-    this.saveToFile(logEntry);
+    // Save to local file (no downloads)
+    this.saveToLocalFile(logEntry);
   }
 
   formatArg(arg) {
@@ -94,83 +94,28 @@ class Logger {
     return String(arg);
   }
 
-  saveToFile(logEntry) {
+  saveToLocalFile(logEntry) {
     try {
       // Create log entry string
       const logString = `[${logEntry.timestamp}] ${logEntry.level}: ${logEntry.message}\n`;
 
-      // Use the File System Access API if available (modern browsers)
-      if ("showSaveFilePicker" in window) {
-        this.saveToFileModern(logString);
+      // Try to use Node.js fs module if available (for development)
+      if (typeof require !== "undefined" && typeof window === "undefined") {
+        // Node.js environment - save to file
+        const fs = require("fs");
+        const path = require("path");
+        const logFile = path.join(process.cwd(), "app-logs.txt");
+
+        fs.appendFileSync(logFile, logString);
       } else {
-        // Fallback: use download approach for older browsers
-        this.saveToFileFallback(logString);
+        // Browser environment - just store in memory
+        // We can't write to local files from browser for security reasons
+        // But we keep everything in memory for debugging
       }
     } catch (error) {
-      // If file saving fails, just log the error to console
-      this.originalConsoleError("Failed to save log to file:", error);
+      // If file saving fails, just continue - don't break the app
+      // We still have logs in memory
     }
-  }
-
-  async saveToFileModern(logString) {
-    try {
-      // Check if we have a file handle already
-      if (!this.fileHandle) {
-        // Try to get existing file handle or create new one
-        try {
-          this.fileHandle = await window.showOpenFilePicker({
-            types: [
-              {
-                description: "Debug Log File",
-                accept: { "text/plain": [".log"] },
-              },
-            ],
-            multiple: false,
-          });
-        } catch (e) {
-          // If user cancels, create a new file
-          this.fileHandle = await window.showSaveFilePicker({
-            suggestedName: "debug.log",
-            types: [
-              {
-                description: "Debug Log File",
-                accept: { "text/plain": [".log"] },
-              },
-            ],
-          });
-        }
-      }
-
-      // Append to the file
-      const writable = await this.fileHandle.createWritable({
-        keepExistingData: true,
-      });
-      await writable.write(logString);
-      await writable.close();
-    } catch (error) {
-      this.originalConsoleError("Failed to save log using modern API:", error);
-      // Fallback to download method
-      this.saveToFileFallback(logString);
-    }
-  }
-
-  saveToFileFallback(logString) {
-    // Create a blob and download it
-    const blob = new Blob([logString], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-
-    // Create a temporary download link
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "debug.log";
-    a.style.display = "none";
-
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-
-    // Clean up
-    URL.revokeObjectURL(url);
   }
 
   // Method to get all logs (for debugging purposes)
@@ -199,24 +144,6 @@ class Logger {
     this.originalConsoleLog("🧹 Logs cleared");
   }
 
-  // Method to export logs as JSON
-  exportLogsAsJSON() {
-    const dataStr = JSON.stringify(this.logs, null, 2);
-    const dataBlob = new Blob([dataStr], { type: "application/json" });
-    const url = URL.createObjectURL(dataBlob);
-
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `debug-logs-${new Date().toISOString().split("T")[0]}.json`;
-    a.style.display = "none";
-
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-
-    URL.revokeObjectURL(url);
-  }
-
   // Method to get log statistics
   getLogStats() {
     const stats = {
@@ -239,6 +166,13 @@ class Logger {
 
     return stats;
   }
+
+  // Method to export logs as text (for debugging in console)
+  exportLogsAsText() {
+    return this.logs
+      .map((log) => `[${log.timestamp}] ${log.level}: ${log.message}`)
+      .join("\n");
+  }
 }
 
 // Create and export the logger instance
@@ -253,8 +187,8 @@ export const {
   getLogsByLevel,
   searchLogs,
   clearLogs,
-  exportLogsAsJSON,
   getLogStats,
+  exportLogsAsText,
 } = logger;
 
 // Also export the logger class for advanced usage
