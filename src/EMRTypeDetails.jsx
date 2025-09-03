@@ -113,6 +113,8 @@ const EMRTypeDetails = () => {
   const [topHeaderText, setTopHeaderText] = useState("");
   const [savingSessionInstructions, setSavingSessionInstructions] = useState(false);
   const [sessionInstructionsError, setSessionInstructionsError] = useState("");
+  const [sessionInstructionsSuccess, setSessionInstructionsSuccess] = useState("");
+  const [showSessionInstructionsSuccess, setShowSessionInstructionsSuccess] = useState(false);
 
   useEffect(() => {
     const fetchEmrType = async () => {
@@ -1336,9 +1338,10 @@ ${recommendedChangesInstructions.trim()}`;
         setProgressTowardsGoalInstructions("");
         setRecommendedChangesInstructions("");
         
-        // Show success message
-        setShowSuccessMessage(true);
-        setTimeout(() => setShowSuccessMessage(false), 3000);
+        // Show success message with actual backend response
+        setSessionInstructionsSuccess(data.message || "Session instructions saved successfully");
+        setShowSessionInstructionsSuccess(true);
+        setTimeout(() => setShowSessionInstructionsSuccess(false), 3000);
       } else {
         const errorData = await response.json().catch(() => ({}));
         setSessionInstructionsError(errorData.detail || "Failed to save session instructions");
@@ -2133,13 +2136,22 @@ ${recommendedChangesInstructions.trim()}`;
                     </div>
                   </div>
                   
-                  {/* Success Message */}
+                  {/* Success Messages */}
                   {showSuccessMessage && (
                     <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
                       <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                       </svg>
                       <span className="text-sm font-medium text-green-700">Status updated successfully!</span>
+                    </div>
+                  )}
+                  
+                  {showSessionInstructionsSuccess && (
+                    <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
+                      <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span className="text-sm font-medium text-green-700">{sessionInstructionsSuccess}</span>
                     </div>
                   )}
                   

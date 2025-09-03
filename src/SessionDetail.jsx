@@ -127,6 +127,9 @@ const SessionDetail = () => {
     setGeneratingSessions(true);
     setGenerateError('');
     
+    // Clear existing generated data immediately when starting generation
+    setGeneratedData(null);
+    
     try {
       const response = await fetch(`${environment.apiUrl}/sessions/${sessionId}/generate`, {
         method: 'POST',
@@ -342,8 +345,15 @@ const SessionDetail = () => {
               {generateError ? (
                 <div className="text-center h-full flex items-center justify-center">
                   <div className="text-red-600">
-                    <span className="text-2xl mb-2">⚠️</span>
+                    <span className="text-xl mb-2">⚠️</span>
                     <p className="text-sm">Error: {generateError}</p>
+                  </div>
+                </div>
+              ) : generatingSessions ? (
+                <div className="text-center h-full flex items-center justify-center">
+                  <div className="text-blue-600">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
+                    <p className="text-sm">Generating...</p>
                   </div>
                 </div>
               ) : (generatedData?.methods || session?.methods_response) ? (
@@ -369,8 +379,15 @@ const SessionDetail = () => {
               {generateError ? (
                 <div className="text-center h-full flex items-center justify-center">
                   <div className="text-red-600">
-                    <span className="text-2xl mb-2">⚠️</span>
+                    <span className="text-xl mb-2">⚠️</span>
                     <p className="text-sm">Error: {generateError}</p>
+                  </div>
+                </div>
+              ) : generatingSessions ? (
+                <div className="text-center h-full flex items-center justify-center">
+                  <div className="text-blue-600">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
+                    <p className="text-sm">Generating...</p>
                   </div>
                 </div>
               ) : (generatedData?.progress_towards_goal || session?.progress_towards_goal_response) ? (
@@ -396,8 +413,15 @@ const SessionDetail = () => {
               {generateError ? (
                 <div className="text-center h-full flex items-center justify-center">
                   <div className="text-red-600">
-                    <span className="text-2xl mb-2">⚠️</span>
+                    <span className="text-xl mb-2">⚠️</span>
                     <p className="text-sm">Error: {generateError}</p>
+                  </div>
+                </div>
+              ) : generatingSessions ? (
+                <div className="text-center h-full flex items-center justify-center">
+                  <div className="text-blue-600">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
+                    <p className="text-sm">Generating...</p>
                   </div>
                 </div>
               ) : (generatedData?.recommended_changes || session?.recommended_changes_response) ? (
