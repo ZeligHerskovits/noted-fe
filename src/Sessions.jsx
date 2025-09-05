@@ -598,7 +598,13 @@ const Sessions = () => {
             if (fieldValue) {
               // Convert date string to ISO date format (YYYY-MM-DD)
               const date = new Date(fieldValue);
-              updateData[fieldName] = date.toISOString().split('T')[0];
+              // Check if the date is valid before calling toISOString()
+              if (isNaN(date.getTime())) {
+                console.warn(`Invalid date value for field ${fieldName}:`, fieldValue);
+                updateData[fieldName] = null;
+              } else {
+                updateData[fieldName] = date.toISOString().split('T')[0];
+              }
             } else {
               updateData[fieldName] = null;  // null for empty date
             }
@@ -607,7 +613,13 @@ const Sessions = () => {
             if (fieldValue) {
               // Convert datetime-local string to timestamp without timezone
               const date = new Date(fieldValue);
-              updateData[fieldName] = date.toISOString().replace('Z', '');
+              // Check if the date is valid before calling toISOString()
+              if (isNaN(date.getTime())) {
+                console.warn(`Invalid datetime value for field ${fieldName}:`, fieldValue);
+                updateData[fieldName] = null;
+              } else {
+                updateData[fieldName] = date.toISOString().replace('Z', '');
+              }
             } else {
               updateData[fieldName] = null;  // null for empty date
             }
@@ -854,7 +866,13 @@ const Sessions = () => {
               if (fieldValue) {
                 // Convert date string to ISO date format (YYYY-MM-DD)
                 const date = new Date(fieldValue);
-                sessionData[fieldName] = date.toISOString().split('T')[0];
+                // Check if the date is valid before calling toISOString()
+                if (isNaN(date.getTime())) {
+                  console.warn(`Invalid date value for field ${fieldName}:`, fieldValue);
+                  sessionData[fieldName] = null;
+                } else {
+                  sessionData[fieldName] = date.toISOString().split('T')[0];
+                }
               } else {
                 sessionData[fieldName] = null;  // null for empty date
               }
@@ -863,7 +881,13 @@ const Sessions = () => {
               if (fieldValue) {
                 // Convert datetime-local string to timestamp without timezone
                 const date = new Date(fieldValue);
-                sessionData[fieldName] = date.toISOString().replace('Z', '');
+                // Check if the date is valid before calling toISOString()
+                if (isNaN(date.getTime())) {
+                  console.warn(`Invalid datetime value for field ${fieldName}:`, fieldValue);
+                  sessionData[fieldName] = null;
+                } else {
+                  sessionData[fieldName] = date.toISOString().replace('Z', '');
+                }
               } else {
                 sessionData[fieldName] = null;  // null for empty date
               }
@@ -1893,15 +1917,23 @@ const Sessions = () => {
                             <span className="text-xs font-medium text-purple-600 uppercase tracking-wide">Created</span>
                             <p className="text-sm font-semibold text-slate-900">
                               {editingSession?.created_at ? (() => {
-                                const formattedDate = new Date(editingSession.created_at).toLocaleDateString('en-US', {
-                                  year: 'numeric',
-                                  month: 'long',
-                                  day: 'numeric',
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                  hour12: true
-                                });
-                                return formattedDate.replace(' at ', ' ');
+                                try {
+                                  const date = new Date(editingSession.created_at);
+                                  if (isNaN(date.getTime())) {
+                                    return 'Invalid date';
+                                  }
+                                  const formattedDate = date.toLocaleDateString('en-US', {
+                                    year: 'numeric',
+                                    month: 'long',
+                                    day: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    hour12: true
+                                  });
+                                  return formattedDate.replace(' at ', ' ');
+                                } catch (error) {
+                                  return 'Invalid date';
+                                }
                               })() : '—'}
                             </p>
                           </div>

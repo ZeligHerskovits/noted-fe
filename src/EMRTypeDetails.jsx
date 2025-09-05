@@ -67,6 +67,7 @@ const EMRTypeDetails = () => {
   // Add state for chunk-based response handling
   const [chunkResponse, setChunkResponse] = useState(null);
   const [selectedChunks, setSelectedChunks] = useState(new Set());
+  const [selectedFields, setSelectedFields] = useState(new Set()); // New: individual field selection
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [confirmError, setConfirmError] = useState("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -241,6 +242,7 @@ const EMRTypeDetails = () => {
     setAnalysisResults(null);
     setChunkResponse(null);
     setSelectedChunks(new Set());
+    setSelectedFields(new Set()); // Clear field selections too
     setConfirmError("");
     setAnalyzeProgress({ progress: 0, status: "starting", message: "Starting analysis..." });
     setUserStartedAnalysis(true); // Current user is starting the analysis
@@ -277,6 +279,7 @@ const EMRTypeDetails = () => {
           setChunkResponse(analyzeData);
           setDropdownOpen(false);
           setSelectedChunks(new Set());
+          setSelectedFields(new Set()); // Clear field selections too
           setAnalysisResults(null);
           setAnalyzeProgress(null);
           // Stop progress polling since we got the data directly
@@ -519,22 +522,52 @@ const EMRTypeDetails = () => {
   };
 
   const handleConfirmChunk = async () => {
-    if (selectedChunks.size === 0) {
-      setConfirmError("Please select at least one response from the dropdown first.");
+    if (selectedChunks.size === 0 && selectedFields.size === 0) {
+      setConfirmError("Please select at least one chunk or individual field first.");
       return;
     }
 
-    setConfirmLoading(true);
+    // Clear any previous errors
     setConfirmError("");
+
+    setConfirmLoading(true);
     
     try {
-      // Send all selected chunks to backend
+      // Process selected chunks (full chunks)
       const selectedChunkArray = Array.from(selectedChunks).map(chunkIndex => {
         const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === chunkIndex);
         return {
           selected_chunk_index: chunk.chunk_index,
           selected_chunk_response: chunk.response,
           selected_chunk_label: chunk.label || null
+        };
+      });
+
+      // Process selected individual fields
+      const selectedFieldsArray = Array.from(selectedFields).map(fieldKey => {
+        const [fieldName, chunkIndex] = fieldKey.split('|');
+        const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === parseInt(chunkIndex));
+        
+        // Extract the specific field value from the chunk response
+        let fieldValue = 'Empty';
+        if (chunk && typeof chunk.response === 'string') {
+          const chunkData = {};
+          chunk.response.split('\n').forEach(line => {
+            const [key, ...valueParts] = line.split(':');
+            if (key && valueParts.length > 0) {
+              const value = valueParts.join(':').trim();
+              const normalizedKey = key.trim().toLowerCase();
+              chunkData[normalizedKey] = value;
+            }
+          });
+          fieldValue = chunkData[fieldName] || 'Empty';
+        }
+        
+        return {
+          field_name: fieldName,
+          field_value: fieldValue,
+          chunk_index: parseInt(chunkIndex),
+          chunk_label: chunk ? (chunk.label || null) : null
         };
       });
 
@@ -546,7 +579,8 @@ const EMRTypeDetails = () => {
         },
         body: JSON.stringify({
           emr_type_id: id,
-          selected_chunks: selectedChunkArray
+          selected_chunks: selectedChunkArray,
+          selected_fields: selectedFieldsArray
         }),
       });
       
@@ -557,6 +591,7 @@ const EMRTypeDetails = () => {
         // Clear chunk response and selected chunks
         setChunkResponse(null);
         setSelectedChunks(new Set());
+        setSelectedFields(new Set()); // Clear field selections too
         setDropdownOpen(false);
         
         // Fetch and display the analysis results after saving
@@ -1306,7 +1341,7 @@ ${recommendedChangesInstructions.trim()}`;
     
     try {
       const response = await fetch(`${environment.apiUrl}/emr-types/save-session-instructions/`, {
-        method: "POST",
+        method: "PUT",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${getToken()}`,
@@ -2397,12 +2432,23 @@ ${recommendedChangesInstructions.trim()}`;
                       <div className="flex items-center gap-3 -mb-1">
                         <div className="flex-1">
                           <div className="text-sm text-slate-600 mb-0 -mt-2">
-                            {selectedChunks.size > 0 
-                              ? `${selectedChunks.size} response${selectedChunks.size > 1 ? 's' : ''} selected (${Array.from(selectedChunks).map(chunkIndex => {
-                                  const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === chunkIndex);
-                                  return `Chunk ${chunk ? chunk.chunk_index + 1 : chunkIndex + 1}`;
-                                }).join(', ')})` 
-                              : "Select responses from the grid below..."}
+                            {(selectedChunks.size > 0 || selectedFields.size > 0) ? (
+                              <div className="space-y-1">
+                                {selectedChunks.size > 0 && (
+                                  <div>
+                                    {selectedChunks.size} chunk{selectedChunks.size > 1 ? 's' : ''} selected: {Array.from(selectedChunks).map(chunkIndex => {
+                                      const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === chunkIndex);
+                                      return `Chunk ${chunk ? chunk.chunk_index + 1 : chunkIndex + 1}`;
+                                    }).join(', ')}
+                                  </div>
+                                )}
+                                {selectedFields.size > 0 && selectedChunks.size === 0 && (
+                                  <div>
+                                    {selectedFields.size} field{selectedFields.size > 1 ? 's' : ''} selected individually
+                                  </div>
+                                )}
+                              </div>
+                            ) : "Select chunks or individual fields from the grid below..."}
                           </div>
                         </div>
                         
@@ -2410,9 +2456,9 @@ ${recommendedChangesInstructions.trim()}`;
                           <button
                             className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-base font-semibold disabled:opacity-60"
                             onClick={handleConfirmChunk}
-                            disabled={selectedChunks.size === 0 || confirmLoading}
+                            disabled={(selectedChunks.size === 0 && selectedFields.size === 0) || confirmLoading}
                           >
-                            {confirmLoading ? "Confirming..." : "Confirm"}
+                            {confirmLoading ? "Confirming..." : "Confirm Selection"}
                           </button>
                           
                           {/* Grid Expander Button - positioned under Confirm button */}
@@ -2475,13 +2521,47 @@ ${recommendedChangesInstructions.trim()}`;
                                           type="checkbox"
                                           checked={isSelected}
                                           onChange={() => {
-                                            const newSelected = new Set(selectedChunks);
+                                            let newSelectedChunks = new Set();
+                                            let newSelectedFields = new Set();
+                                            
                                             if (isSelected) {
-                                              newSelected.delete(chunk.chunk_index);
+                                              // Unselecting chunk - clear everything
+                                              // Keep other individual field selections that are not from this chunk
+                                              selectedFields.forEach(fieldKey => {
+                                                const [, chunkIndex] = fieldKey.split('|');
+                                                if (parseInt(chunkIndex) !== chunk.chunk_index) {
+                                                  newSelectedFields.add(fieldKey);
+                                                }
+                                              });
                                             } else {
-                                              newSelected.add(chunk.chunk_index);
+                                              // Selecting chunk - only allow one chunk at a time
+                                              // Clear all previous selections and select this chunk
+                                              newSelectedChunks.add(chunk.chunk_index);
+                                              
+                                              // Automatically select all fields in this chunk
+                                              // Get all unique field names from the current chunk response (same logic as grid)
+                                              const allFields = new Set();
+                                              chunkResponse.all_chunks.forEach((chunkItem) => {
+                                                if (typeof chunkItem.response === 'string') {
+                                                  chunkItem.response.split('\n').forEach(line => {
+                                                    const [key] = line.split(':');
+                                                    if (key && key.trim()) {
+                                                      const normalizedKey = key.trim().toLowerCase();
+                                                      allFields.add(normalizedKey);
+                                                    }
+                                                  });
+                                                }
+                                              });
+                                              
+                                              // Add all fields from this chunk to selection
+                                              Array.from(allFields).forEach(fieldName => {
+                                                const fieldKey = `${fieldName}|${chunk.chunk_index}`;
+                                                newSelectedFields.add(fieldKey);
+                                              });
                                             }
-                                            setSelectedChunks(newSelected);
+                                            
+                                            setSelectedChunks(newSelectedChunks);
+                                            setSelectedFields(newSelectedFields);
                                           }}
                                           className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
                                         />
@@ -2537,13 +2617,101 @@ ${recommendedChangesInstructions.trim()}`;
                                       });
                                     }
                                     
-                                    const isSelected = selectedChunks.has(chunk.chunk_index);
+                                    const isChunkSelected = selectedChunks.has(chunk.chunk_index);
+                                    const fieldKey = `${field}|${chunk.chunk_index}`;
+                                    const isFieldSelected = selectedFields.has(fieldKey);
+                                    
+                                    // Check if any other field in this row is selected
+                                    const isRowFieldSelected = Array.from(selectedFields).some(selectedKey => {
+                                      const [selectedField] = selectedKey.split('|');
+                                      return selectedField === field && selectedKey !== fieldKey;
+                                    });
+                                    
+                                    // Check if any chunk is selected (disables all individual fields)
+                                    // const anyChunkSelected = selectedChunks.size > 0; // No longer needed with new logic
+                                    
                                     const baseBgColor = index % 2 === 0 ? 'bg-white' : 'bg-gray-100';
-                                    const selectedBgColor = isSelected ? 'bg-blue-100' : '';
+                                    const selectedBgColor = isChunkSelected ? 'bg-blue-100' : (isFieldSelected ? 'bg-blue-100' : '');
+                                    const fieldValue = chunkData[field] || 'Empty';
                                     
                                     return (
-                                      <td key={`${chunk.chunk_index}-${field}`} className={`px-4 py-3 text-sm text-slate-700 ${baseBgColor} ${selectedBgColor}`}>
-                                        {chunkData[field] || 'Empty'}
+                                      <td key={`${chunk.chunk_index}-${field}`} className={`px-4 py-3 text-sm text-slate-700 ${baseBgColor} ${selectedBgColor} relative`}>
+                                        <div className="relative">
+                                          {fieldValue}
+                                          {/* Individual field checkbox - positioned absolutely to not affect layout */}
+                                          <input
+                                              type="checkbox"
+                                              checked={isFieldSelected}
+                                              disabled={isRowFieldSelected && !isFieldSelected}
+                                                                                        onChange={() => {
+                                                if (isRowFieldSelected && !isFieldSelected) {
+                                                  // Cannot select if another field in same row is already selected
+                                                  return;
+                                                }
+                                                
+                                                let newSelectedFields = new Set(selectedFields);
+                                                let newSelectedChunks = new Set(selectedChunks);
+                                                
+                                                if (isFieldSelected) {
+                                                  // Unselecting field - simple removal
+                                                  newSelectedFields.delete(fieldKey);
+                                                  
+                                                  // If this chunk was selected as a whole, unselect it when any field is unselected
+                                                  if (newSelectedChunks.has(chunk.chunk_index)) {
+                                                    newSelectedChunks.delete(chunk.chunk_index);
+                                                  }
+                                                } else {
+                                                  // Selecting field - clear chunk selection and any fields from the same row
+                                                  newSelectedChunks.clear();
+                                                  
+                                                  // Remove any fields from the same row (but keep fields from other rows)
+                                                  const fieldsToKeep = Array.from(newSelectedFields).filter(selectedKey => {
+                                                    const [selectedField] = selectedKey.split('|');
+                                                    return selectedField !== field; // Keep fields from different rows
+                                                  });
+                                                  
+                                                  newSelectedFields = new Set(fieldsToKeep);
+                                                  
+                                                  // Add the new field selection
+                                                  newSelectedFields.add(fieldKey);
+                                                }
+                                                
+                                                // Auto-check chunk header if all fields in this chunk are now selected
+                                                const allFieldsInThisChunk = new Set();
+                                                chunkResponse.all_chunks.forEach((chunkItem) => {
+                                                  if (typeof chunkItem.response === 'string') {
+                                                    chunkItem.response.split('\n').forEach(line => {
+                                                      const [key] = line.split(':');
+                                                      if (key && key.trim()) {
+                                                        const normalizedKey = key.trim().toLowerCase();
+                                                        allFieldsInThisChunk.add(normalizedKey);
+                                                      }
+                                                    });
+                                                  }
+                                                });
+                                                
+                                                const selectedFieldsInThisChunk = Array.from(newSelectedFields).filter(selectedKey => {
+                                                  const [, chunkIndex] = selectedKey.split('|');
+                                                  return parseInt(chunkIndex) === chunk.chunk_index;
+                                                });
+                                                
+                                                // If all fields in this chunk are selected, auto-check the chunk
+                                                if (selectedFieldsInThisChunk.length === allFieldsInThisChunk.size) {
+                                                  newSelectedChunks.add(chunk.chunk_index);
+                                                }
+                                                
+                                                setSelectedFields(newSelectedFields);
+                                                setSelectedChunks(newSelectedChunks);
+                                              }}
+                                              className={`absolute top-0 right-0 w-3 h-3 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 ${
+                                                (isRowFieldSelected && !isFieldSelected) ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                                              }`}
+                                              title={
+                                                (isRowFieldSelected && !isFieldSelected) ? 'Only one field per row can be selected' :
+                                                `Select field: ${field.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}`
+                                              }
+                                            />
+                                        </div>
                                       </td>
                                     );
                                   })}
