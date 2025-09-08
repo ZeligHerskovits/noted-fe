@@ -35,8 +35,11 @@ import Sessions from "./Sessions";
 import SessionDetail from "./SessionDetail";
 import EMRTypes from "./EMRTypes";
 import EMRTypeDetails from "./EMRTypeDetails";
+import Settings from "./Settings";
 import { getOrCreateDeviceId } from "./utils";
 import Reports from "./Reports";
+import MultiSelectDropdown from "./components/MultiSelectDropdown";
+import { api, typeWritingOptions } from "./utils/api";
 import "./utils/logger"; // Initialize the logger system
 
 const industryOptions = [
@@ -1714,6 +1717,7 @@ const Profile = () => {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
   const [editPersonal, setEditPersonal] = React.useState(false);
+  const [editEMR, setEditEMR] = React.useState(false);
   const [editCompany, setEditCompany] = React.useState(false);
   const [personalForm, setPersonalForm] = React.useState(null);
   const [companyForm, setCompanyForm] = React.useState({
@@ -1728,8 +1732,48 @@ const Profile = () => {
   const [resetPwMsg, setResetPwMsg] = React.useState("");
   const [personalError, setPersonalError] = React.useState("");
   const [companyError, setCompanyError] = React.useState("");
+  const [successMessage, setSuccessMessage] = React.useState("");
+
+  // New fields state
+  const [emrTypes, setEmrTypes] = React.useState([]);
+  const [documentationMethods, setDocumentationMethods] = React.useState([]);
+  const [copingSkills, setCopingSkills] = React.useState([]);
+  const [clinicalSpecialties, setClinicalSpecialties] = React.useState([]);
+  const [loadingOptions, setLoadingOptions] = React.useState(false);
+
   const navigate = useNavigate();
   const auth = useAuth();
+
+  // Load dropdown options
+  React.useEffect(() => {
+    const loadOptions = async () => {
+      setLoadingOptions(true);
+      try {
+        const [
+          emrTypesData,
+          docMethodsData,
+          copingSkillsData,
+          specialtiesData,
+        ] = await Promise.all([
+          api.getEMRTypes(),
+          api.getDocumentationMethods(),
+          api.getCopingSkills(),
+          api.getClinicalSpecialties(),
+        ]);
+
+        setEmrTypes(emrTypesData);
+        setDocumentationMethods(docMethodsData);
+        setCopingSkills(copingSkillsData);
+        setClinicalSpecialties(specialtiesData);
+      } catch (error) {
+        console.error("Failed to load dropdown options:", error);
+      } finally {
+        setLoadingOptions(false);
+      }
+    };
+
+    loadOptions();
+  }, []);
 
   React.useEffect(() => {
     const url = userId
@@ -1748,6 +1792,11 @@ const Profile = () => {
           is_active: data.is_active,
           user_type: data.user_type || "",
           session_instructions: data.session_instructions || "",
+          emr_types: data.emr_types || [],
+          documentation_methods: data.documentation_methods || [],
+          coping_skills: data.coping_skills || [],
+          clinical_specialties: data.clinical_specialties || [],
+          type_writing: data.type_writing || [],
         });
         setCompanyForm({
           name: data.company?.name || data.company_name || "",
@@ -1773,6 +1822,7 @@ const Profile = () => {
 
   const handleSavePersonal = async () => {
     setPersonalError("");
+    setSuccessMessage("");
     try {
       // Use the original email if it was not changed
       const emailToSend =
@@ -1790,6 +1840,11 @@ const Profile = () => {
           : null,
         user_type: personalForm.user_type ? personalForm.user_type : null,
         session_instructions: personalForm.session_instructions || null,
+        emr_types: personalForm.emr_types || [],
+        documentation_methods: personalForm.documentation_methods || [],
+        coping_skills: personalForm.coping_skills || [],
+        clinical_specialties: personalForm.clinical_specialties || [],
+        type_writing: personalForm.type_writing || [],
       };
       const url = userId
         ? `${environment.apiUrl}/users/${userId}`
@@ -1806,6 +1861,10 @@ const Profile = () => {
         const updated = await res.json();
         setUser((u) => ({ ...u, ...updated }));
         setEditPersonal(false);
+        setEditEMR(false);
+        setEditCompany(false);
+        setSuccessMessage("Profile updated successfully!");
+        setTimeout(() => setSuccessMessage(""), 3000);
       } else {
         let msg = "Failed to update personal info.";
         try {
@@ -1825,6 +1884,8 @@ const Profile = () => {
   };
 
   const handleSaveCompany = async () => {
+    setCompanyError("");
+    setSuccessMessage("");
     try {
       const companyId = user.company?.id;
       if (!companyId) {
@@ -1848,8 +1909,12 @@ const Profile = () => {
       if (res.ok) {
         const updated = await res.json();
         setUser((u) => ({ ...u, company: { ...u.company, ...updated } }));
+        setEditPersonal(false);
+        setEditEMR(false);
         setEditCompany(false);
         setCompanyError("");
+        setSuccessMessage("Company information updated successfully!");
+        setTimeout(() => setSuccessMessage(""), 3000);
       } else {
         let msg = "Failed to update company info.";
         try {
@@ -1926,27 +1991,57 @@ const Profile = () => {
           </div>
         </div>
       )}
-      <div className="w-full max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8 bg-transparent">
+      <div className="w-full max-w-6xl mx-auto bg-gradient-to-br from-slate-50 to-blue-50 rounded-3xl p-8 shadow-xl">
         {loading ? (
           <div>Loading...</div>
         ) : error ? (
           <div className="text-red-500">{error}</div>
         ) : user ? (
           <>
-            {/* Personal Info Card */}
-            <div className="bg-white rounded-2xl shadow-lg p-0 flex flex-col items-stretch min-w-[320px] border border-slate-100 relative">
-              <div className="flex items-center gap-2 px-6 py-4 border-b border-slate-100 bg-slate-50 rounded-t-2xl justify-between">
-                <span className="flex items-center gap-2">
+            {/* Success Message */}
+            {successMessage && (
+              <div className="mb-6 p-4 bg-green-100 border border-green-400 text-green-700 rounded-lg shadow-sm">
+                <div className="flex items-center">
+                  <span className="text-green-500 mr-2">✓</span>
+                  {successMessage}
+                </div>
+              </div>
+            )}
+
+            {/* User Header - Top Center */}
+            <div className="flex flex-col items-center mb-8">
+              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-4xl font-bold text-white shadow-lg mb-4">
+                {user.full_name
+                  ? user.full_name
+                      .split(" ")
+                      .map((n) => n[0])
+                      .join("")
+                  : "U"}
+              </div>
+              <h1 className="text-3xl font-extrabold text-slate-800 mb-2">
+                {user.full_name}
+              </h1>
+              <p className="text-slate-500 text-lg">{user.email}</p>
+            </div>
+
+            {/* Three Sections Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Personal Info Card */}
+              <div className="bg-white rounded-2xl shadow-lg p-6 border border-slate-100 relative">
+                <div className="flex items-center gap-2 mb-4">
                   <span className="text-2xl">👤</span>
                   <span className="text-lg font-bold text-slate-700 tracking-wide">
                     Personal Info
                   </span>
-                </span>
-                <div className="flex items-center gap-2">
-                  {!editPersonal && (
+                  {!editPersonal && !editEMR && !editCompany && (
                     <button
-                      className="text-gray-400 hover:text-blue-600 text-xl"
-                      onClick={() => setEditPersonal(true)}
+                      className="text-gray-400 hover:text-blue-600 text-xl ml-auto"
+                      onClick={() => {
+                        setEditPersonal(true);
+                        setEditEMR(false);
+                        setEditCompany(false);
+                        setSuccessMessage("");
+                      }}
                       title="Edit Personal Info"
                     >
                       ✏️
@@ -1954,57 +2049,14 @@ const Profile = () => {
                   )}
                   {auth.user?.role_id === 3 && (
                     <button
-                      className="px-3 py-1 bg-red-600 text-white rounded-lg shadow hover:bg-red-700 font-semibold text-sm ml-2"
+                      className="px-2.5 py-0.5 bg-red-600 text-white rounded shadow hover:bg-red-700 font-medium text-xs ml-2"
                       onClick={() => setShowDeleteModal(true)}
                     >
                       Delete User
                     </button>
                   )}
                 </div>
-              </div>
-              <div className="flex flex-col items-center px-8 py-6">
-                <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-3xl font-bold text-white shadow-md mb-4">
-                  {user.full_name
-                    ? user.full_name
-                        .split(" ")
-                        .map((n) => n[0])
-                        .join("")
-                    : "U"}
-                </div>
-                {editPersonal ? (
-                  <>
-                    <input
-                      className="text-2xl font-extrabold text-slate-800 mb-1 w-full text-center border-b border-slate-200 focus:outline-none focus:border-blue-400"
-                      value={personalForm.full_name}
-                      onChange={(e) =>
-                        setPersonalForm((f) => ({
-                          ...f,
-                          full_name: e.target.value,
-                        }))
-                      }
-                      maxLength={100}
-                      style={{ background: "transparent" }}
-                    />
-                    <input
-                      className="text-slate-500 mb-4 w-full text-center border-b border-slate-200 focus:outline-none focus:border-blue-400"
-                      value={personalForm.email}
-                      onChange={(e) =>
-                        setPersonalForm((f) => ({
-                          ...f,
-                          email: e.target.value,
-                        }))
-                      }
-                    />
-                  </>
-                ) : (
-                  <>
-                    <div className="text-2xl font-extrabold text-slate-800 mb-1">
-                      {user.full_name}
-                    </div>
-                    <div className="text-slate-500 mb-4">{user.email}</div>
-                  </>
-                )}
-                <div className="w-full flex flex-col gap-2 mt-2">
+                <div className="space-y-3">
                   <div className="flex items-center gap-2">
                     <span className={labelClass}>Mobile:</span>
                     {editPersonal ? (
@@ -2026,6 +2078,7 @@ const Profile = () => {
                       </span>
                     )}
                   </div>
+
                   <div className="flex items-center gap-2">
                     <span className={labelClass}>Company:</span>
                     <span
@@ -2038,6 +2091,7 @@ const Profile = () => {
                       {user.company?.name || user.company_name || ""}
                     </span>
                   </div>
+
                   <div className="flex items-center gap-2">
                     <span className={labelClass}>Password:</span>
                     <span className={valueClass}>********</span>
@@ -2083,6 +2137,7 @@ const Profile = () => {
                       </span>
                     )}
                   </div>
+
                   <div className="flex items-center gap-2">
                     <span className={labelClass}>Active:</span>
                     {editPersonal && auth.user?.role_id === 3 ? (
@@ -2111,6 +2166,7 @@ const Profile = () => {
                       </span>
                     )}
                   </div>
+
                   <div className="flex items-center gap-2">
                     <span className={labelClass}>User Type:</span>
                     {editPersonal ? (
@@ -2138,10 +2194,9 @@ const Profile = () => {
                     )}
                   </div>
 
-                  {/* Session Instructions Field - Only show when editing */}
-                  {editPersonal && (
-                    <div className="flex items-start gap-2">
-                      <span className={labelClass}>Session Instructions:</span>
+                  <div className="flex items-start gap-2">
+                    <span className={labelClass}>Session Instructions:</span>
+                    {editPersonal ? (
                       <textarea
                         className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-full min-h-[60px] resize-none"
                         value={personalForm.session_instructions || ""}
@@ -2153,13 +2208,7 @@ const Profile = () => {
                         }
                         placeholder="Enter any special session instructions"
                       />
-                    </div>
-                  )}
-
-                  {/* Display Session Instructions when not editing */}
-                  {!editPersonal && (
-                    <div className="flex items-start gap-2">
-                      <span className={labelClass}>Session Instructions:</span>
+                    ) : (
                       <span
                         className={
                           user.session_instructions ? valueClass : naClass
@@ -2167,8 +2216,8 @@ const Profile = () => {
                       >
                         {user.session_instructions || ""}
                       </span>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
                 {editPersonal && (
                   <>
@@ -2183,6 +2232,8 @@ const Profile = () => {
                         className="px-4 py-1 bg-gray-200 text-slate-700 rounded hover:bg-gray-300"
                         onClick={() => {
                           setEditPersonal(false);
+                          setEditEMR(false);
+                          setEditCompany(false);
                           setPersonalForm({
                             full_name: user.full_name,
                             email: user.email,
@@ -2191,6 +2242,13 @@ const Profile = () => {
                             user_type: user.user_type || "",
                             session_instructions:
                               user.session_instructions || "",
+                            emr_types: user.emr_types || [],
+                            documentation_methods:
+                              user.documentation_methods || [],
+                            coping_skills: user.coping_skills || [],
+                            clinical_specialties:
+                              user.clinical_specialties || [],
+                            type_writing: user.type_writing || [],
                           });
                         }}
                       >
@@ -2205,224 +2263,590 @@ const Profile = () => {
                   </>
                 )}
               </div>
-            </div>
-            {/* Company Info Card */}
-            <div className="bg-white rounded-2xl shadow-lg p-0 flex flex-col items-stretch min-w-[320px] border border-slate-100 relative">
-              <div className="flex items-center gap-2 px-6 py-4 border-b border-slate-100 bg-slate-50 rounded-t-2xl justify-between">
-                <span className="flex items-center gap-2">
+
+              {/* EMR Info Card - Middle */}
+              <div className="bg-white rounded-2xl shadow-lg p-6 border border-slate-100 relative">
+                <div className="flex items-center gap-2 mb-4">
+                  <span className="text-2xl">💻</span>
+                  <span className="text-lg font-bold text-slate-700 tracking-wide">
+                    EMR Info
+                  </span>
+                  {!editPersonal && !editEMR && !editCompany && (
+                    <button
+                      className="text-gray-400 hover:text-blue-600 text-xl ml-auto"
+                      onClick={() => {
+                        setEditPersonal(false);
+                        setEditEMR(true);
+                        setEditCompany(false);
+                        setSuccessMessage("");
+                      }}
+                      title="Edit EMR Info"
+                    >
+                      ✏️
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  {/* EMR Types */}
+                  <div className="flex items-start gap-2">
+                    <span className={labelClass}>EMR Types:</span>
+                    <div className="flex-1">
+                      {editEMR ? (
+                        <MultiSelectDropdown
+                          options={emrTypes}
+                          selectedValues={personalForm.emr_types || []}
+                          onChange={(values) =>
+                            setPersonalForm((f) => ({
+                              ...f,
+                              emr_types: values,
+                            }))
+                          }
+                          placeholder="Select EMR types..."
+                          displayKey="name"
+                          valueKey="id"
+                          disabled={loadingOptions}
+                        />
+                      ) : (
+                        <div>
+                          {user.emr_types && user.emr_types.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {user.emr_types.map((emrType) => {
+                                const id =
+                                  typeof emrType === "string"
+                                    ? emrType
+                                    : emrType.id;
+                                const name =
+                                  typeof emrType === "string"
+                                    ? emrTypes.find((opt) => opt.id === emrType)
+                                        ?.name || emrType
+                                    : emrType.name;
+                                return (
+                                  <span
+                                    key={id}
+                                    className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-blue-100 text-blue-800"
+                                  >
+                                    {name}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <span className={naClass}>None selected</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Documentation Methods */}
+                  <div className="flex items-start gap-2">
+                    <span className={labelClass}>Documentation Methods:</span>
+                    <div className="flex-1">
+                      {editEMR ? (
+                        <MultiSelectDropdown
+                          options={documentationMethods}
+                          selectedValues={
+                            personalForm.documentation_methods || []
+                          }
+                          onChange={(values) =>
+                            setPersonalForm((f) => ({
+                              ...f,
+                              documentation_methods: values,
+                            }))
+                          }
+                          placeholder="Select documentation methods..."
+                          displayKey="name"
+                          valueKey="id"
+                          disabled={loadingOptions}
+                        />
+                      ) : (
+                        <div>
+                          {user.documentation_methods &&
+                          user.documentation_methods.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {user.documentation_methods.map((method) => {
+                                const id =
+                                  typeof method === "string"
+                                    ? method
+                                    : method.id;
+                                const name =
+                                  typeof method === "string"
+                                    ? documentationMethods.find(
+                                        (opt) => opt.id === method
+                                      )?.name || method
+                                    : method.name;
+                                return (
+                                  <span
+                                    key={id}
+                                    className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-green-100 text-green-800"
+                                  >
+                                    {name}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <span className={naClass}>None selected</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Coping Skills */}
+                  <div className="flex items-start gap-2">
+                    <span className={labelClass}>Coping Skills:</span>
+                    <div className="flex-1">
+                      {editEMR ? (
+                        <MultiSelectDropdown
+                          options={copingSkills}
+                          selectedValues={personalForm.coping_skills || []}
+                          onChange={(values) =>
+                            setPersonalForm((f) => ({
+                              ...f,
+                              coping_skills: values,
+                            }))
+                          }
+                          placeholder="Select coping skills..."
+                          displayKey="short_description"
+                          valueKey="id"
+                          disabled={loadingOptions}
+                        />
+                      ) : (
+                        <div>
+                          {user.coping_skills &&
+                          user.coping_skills.length > 0 ? (
+                            <div className="flex flex-wrap gap-1 items-center">
+                              {user.coping_skills.map((skill) => {
+                                const id =
+                                  typeof skill === "string" ? skill : skill.id;
+                                const name =
+                                  typeof skill === "string"
+                                    ? copingSkills.find(
+                                        (opt) => opt.id === skill
+                                      )?.short_description || skill
+                                    : skill.short_description || skill.name;
+                                const longDesc =
+                                  typeof skill === "string"
+                                    ? copingSkills.find(
+                                        (opt) => opt.id === skill
+                                      )?.long_description ||
+                                      "No description available"
+                                    : skill.long_description ||
+                                      "No description available";
+
+                                return (
+                                  <div key={id} className="relative group">
+                                    <span className="inline-flex items-center gap-2 px-2 py-1 rounded-md text-xs font-medium bg-purple-100 text-purple-800">
+                                      {name}
+                                      <span className="text-gray-600 hover:text-gray-800 cursor-help text-xs bg-gray-300 rounded-full w-4 h-4 flex items-center justify-center">
+                                        i
+                                      </span>
+                                    </span>
+                                    <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-white text-black text-xs rounded-lg border border-gray-200 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-10 max-w-xs">
+                                      <div className="max-w-xs break-words">
+                                        {longDesc}
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <span className={naClass}>None selected</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Clinical Specialties */}
+                  <div className="flex items-start gap-2">
+                    <span className={labelClass}>Clinical Specialties:</span>
+                    <div className="flex-1">
+                      {editEMR ? (
+                        <MultiSelectDropdown
+                          options={clinicalSpecialties}
+                          selectedValues={
+                            personalForm.clinical_specialties || []
+                          }
+                          onChange={(values) =>
+                            setPersonalForm((f) => ({
+                              ...f,
+                              clinical_specialties: values,
+                            }))
+                          }
+                          placeholder="Select clinical specialties..."
+                          displayKey="short_description"
+                          valueKey="id"
+                          disabled={loadingOptions}
+                        />
+                      ) : (
+                        <div>
+                          {user.clinical_specialties &&
+                          user.clinical_specialties.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {user.clinical_specialties.map((specialty) => {
+                                const id =
+                                  typeof specialty === "string"
+                                    ? specialty
+                                    : specialty.id;
+                                const name =
+                                  typeof specialty === "string"
+                                    ? clinicalSpecialties.length > 0
+                                      ? clinicalSpecialties.find(
+                                          (opt) => opt.id === specialty
+                                        )?.short_description || specialty
+                                      : specialty
+                                    : specialty.short_description ||
+                                      specialty.name;
+
+                                const longDesc =
+                                  typeof specialty === "string"
+                                    ? clinicalSpecialties.find(
+                                        (opt) => opt.id === specialty
+                                      )?.long_description ||
+                                      "No description available"
+                                    : specialty.long_description ||
+                                      "No description available";
+
+                                return (
+                                  <div key={id} className="relative group">
+                                    <span
+                                      className="inline-flex items-center gap-2 px-2 py-1 rounded-md text-xs font-medium bg-rose-100 border border-rose-200"
+                                      style={{
+                                        color: "#be185d",
+                                        backgroundColor: "#fdf2f8",
+                                        borderColor: "#fce7f3",
+                                      }}
+                                    >
+                                      {name}
+                                      <span className="text-gray-600 hover:text-gray-800 cursor-help text-xs bg-gray-300 rounded-full w-4 h-4 flex items-center justify-center">
+                                        i
+                                      </span>
+                                    </span>
+                                    <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-white text-black text-xs rounded-lg border border-gray-200 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-10 max-w-xs">
+                                      <div className="max-w-xs break-words">
+                                        {longDesc}
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <span className={naClass}>None selected</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Type Writing */}
+                  <div className="flex items-start gap-2">
+                    <span className={labelClass}>Type Writing:</span>
+                    <div className="flex-1">
+                      {editEMR ? (
+                        <MultiSelectDropdown
+                          options={typeWritingOptions}
+                          selectedValues={personalForm.type_writing || []}
+                          onChange={(values) =>
+                            setPersonalForm((f) => ({
+                              ...f,
+                              type_writing: values,
+                            }))
+                          }
+                          placeholder="Select type writing options..."
+                          disabled={loadingOptions}
+                        />
+                      ) : (
+                        <div>
+                          {user.type_writing && user.type_writing.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {user.type_writing.map((type) => (
+                                <span
+                                  key={type}
+                                  className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-indigo-100 text-indigo-800"
+                                >
+                                  {type}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className={naClass}>None selected</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Save/Cancel buttons for EMR Info */}
+                {editEMR && (
+                  <div className="flex gap-2 mt-6">
+                    <button
+                      className="px-4 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
+                      onClick={handleSavePersonal}
+                    >
+                      Save
+                    </button>
+                    <button
+                      className="px-4 py-1 bg-gray-200 text-slate-700 rounded hover:bg-gray-300"
+                      onClick={() => {
+                        setEditPersonal(false);
+                        setEditEMR(false);
+                        setEditCompany(false);
+                        setPersonalForm({
+                          full_name: user.full_name,
+                          email: user.email,
+                          mobile_phone: user.mobile_phone,
+                          is_active: user.is_active,
+                          user_type: user.user_type || "",
+                          session_instructions: user.session_instructions || "",
+                          emr_types: user.emr_types || [],
+                          documentation_methods:
+                            user.documentation_methods || [],
+                          coping_skills: user.coping_skills || [],
+                          clinical_specialties: user.clinical_specialties || [],
+                          type_writing: user.type_writing || [],
+                        });
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
+              {/* Company Info Card - Right */}
+              <div className="bg-white rounded-2xl shadow-lg p-6 border border-slate-100 relative">
+                <div className="flex items-center gap-2 mb-4">
                   <span className="text-2xl">🏢</span>
                   <span className="text-lg font-bold text-slate-700 tracking-wide">
                     Company Info
                   </span>
-                </span>
-                {!editCompany && auth.user.role_id === 3 && (
-                  <button
-                    className="text-gray-400 hover:text-blue-600 text-xl"
-                    onClick={() => setEditCompany(true)}
-                    title="Edit Company Info"
-                  >
-                    ✏️
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-col gap-3 px-8 py-6">
-                {editCompany ? (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg">🏢</span>
-                      <span className={labelClass}>Name:</span>
-                      <input
-                        className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-40"
-                        value={companyForm.name}
-                        onChange={(e) =>
-                          setCompanyForm((f) => ({
-                            ...f,
-                            name: e.target.value,
-                          }))
-                        }
-                        maxLength={100}
-                      />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg">💻</span>
-                      <span className={labelClass}>EMR:</span>
-                      <select
-                        className="block w-40 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
-                        value={companyForm.emr}
-                        onChange={(e) =>
-                          setCompanyForm((f) => ({ ...f, emr: e.target.value }))
-                        }
-                      >
-                        <option value="">Select EMR</option>
-                        <option value="Epic">Epic</option>
-                        <option value="Cerner">Cerner</option>
-                        <option value="Athena">Athena</option>
-                        <option value="Other">Other</option>
-                      </select>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg">🏷️</span>
-                      <span className={labelClass}>Industry:</span>
-                      <select
-                        className="block w-40 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
-                        value={companyForm.company_industry}
-                        onChange={(e) =>
-                          setCompanyForm((f) => ({
-                            ...f,
-                            company_industry: e.target.value,
-                          }))
-                        }
-                      >
-                        <option value="">Select Industry</option>
-                        <option value="Healthcare">Healthcare</option>
-                        <option value="Dental">Dental</option>
-                        <option value="Other">Other</option>
-                      </select>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg">📍</span>
-                      <span className={labelClass}>Address:</span>
-                      <input
-                        className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-32"
-                        value={companyForm.address}
-                        onChange={(e) =>
-                          setCompanyForm((f) => ({
-                            ...f,
-                            address: e.target.value,
-                          }))
-                        }
-                      />
-                    </div>
-                    <div className="flex items-center gap-2 ml-7">
-                      <span className={labelClass}>Active:</span>
-                      {auth.user?.role_id === 3 ? (
-                        <select
-                          className="block w-28 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
-                          value={companyForm.is_active ? "true" : "false"}
-                          onChange={(e) =>
-                            setCompanyForm((f) => ({
-                              ...f,
-                              is_active: e.target.value === "true",
-                            }))
-                          }
-                        >
-                          <option value="true">Active</option>
-                          <option value="false">Inactive</option>
-                        </select>
-                      ) : null}
-                    </div>
-                    <div className="col-span-2 flex gap-2 mt-6 justify-center">
+                  {!editPersonal &&
+                    !editEMR &&
+                    !editCompany &&
+                    auth.user.role_id === 3 && (
                       <button
-                        className="px-4 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
-                        onClick={handleSaveCompany}
-                      >
-                        Save
-                      </button>
-                      <button
-                        className="px-4 py-1 bg-gray-200 text-slate-700 rounded hover:bg-gray-300"
+                        className="text-gray-400 hover:text-blue-600 text-xl ml-auto"
                         onClick={() => {
-                          setEditCompany(false);
-                          setCompanyForm({
-                            name: user.company?.name || "",
-                            company_industry: user.company?.industry || "",
-                            emr: user.company?.emr || "",
-                            address: user.company?.address || "",
-                            is_active: user.company?.is_active || true,
-                          });
-                          setCompanyError("");
+                          setEditPersonal(false);
+                          setEditEMR(false);
+                          setEditCompany(true);
+                          setSuccessMessage("");
                         }}
+                        title="Edit Company Info"
                       >
-                        Cancel
+                        ✏️
                       </button>
-                    </div>
-                    {companyError && (
-                      <div className="text-red-500 text-sm mt-2 w-full text-center">
-                        {companyError}
-                      </div>
                     )}
-                  </>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg">🏢</span>
-                      <span className={labelClass}>Name:</span>
-                      <span
-                        className={
-                          user.company?.name || user.company_name
-                            ? valueClass
-                            : naClass
-                        }
-                      >
-                        {user.company?.name || user.company_name || ""}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg">💻</span>
-                      <span className={labelClass}>EMR:</span>
-                      <span
-                        className={
-                          user.company?.emr || user.emr ? valueClass : naClass
-                        }
-                      >
-                        {user.company?.emr || user.emr || ""}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg">🏷️</span>
-                      <span className={labelClass}>Industry:</span>
-                      <span
-                        className={
-                          user.company?.industry || user.industry
-                            ? valueClass
-                            : naClass
-                        }
-                      >
-                        {user.company?.industry || user.industry || ""}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg">📍</span>
-                      <span className={labelClass}>Address:</span>
-                      <span
-                        className={
-                          user.company?.address || user.address
-                            ? valueClass
-                            : naClass
-                        }
-                      >
-                        {user.company?.address || user.address || ""}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 ml-7">
-                      <span className={labelClass}>Active:</span>
-                      {editCompany && user.role_id === 3 ? (
-                        <select
-                          className="block w-28 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
-                          value={companyForm.is_active ? "true" : "false"}
+                </div>
+                <div className="space-y-3">
+                  {editCompany ? (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg">🏢</span>
+                        <span className={labelClass}>Name:</span>
+                        <input
+                          className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-40"
+                          value={companyForm.name}
                           onChange={(e) =>
                             setCompanyForm((f) => ({
                               ...f,
-                              is_active: e.target.value === "true",
+                              name: e.target.value,
+                            }))
+                          }
+                          maxLength={100}
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg">💻</span>
+                        <span className={labelClass}>EMR:</span>
+                        <select
+                          className="block w-40 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                          value={companyForm.emr}
+                          onChange={(e) =>
+                            setCompanyForm((f) => ({
+                              ...f,
+                              emr: e.target.value,
                             }))
                           }
                         >
-                          <option value="true">Active</option>
-                          <option value="false">Inactive</option>
+                          <option value="">Select EMR</option>
+                          <option value="Epic">Epic</option>
+                          <option value="Cerner">Cerner</option>
+                          <option value="Athena">Athena</option>
+                          <option value="Other">Other</option>
                         </select>
-                      ) : (
-                        <span
-                          className={`px-2 py-1 rounded-full text-xs font-medium ${
-                            user.company?.is_active
-                              ? "bg-green-100 text-green-700"
-                              : "bg-gray-200 text-gray-600"
-                          }`}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg">🏷️</span>
+                        <span className={labelClass}>Industry:</span>
+                        <select
+                          className="block w-40 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                          value={companyForm.company_industry}
+                          onChange={(e) =>
+                            setCompanyForm((f) => ({
+                              ...f,
+                              company_industry: e.target.value,
+                            }))
+                          }
                         >
-                          {user.company?.is_active ? "Active" : "Inactive"}
-                        </span>
+                          <option value="">Select Industry</option>
+                          <option value="Healthcare">Healthcare</option>
+                          <option value="Dental">Dental</option>
+                          <option value="Other">Other</option>
+                        </select>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg">📍</span>
+                        <span className={labelClass}>Address:</span>
+                        <input
+                          className="border-b border-slate-200 focus:outline-none focus:border-blue-400 px-1 py-0.5 w-32"
+                          value={companyForm.address}
+                          onChange={(e) =>
+                            setCompanyForm((f) => ({
+                              ...f,
+                              address: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="flex items-center gap-2 ml-7">
+                        <span className={labelClass}>Active:</span>
+                        {auth.user?.role_id === 3 ? (
+                          <select
+                            className="block w-28 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                            value={companyForm.is_active ? "true" : "false"}
+                            onChange={(e) =>
+                              setCompanyForm((f) => ({
+                                ...f,
+                                is_active: e.target.value === "true",
+                              }))
+                            }
+                          >
+                            <option value="true">Active</option>
+                            <option value="false">Inactive</option>
+                          </select>
+                        ) : null}
+                      </div>
+                      <div className="flex gap-2 mt-6">
+                        <button
+                          className="px-4 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
+                          onClick={handleSaveCompany}
+                        >
+                          Save
+                        </button>
+                        <button
+                          className="px-4 py-1 bg-gray-200 text-slate-700 rounded hover:bg-gray-300"
+                          onClick={() => {
+                            setEditPersonal(false);
+                            setEditEMR(false);
+                            setEditCompany(false);
+                            setCompanyForm({
+                              name: user.company?.name || "",
+                              company_industry: user.company?.industry || "",
+                              emr: user.company?.emr || "",
+                              address: user.company?.address || "",
+                              is_active: user.company?.is_active || true,
+                            });
+                            setCompanyError("");
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                      {companyError && (
+                        <div className="text-red-500 text-sm mt-2 w-full text-center">
+                          {companyError}
+                        </div>
                       )}
-                    </div>
-                  </>
-                )}
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg">🏢</span>
+                        <span className={labelClass}>Name:</span>
+                        <span
+                          className={
+                            user.company?.name || user.company_name
+                              ? valueClass
+                              : naClass
+                          }
+                        >
+                          {user.company?.name || user.company_name || ""}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg">💻</span>
+                        <span className={labelClass}>EMR:</span>
+                        <span
+                          className={
+                            user.company?.emr || user.emr ? valueClass : naClass
+                          }
+                        >
+                          {user.company?.emr || user.emr || ""}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg">🏷️</span>
+                        <span className={labelClass}>Industry:</span>
+                        <span
+                          className={
+                            user.company?.industry || user.industry
+                              ? valueClass
+                              : naClass
+                          }
+                        >
+                          {user.company?.industry || user.industry || ""}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg">📍</span>
+                        <span className={labelClass}>Address:</span>
+                        <span
+                          className={
+                            user.company?.address || user.address
+                              ? valueClass
+                              : naClass
+                          }
+                        >
+                          {user.company?.address || user.address || ""}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 ml-7">
+                        <span className={labelClass}>Active:</span>
+                        {editCompany && user.role_id === 3 ? (
+                          <select
+                            className="block w-28 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
+                            value={companyForm.is_active ? "true" : "false"}
+                            onChange={(e) =>
+                              setCompanyForm((f) => ({
+                                ...f,
+                                is_active: e.target.value === "true",
+                              }))
+                            }
+                          >
+                            <option value="true">Active</option>
+                            <option value="false">Inactive</option>
+                          </select>
+                        ) : (
+                          <span
+                            className={`px-2 py-1 rounded-full text-xs font-medium ${
+                              user.company?.is_active
+                                ? "bg-green-100 text-green-700"
+                                : "bg-gray-200 text-gray-600"
+                            }`}
+                          >
+                            {user.company?.is_active ? "Active" : "Inactive"}
+                          </span>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           </>
@@ -3009,6 +3433,16 @@ function App() {
             <PrivateRoute>
               <Layout pageTitle="EMR Type Details">
                 <EMRTypeDetails />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/settings"
+          element={
+            <PrivateRoute>
+              <Layout pageTitle="Settings">
+                <Settings />
               </Layout>
             </PrivateRoute>
           }

@@ -11,6 +11,7 @@ const EMRTypeDetails = () => {
   const [emrType, setEmrType] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [documentationMethods, setDocumentationMethods] = useState([]);
   const [instruction, setInstruction] = useState("");
   const [report, setReport] = useState("No Response generated yet.");
   const [loadingReport, setLoadingReport] = useState(false);
@@ -148,7 +149,26 @@ const EMRTypeDetails = () => {
         setLoading(false);
       }
     };
+
+    const fetchDocumentationMethods = async () => {
+      try {
+        const response = await fetch(`${environment.apiUrl}/documentation-methods/`, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          setDocumentationMethods(data);
+        }
+      } catch (err) {
+        console.error("Error fetching documentation methods:", err);
+      }
+    };
+
     fetchEmrType();
+    fetchDocumentationMethods();
     // Clear any previous errors when component loads
     setReportError("");
   }, [id]);
@@ -1647,7 +1667,13 @@ ${recommendedChangesInstructions.trim()}`;
           </div>
           <div>
             <div className="text-xs text-slate-500 font-semibold mb-1">Documentation Methods</div>
-            <div className="text-base text-slate-800 whitespace-pre-line">{emrType.documentation_methods || <span className="text-slate-400">—</span>}</div>
+            <div className="text-base text-slate-800 whitespace-pre-line">
+              {emrType.documentation_method_id 
+                ? (documentationMethods.length > 0 
+                    ? documentationMethods.find(method => method.id === emrType.documentation_method_id)?.name || emrType.documentation_method_id
+                    : emrType.documentation_method_id)
+                : <span className="text-slate-400">—</span>}
+            </div>
           </div>
         </div>
         {/* Files and timestamps row */}
@@ -1972,7 +1998,7 @@ ${recommendedChangesInstructions.trim()}`;
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
               </svg>
-              {emrType.session_instructions ? "Edit Session Instructions" : "Add Session Instructions"}
+              {emrType.session_instructions ? "Edit Session Instructions" : "Edit Session Instructions"}
             </button>
           </div>
 

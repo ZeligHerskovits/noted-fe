@@ -11,7 +11,9 @@ import {
   HomeIcon,
   ClockIcon,
   ExclamationTriangleIcon,
-  DocumentTextIcon
+  DocumentTextIcon,
+  CheckIcon,
+  PencilIcon
 } from '@heroicons/react/24/outline';
 import { environment } from './environment';
 import { getToken } from './App';
@@ -31,6 +33,11 @@ const SessionDetail = () => {
   const [generatingSessions, setGeneratingSessions] = useState(false);
   const [generatedData, setGeneratedData] = useState(null);
   const [generateError, setGenerateError] = useState('');
+
+  // Feedback state
+  const [feedback, setFeedback] = useState('');
+  const [isEditingFeedback, setIsEditingFeedback] = useState(false);
+  const [tempFeedback, setTempFeedback] = useState('');
 
   // Field display configuration
   const [fieldDisplayConfig, setFieldDisplayConfig] = useState({});
@@ -80,6 +87,12 @@ const SessionDetail = () => {
           } else {
             console.log('No session_response found in session data');
           }
+
+          // Load existing feedback if it exists
+          if (sessionData.feedback) {
+            console.log('Found existing feedback:', sessionData.feedback);
+            setFeedback(sessionData.feedback);
+          }
         } else {
           const errorData = await response.json().catch(() => ({}));
           console.error('Failed to fetch session details:', errorData);
@@ -118,6 +131,44 @@ const SessionDetail = () => {
     } catch (error) {
       return dateString;
     }
+  };
+
+  // Handle feedback editing
+  const handleStartEditingFeedback = () => {
+    setTempFeedback(feedback);
+    setIsEditingFeedback(true);
+  };
+
+  const handleSaveFeedback = async () => {
+    try {
+      const response = await fetch(`${environment.apiUrl}/sessions/${sessionId}/feedback`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${getToken()}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ feedback: tempFeedback })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setFeedback(data.feedback);
+        setIsEditingFeedback(false);
+        console.log('Feedback saved successfully:', data);
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Failed to save feedback:', errorData);
+        // You could add error state handling here if needed
+      }
+    } catch (error) {
+      console.error('Network error saving feedback:', error);
+      // You could add error state handling here if needed
+    }
+  };
+
+  const handleCancelFeedback = () => {
+    setTempFeedback(feedback);
+    setIsEditingFeedback(false);
   };
 
   // Handle Generate Sessions
@@ -440,6 +491,58 @@ const SessionDetail = () => {
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Box 4 - Feedback */}
+            <div className="bg-white border-2 border-slate-200 rounded-xl p-4 h-32">
+              <div className="h-full flex flex-col">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="font-semibold text-slate-800">Feedback</h4>
+                  {!isEditingFeedback && (
+                    <button
+                      onClick={handleStartEditingFeedback}
+                      className="p-1 text-slate-400 hover:text-slate-600 transition-colors"
+                    >
+                      <PencilIcon className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+                
+                <div className="flex-1">
+                  {isEditingFeedback ? (
+                    <div className="h-full flex flex-col">
+                      <textarea
+                        value={tempFeedback}
+                        onChange={(e) => setTempFeedback(e.target.value)}
+                        placeholder="Enter feedback..."
+                        className="w-full h-full resize-none border border-slate-300 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        autoFocus
+                      />
+                      <div className="flex justify-end gap-2 mt-2">
+                        <button
+                          onClick={handleSaveFeedback}
+                          className="p-1 text-green-600 hover:text-green-700 transition-colors"
+                        >
+                          <CheckIcon className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={handleCancelFeedback}
+                          className="p-1 text-red-600 hover:text-red-700 transition-colors"
+                        >
+                          <XMarkIcon className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div 
+                      className="text-sm text-slate-600 h-full cursor-pointer hover:bg-slate-50 rounded p-2 transition-colors"
+                      onClick={handleStartEditingFeedback}
+                    >
+                      {feedback}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </div>

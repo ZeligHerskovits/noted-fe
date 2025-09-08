@@ -38,6 +38,23 @@ const EMRTypes = () => {
   // Tab state
   const [activeTab, setActiveTab] = useState("types");
 
+  // Documentation Methods state
+  const [documentationMethods, setDocumentationMethods] = useState([]);
+  const [loadingDocumentationMethods, setLoadingDocumentationMethods] = useState(false);
+
+  // Session Types options
+  const sessionTypes = [
+    "Individual Therapy",
+    "Group Therapy", 
+    "Family Therapy",
+    "Couples Therapy",
+    "Assessment",
+    "Consultation",
+    "Crisis Intervention",
+    "Case Management",
+    "Other"
+  ];
+
   // EMR Fields state
   const [emrFields, setEmrFields] = useState([]);
   const [loadingFields, setLoadingFields] = useState(false);
@@ -73,6 +90,29 @@ const EMRTypes = () => {
     { value: "for_analyzing", label: "For Analyzing", color: "bg-green-100 text-green-800" }
   ];
 
+  // Fetch Documentation Methods
+  const fetchDocumentationMethods = async () => {
+    setLoadingDocumentationMethods(true);
+    try {
+      const response = await fetch(`${environment.apiUrl}/documentation-methods/`, {
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setDocumentationMethods(data);
+      } else {
+        console.error("Documentation Methods fetch error:", await response.json());
+      }
+    } catch (err) {
+      console.error("Error fetching documentation methods:", err);
+    } finally {
+      setLoadingDocumentationMethods(false);
+    }
+  };
+
   // Fetch EMR Types
   const fetchEmrTypes = async () => {
     try {
@@ -86,7 +126,9 @@ const EMRTypes = () => {
         const data = await response.json();
         setEmrTypes(data);
       } else {
-        setError("Failed to fetch EMR types");
+        const errorData = await response.json();
+        console.error("EMR Types fetch error:", errorData);
+        setError(`Failed to fetch EMR types: ${errorData.detail || errorData.message || 'Unknown error'}`);
       }
     } catch (err) {
       setError("Network error");
@@ -120,6 +162,7 @@ const EMRTypes = () => {
 
   useEffect(() => {
     fetchEmrTypes();
+    fetchDocumentationMethods();
   }, []);
 
   useEffect(() => {
@@ -189,7 +232,7 @@ const EMRTypes = () => {
       const formDataToSend = new FormData();
       formDataToSend.append("name", formData.name);
       formDataToSend.append("session_type", formData.session_type);
-      formDataToSend.append("documentation_methods", formData.documentation_methods);
+      formDataToSend.append("documentation_method_id", formData.documentation_methods);
       
       // For create
       if (formData.files.length > 0) {
@@ -235,7 +278,7 @@ const EMRTypes = () => {
       const formDataToSend = new FormData();
       formDataToSend.append("name", formData.name);
       formDataToSend.append("session_type", formData.session_type);
-      formDataToSend.append("documentation_methods", formData.documentation_methods);
+      formDataToSend.append("documentation_method_id", formData.documentation_methods);
       
       // Check if any files were removed by comparing keptFiles with originalFiles
       const filesWereRemoved = keptFiles.length < originalFiles.length;
@@ -311,7 +354,7 @@ const EMRTypes = () => {
     setFormData({
       name: emrType.name,
       session_type: emrType.session_type || "",
-      documentation_methods: emrType.documentation_methods || "",
+      documentation_methods: emrType.documentation_method_id || "",
       files: [],
     });
     const files = emrType.files ? [...emrType.files] : [];
@@ -604,7 +647,11 @@ const EMRTypes = () => {
                         </td>
                         <td className="px-4 py-4">
                           <div className="text-sm text-slate-700 truncate">
-                            {emrType.documentation_methods || "—"}
+                            {emrType.documentation_method_id 
+                              ? (documentationMethods.length > 0 
+                                  ? documentationMethods.find(method => method.id === emrType.documentation_method_id)?.name || emrType.documentation_method_id
+                                  : emrType.documentation_method_id)
+                              : "—"}
                           </div>
                         </td>
                         <td className="px-4 py-4">
@@ -856,6 +903,7 @@ const EMRTypes = () => {
         </div>
       )}
 
+
       {/* Create Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -880,25 +928,36 @@ const EMRTypes = () => {
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Session Type
                   </label>
-                  <textarea
+                  <select
                     value={formData.session_type}
                     onChange={(e) => setFormData({ ...formData, session_type: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter session type"
-                    rows="3"
-                  />
+                  >
+                    <option value="">Select a session type</option>
+                    {sessionTypes.map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Documentation Methods
                   </label>
-                  <textarea
+                  <select
                     value={formData.documentation_methods}
                     onChange={(e) => setFormData({ ...formData, documentation_methods: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter documentation methods"
-                    rows="3"
-                  />
+                    disabled={loadingDocumentationMethods}
+                  >
+                    <option value="">Select a documentation method...</option>
+                    {documentationMethods.map((method) => (
+                      <option key={method.id} value={method.id}>
+                        {method.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
@@ -981,25 +1040,36 @@ const EMRTypes = () => {
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Session Type
                   </label>
-                  <textarea
+                  <select
                     value={formData.session_type}
                     onChange={(e) => setFormData({ ...formData, session_type: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter session type"
-                    rows="3"
-                  />
+                  >
+                    <option value="">Select a session type</option>
+                    {sessionTypes.map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Documentation Methods
                   </label>
-                  <textarea
+                  <select
                     value={formData.documentation_methods}
                     onChange={(e) => setFormData({ ...formData, documentation_methods: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter documentation methods"
-                    rows="3"
-                  />
+                    disabled={loadingDocumentationMethods}
+                  >
+                    <option value="">Select a documentation method...</option>
+                    {documentationMethods.map((method) => (
+                      <option key={method.id} value={method.id}>
+                        {method.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">

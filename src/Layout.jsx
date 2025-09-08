@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { HomeIcon, UsersIcon, UserIcon, ClipboardIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, BuildingOffice2Icon, DocumentTextIcon, ClockIcon } from '@heroicons/react/24/outline';
+import { HomeIcon, UsersIcon, UserIcon, ClipboardIcon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, BuildingOffice2Icon, DocumentTextIcon, ClockIcon, Cog6ToothIcon } from '@heroicons/react/24/outline';
 import { useAuth } from './App.js';
 
 const menu = [
@@ -11,6 +11,7 @@ const menu = [
   { to: '/companies', label: 'Companies', icon: BuildingOffice2Icon },
   { to: '/reports', label: 'Reports', icon: ClipboardIcon },
   { to: '/emr-types', label: 'EMR Types', icon: DocumentTextIcon },
+  { to: '/settings', label: 'Settings', icon: Cog6ToothIcon },
 ];
 
 const Layout = ({ children, pageTitle }) => {
@@ -61,6 +62,9 @@ const Layout = ({ children, pageTitle }) => {
             if (item.label === 'EMR Types') {
               return user && user.role_id === 3; // Only super admin (role_id === 3) can see EMR Types
             }
+            if (item.label === 'Settings') {
+              return user && user.role_id === 3; // Only super admin (role_id === 3) can see Settings
+            }
             return true;
           }).map(({ to, label, icon: Icon }) => {
             const isActive = location.pathname === to || 
@@ -68,7 +72,8 @@ const Layout = ({ children, pageTitle }) => {
               (to === '/sessions' && location.pathname.startsWith('/sessions/')) ||
               (to === '/users' && location.pathname.startsWith('/user/')) ||
               (to === '/companies' && location.pathname.startsWith('/companies/')) ||
-              (to === '/emr-types' && location.pathname.startsWith('/emr-types/'));
+              (to === '/emr-types' && location.pathname.startsWith('/emr-types/')) ||
+              (to === '/settings' && location.pathname.startsWith('/settings/'));
             
             return (
               <Link
