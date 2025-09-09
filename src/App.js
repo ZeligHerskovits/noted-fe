@@ -2309,7 +2309,11 @@ const Profile = () => {
                         />
                       ) : (
                         <div>
-                          {user.emr_types && user.emr_types.length > 0 ? (
+                          {loadingOptions ? (
+                            <span className="text-gray-500 text-sm">
+                              Loading...
+                            </span>
+                          ) : user.emr_types && user.emr_types.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
                               {user.emr_types.map((emrType) => {
                                 const id =
@@ -2321,6 +2325,15 @@ const Profile = () => {
                                     ? emrTypes.find((opt) => opt.id === emrType)
                                         ?.name || emrType
                                     : emrType.name;
+
+                                // Don't show raw IDs if we haven't loaded the options yet
+                                if (
+                                  typeof emrType === "string" &&
+                                  emrTypes.length === 0
+                                ) {
+                                  return null;
+                                }
+
                                 return (
                                   <span
                                     key={id}
@@ -2362,8 +2375,12 @@ const Profile = () => {
                         />
                       ) : (
                         <div>
-                          {user.documentation_methods &&
-                          user.documentation_methods.length > 0 ? (
+                          {loadingOptions ? (
+                            <span className="text-gray-500 text-sm">
+                              Loading...
+                            </span>
+                          ) : user.documentation_methods &&
+                            user.documentation_methods.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
                               {user.documentation_methods.map((method) => {
                                 const id =
@@ -2376,6 +2393,15 @@ const Profile = () => {
                                         (opt) => opt.id === method
                                       )?.name || method
                                     : method.name;
+
+                                // Don't show raw IDs if we haven't loaded the options yet
+                                if (
+                                  typeof method === "string" &&
+                                  documentationMethods.length === 0
+                                ) {
+                                  return null;
+                                }
+
                                 return (
                                   <span
                                     key={id}
@@ -2415,8 +2441,12 @@ const Profile = () => {
                         />
                       ) : (
                         <div>
-                          {user.coping_skills &&
-                          user.coping_skills.length > 0 ? (
+                          {loadingOptions ? (
+                            <span className="text-gray-500 text-sm">
+                              Loading...
+                            </span>
+                          ) : user.coping_skills &&
+                            user.coping_skills.length > 0 ? (
                             <div className="flex flex-wrap gap-1 items-center">
                               {user.coping_skills.map((skill) => {
                                 const id =
@@ -2435,6 +2465,14 @@ const Profile = () => {
                                       "No description available"
                                     : skill.long_description ||
                                       "No description available";
+
+                                // Don't show raw IDs if we haven't loaded the options yet
+                                if (
+                                  typeof skill === "string" &&
+                                  copingSkills.length === 0
+                                ) {
+                                  return null;
+                                }
 
                                 return (
                                   <div key={id} className="relative group">
@@ -2484,8 +2522,12 @@ const Profile = () => {
                         />
                       ) : (
                         <div>
-                          {user.clinical_specialties &&
-                          user.clinical_specialties.length > 0 ? (
+                          {loadingOptions ? (
+                            <span className="text-gray-500 text-sm">
+                              Loading...
+                            </span>
+                          ) : user.clinical_specialties &&
+                            user.clinical_specialties.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
                               {user.clinical_specialties.map((specialty) => {
                                 const id =
@@ -2510,6 +2552,14 @@ const Profile = () => {
                                       "No description available"
                                     : specialty.long_description ||
                                       "No description available";
+
+                                // Don't show raw IDs if we haven't loaded the options yet
+                                if (
+                                  typeof specialty === "string" &&
+                                  clinicalSpecialties.length === 0
+                                ) {
+                                  return null;
+                                }
 
                                 return (
                                   <div key={id} className="relative group">

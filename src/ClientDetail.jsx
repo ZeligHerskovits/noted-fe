@@ -103,6 +103,16 @@ const ClientDetail = () => {
     fetchManualFields();
   }, [clientId]);
 
+  // Add refresh on focus to catch updates from other pages
+  useEffect(() => {
+    const handleFocus = () => {
+      fetchClient();
+    };
+    
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, []);
+
   // Load client field display configuration from localStorage
   useEffect(() => {
     const savedConfig = localStorage.getItem('clientFieldDisplayConfig');
@@ -139,6 +149,7 @@ const ClientDetail = () => {
       console.log('API response status:', res.status);
       const data = await res.json();
       console.log('API response data:', data);
+      console.log('Client history field:', data.history);
       if (!res.ok) throw new Error('Failed to fetch client');
       setClient(data);
     } catch (err) {
@@ -1124,13 +1135,23 @@ const ClientDetail = () => {
   return (
     <div className="w-full">
       {/* Header */}
-      <div className="flex items-center gap-4 mb-6">
+      <div className="flex items-center justify-between mb-6">
         <button
           onClick={() => navigate('/Clients')}
           className="flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors"
         >
           <ArrowLeftIcon className="w-5 h-5" />
           Back to Clients
+        </button>
+        <button
+          onClick={fetchClient}
+          className="flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors px-3 py-1 rounded-lg hover:bg-slate-100"
+          title="Refresh client data"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Refresh
         </button>
       </div>
 
@@ -1186,6 +1207,16 @@ const ClientDetail = () => {
                     <div>
                       <p className="text-sm font-bold text-slate-900">Home Address</p>
                       <p className="text-slate-500 font-normal">{client.address || ''}</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start gap-3">
+                    <div className="w-6 h-6 text-black mt-1">📋</div>
+                    <div className="flex-1">
+                      <p className="text-sm font-bold text-slate-900">History</p>
+                      <p className="text-slate-500 font-normal whitespace-pre-wrap">
+                        {client.history || 'No history recorded'}
+                      </p>
                     </div>
                   </div>
                 </div>

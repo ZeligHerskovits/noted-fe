@@ -64,16 +64,26 @@ export const api = {
 
 // Type Writing options (these are predefined strings, not from API)
 export const typeWritingOptions = [
-  "Individual Therapy",
-  "Group Therapy",
-  "Family Therapy",
-  "Couples Therapy",
-  "Assessment",
-  "Consultation",
-  "Supervision",
-  "Training",
-  "Workshop",
-  "Other",
+"Soft", 
+"Gentle", 
+"Empathetic",
+"Supportive",
+"Encouraging", 
+"Calm", 
+"Reassuring",
+"Hopeful", 
+"Reflective",
+"Compassionate",
+"Uplifting", 
+"Understanding",
+"Patient",
+"Non-judgmental",
+"Inspiring", 
+"Affirming",
+"Grounding", 
+"Validating",
+"Mindful", 
+"Soothing"
 ];
 
 export default api;

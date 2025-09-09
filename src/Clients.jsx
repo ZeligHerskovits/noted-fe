@@ -5,33 +5,36 @@ import { useAuth } from "./App";
 import { useNavigate } from 'react-router-dom';
 
 const API_URL = `${environment.apiUrl}/api/Clients`;
-const initialForm = { first_name: '', last_name: '', date_of_birth: '', phone: '', email: '', address: '', collateral_first_name: '', collateral_last_name: '', collateral_email: '' };
+const initialForm = { first_name: '', last_name: '', date_of_birth: '', phone: '', email: '', address: '', history: '', collateral_first_name: '', collateral_last_name: '', collateral_email: '' };
 
 function ClientModal({ open, onClose, onSave, form, setForm, loading, error, isEdit }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm relative my-8">
-        <div className="py-8 px-8 max-h-[calc(90vh-80px)] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30 p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm relative max-h-[80vh] flex flex-col">
+        <div className="flex items-center justify-between p-4 pb-2">
+          <h2 className="text-lg font-bold">{isEdit ? 'Edit Client' : 'New Client'}</h2>
           <button
-            className="absolute top-3 right-3 text-slate-400 hover:text-slate-700"
+            className="text-slate-400 hover:text-slate-700"
             onClick={onClose}
             aria-label="Close"
           >
-            <XMarkIcon className="w-6 h-6" />
+            <XMarkIcon className="w-5 h-5" />
           </button>
-          <h2 className="text-xl font-bold mb-6 text-center">{isEdit ? 'Edit Client' : 'New Client'}</h2>
+        </div>
+        <div className="px-4 overflow-y-auto flex-1">
           <form
+            id="client-form"
             onSubmit={e => {
               e.preventDefault();
               onSave();
             }}
-            className="flex flex-col gap-2"
+            className="flex flex-col gap-1.5 pb-2"
           >
             <div>
-              <label className="block mb-1 font-medium">First Name</label>
+              <label className="block mb-1 font-medium text-sm">First Name</label>
               <input
-                className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-slate-300 rounded-lg px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
                 value={form.first_name}
                 onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))}
                 required
@@ -39,9 +42,9 @@ function ClientModal({ open, onClose, onSave, form, setForm, loading, error, isE
               />
             </div>
             <div>
-              <label className="block mb-1 font-medium">Last Name</label>
+              <label className="block mb-1 font-medium text-sm">Last Name</label>
               <input
-                className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-slate-300 rounded-lg px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
                 value={form.last_name}
                 onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))}
                 required
@@ -49,9 +52,9 @@ function ClientModal({ open, onClose, onSave, form, setForm, loading, error, isE
               />
             </div>
             <div>
-              <label className="block mb-1 font-medium">Date of Birth</label>
+              <label className="block mb-1 font-medium text-sm">Date of Birth</label>
               <input
-                className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-slate-300 rounded-lg px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
                 type="date"
                 value={form.date_of_birth}
                 onChange={e => setForm(f => ({ ...f, date_of_birth: e.target.value }))}
@@ -59,9 +62,9 @@ function ClientModal({ open, onClose, onSave, form, setForm, loading, error, isE
               />
             </div>
             <div>
-              <label className="block mb-1 font-medium">Phone</label>
+              <label className="block mb-1 font-medium text-sm">Phone</label>
               <input
-                className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-slate-300 rounded-lg px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
                 value={form.phone}
                 onChange={e => {
                   // Only allow numbers
@@ -74,9 +77,9 @@ function ClientModal({ open, onClose, onSave, form, setForm, loading, error, isE
               />
             </div>
             <div>
-              <label className="block mb-1 font-medium">Email</label>
+              <label className="block mb-1 font-medium text-sm">Email</label>
               <input
-                className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-slate-300 rounded-lg px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
                 type="email"
                 value={form.email}
                 onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
@@ -84,38 +87,48 @@ function ClientModal({ open, onClose, onSave, form, setForm, loading, error, isE
               />
             </div>
             <div>
-              <label className="block mb-1 font-medium">Address</label>
+              <label className="block mb-1 font-medium text-sm">Address</label>
               <textarea
-                className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-y min-h-[60px]"
+                className="w-full border border-slate-300 rounded-lg px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-y min-h-[50px] text-sm"
                 value={form.address}
                 onChange={e => setForm(f => ({ ...f, address: e.target.value }))}
                 maxLength={500}
               />
             </div>
-            <div className="mt-2 mb-2 border-t pt-2">
-              <div className="font-bold mb-2 text-slate-700 text-center mt-4">Collateral</div>
+            <div>
+              <label className="block mb-1 font-medium text-sm">History</label>
+              <textarea
+                className="w-full border border-slate-300 rounded-lg px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-y min-h-[60px] text-sm"
+                value={form.history}
+                onChange={e => setForm(f => ({ ...f, history: e.target.value }))}
+                maxLength={2000}
+                placeholder="Enter client's medical/clinical history..."
+              />
+            </div>
+            <div className="mt-2 mb-1 border-t pt-2">
+              <div className="font-bold mb-2 text-slate-700 text-center text-sm">Collateral</div>
               <div className="mb-1">
-                <label className="block mb-1 font-medium">First Name</label>
+                <label className="block mb-1 font-medium text-sm">First Name</label>
                 <input
-                  className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
                   value={form.collateral_first_name}
                   onChange={e => setForm(f => ({ ...f, collateral_first_name: e.target.value }))}
                   maxLength={100}
                 />
               </div>
               <div className="mb-1">
-                <label className="block mb-1 font-medium">Last Name</label>
+                <label className="block mb-1 font-medium text-sm">Last Name</label>
                 <input
-                  className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
                   value={form.collateral_last_name}
                   onChange={e => setForm(f => ({ ...f, collateral_last_name: e.target.value }))}
                   maxLength={100}
                 />
               </div>
               <div>
-                <label className="block mb-1 font-medium">Email</label>
+                <label className="block mb-1 font-medium text-sm">Email</label>
                 <input
-                  className="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
                   type="email"
                   value={form.collateral_email}
                   onChange={e => setForm(f => ({ ...f, collateral_email: e.target.value }))}
@@ -123,15 +136,22 @@ function ClientModal({ open, onClose, onSave, form, setForm, loading, error, isE
                 />
               </div>
             </div>
-            {error && <div className="text-red-500 text-sm text-center">{error}</div>}
-            <button
-              type="submit"
-              className="mt-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg transition disabled:opacity-60"
-              disabled={loading}
-            >
-              {loading ? (isEdit ? 'Saving...' : 'Adding...') : (isEdit ? 'Save Changes' : 'Add Client')}
-            </button>
           </form>
+        </div>
+        <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 rounded-b-2xl">
+          {error && <div className="text-red-500 text-sm text-center mb-3">{error}</div>}
+          <button
+            type="submit"
+            form="client-form"
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg transition disabled:opacity-60"
+            disabled={loading}
+            onClick={e => {
+              e.preventDefault();
+              onSave();
+            }}
+          >
+            {loading ? (isEdit ? 'Saving...' : 'Adding...') : (isEdit ? 'Save Changes' : 'Add Client')}
+          </button>
         </div>
       </div>
     </div>
@@ -250,6 +270,7 @@ const Clients = () => {
       phone: Client.phone || '',
       email: Client.email || '',
       address: Client.address || '',
+      history: Client.history || '',
       collateral_first_name: Client.collateral_first_name || '',
       collateral_last_name: Client.collateral_last_name || '',
       collateral_email: Client.collateral_email || '',
@@ -277,6 +298,7 @@ const Clients = () => {
       phone: form.phone.trim() === '' ? null : form.phone,
       email: form.email.trim() === '' ? null : form.email,
       address: form.address.trim() === '' ? null : form.address,
+      history: form.history.trim() === '' ? null : form.history,
       collateral_first_name: form.collateral_first_name.trim() === '' ? null : form.collateral_first_name,
       collateral_last_name: form.collateral_last_name.trim() === '' ? null : form.collateral_last_name,
       collateral_email: form.collateral_email.trim() === '' ? null : form.collateral_email,
@@ -471,14 +493,22 @@ const Clients = () => {
                       <span className="text-xs text-slate-500 font-medium min-w-[70px]">📞 Phone</span>
                       <span className="text-sm text-slate-700 font-medium">{p.phone || ''}</span>
                     </div>
-                    <div className="flex items-center gap-2 bg-slate-50 rounded-lg p-1.5">
-                      <span className="text-xs text-slate-500 font-medium min-w-[70px]">✉️ Email</span>
-                      <span className="text-sm text-slate-700 font-medium truncate max-w-[140px]" title={p.email}>{p.email || ''}</span>
+                    <div className="flex items-start gap-2 bg-slate-50 rounded-lg p-1.5">
+                      <span className="text-xs text-slate-500 font-medium min-w-[70px] flex-shrink-0">✉️ Email</span>
+                      <span className="text-sm text-slate-700 font-medium truncate max-w-[140px]" title={p.email}>
+                        {p.email || ''}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-2 bg-slate-50 rounded-lg p-1.5">
-                      <span className="text-xs text-slate-500 font-medium min-w-[70px]">📍 Address</span>
-                      <span className="text-sm text-slate-700 font-medium truncate max-w-[140px]" title={p.address}>{p.address || ''}</span>
+                    <div className="flex items-start gap-2 bg-slate-50 rounded-lg p-1.5">
+                      <span className="text-xs text-slate-500 font-medium min-w-[70px] flex-shrink-0">📍 Address</span>
+                      <span className="text-sm text-slate-700 font-medium break-words" title={p.address}>{p.address || ''}</span>
                     </div>
+                    {p.history && (
+                      <div className="flex items-center gap-2 bg-blue-50 rounded-lg p-1.5">
+                        <span className="text-xs text-blue-600 font-medium min-w-[70px]">📋 History</span>
+                        <span className="text-sm text-blue-700 font-medium">Available</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               );
