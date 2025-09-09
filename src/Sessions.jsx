@@ -1185,7 +1185,18 @@ const Sessions = () => {
   const formatDate = (dateString) => {
     if (!dateString) return '';
     try {
-      const date = new Date(dateString);
+      let date;
+      // Check if it's a date-only string (YYYY-MM-DD) or datetime string
+      if (dateString.match(/^\d{4}-\d{2}-\d{2}$/)) {
+        // Date-only string like "2025-06-01" - add time to avoid timezone issues
+        date = new Date(dateString + 'T00:00:00');
+      } else {
+        // DateTime string like "2025-06-27 15:41:55" - parse directly
+        date = new Date(dateString);
+      }
+      
+      if (isNaN(date)) return dateString;
+      
       const formattedDate = date.toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'long',
@@ -1519,7 +1530,7 @@ const Sessions = () => {
                   required
                 >
                   <option value="">
-                    {loadingEmrTypes ? 'Loading EMR types...' : 'Select a session type'}
+                    {loadingEmrTypes ? 'Loading EMR types...' : 'Select an EMR type'}
                   </option>
                   {emrTypes && Array.isArray(emrTypes) && emrTypes.map((type) => (
                     <option key={type?.id || 'unknown'} value={type?.id || ''}>

@@ -53,19 +53,23 @@ const Layout = ({ children, pageTitle }) => {
         {/* Menu */}
         <nav className={`flex flex-col gap-2 w-full items-center ${collapsed ? 'mt-2' : 'mt-0'}`}>
           {menu.filter(item => {
-            if (item.label === 'Users') {
-              return user && (user.role_id === 1 || user.role_id === 3);
+            // Role 3 (Super Admin) - can see everything
+            if (user && user.role_id === 3) {
+              return true;
             }
-            if (item.label === 'Companies') {
-              return user && user.role_id === 3;
+            
+            // Role 1 (Admin) - can see Clients, Sessions, Users
+            if (user && user.role_id === 1) {
+              return ['Clients', 'Sessions', 'Users'].includes(item.label);
             }
-            if (item.label === 'EMR Types') {
-              return user && user.role_id === 3; // Only super admin (role_id === 3) can see EMR Types
+            
+            // Role 2 (Standard) - can see only Clients, Sessions
+            if (user && user.role_id === 2) {
+              return ['Clients', 'Sessions'].includes(item.label);
             }
-            if (item.label === 'Settings') {
-              return user && user.role_id === 3; // Only super admin (role_id === 3) can see Settings
-            }
-            return true;
+            
+            // No access for other roles or no user
+            return false;
           }).map(({ to, label, icon: Icon }) => {
             const isActive = location.pathname === to || 
               (to === '/Clients' && location.pathname.startsWith('/Clients/')) ||

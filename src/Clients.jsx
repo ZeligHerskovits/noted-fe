@@ -164,7 +164,8 @@ function ConfirmModal({ open, onClose, onConfirm, loading }) {
 
 const formatDate = (dateStr) => {
   if (!dateStr) return '';
-  const d = new Date(dateStr);
+  // For date-only strings like "2025-06-01", parse as local date to avoid timezone issues
+  const d = new Date(dateStr + 'T00:00:00');
   if (isNaN(d)) return dateStr;
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
 };
