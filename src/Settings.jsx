@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { environment } from "./environment";
 import { getToken } from "./App";
 import {
@@ -13,8 +14,13 @@ import {
 } from "./components/SettingsModals";
 
 const Settings = () => {
-  // Tab state
-  const [activeTab, setActiveTab] = useState("coping-skills");
+  const [searchParams] = useSearchParams();
+  
+  // Tab state - check URL parameter for initial tab
+  const [activeTab, setActiveTab] = useState(() => {
+    const tabParam = searchParams.get('tab');
+    return tabParam === 'documentation-methods' ? 'documentation-methods' : 'coping-skills';
+  });
 
   // Coping Skills state
   const [copingSkills, setCopingSkills] = useState([]);

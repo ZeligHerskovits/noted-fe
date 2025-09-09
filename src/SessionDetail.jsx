@@ -4,13 +4,8 @@ import {
   XMarkIcon, 
   ArrowLeftIcon,
   ClipboardDocumentIcon,
-  Cog6ToothIcon,
   UserIcon,
   CalendarIcon,
-  MapPinIcon,
-  HomeIcon,
-  ClockIcon,
-  ExclamationTriangleIcon,
   DocumentTextIcon,
   CheckIcon,
   PencilIcon
@@ -112,9 +107,6 @@ const SessionDetail = () => {
   }, [sessionId]);
 
   // Helper functions
-  const safeString = (value) => {
-    return value || '';
-  };
 
   const formatDate = (dateString) => {
     if (!dateString) return '';
@@ -181,6 +173,34 @@ const SessionDetail = () => {
   const handleCancelFeedback = () => {
     setTempFeedback(feedback);
     setIsEditingFeedback(false);
+  };
+
+  // Click handlers for data source links
+  const handleClientHistoryClick = () => {
+    if (session?.client_id) {
+      navigate(`/Clients/${session.client_id}`);
+    }
+  };
+
+  const handleTypeWritingClick = () => {
+    navigate('/profile');
+  };
+
+  const handleUserSessionInstructionsClick = () => {
+    navigate('/profile');
+  };
+
+  const handleCustomInstructionsClick = () => {
+    // Scroll to the custom instructions section (we'll add an ID to that section)
+    const customInstructionsSection = document.getElementById('custom-instructions-section');
+    if (customInstructionsSection) {
+      customInstructionsSection.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  const handleEmrTypeInstructionsClick = () => {
+    // Navigate to settings page with documentation methods tab selected
+    navigate('/settings?tab=documentation-methods');
   };
 
   // Handle Generate Sessions
@@ -337,6 +357,65 @@ const SessionDetail = () => {
           </div>
         </div>
 
+        {/* Session Response Information */}
+        <div className="mb-8">
+          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-6">
+            <div className="flex items-start gap-4">
+              <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0 mt-1">
+                <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-slate-800 mb-2">How Session Responses Are Generated</h3>
+                <p className="text-slate-600 leading-relaxed">
+                  The session responses are intelligently generated based on multiple data sources to provide comprehensive and personalized insights:
+                </p>
+                <div className="mt-3 text-sm text-slate-600">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <button 
+                      onClick={handleClientHistoryClick}
+                      className="flex items-center gap-2 hover:text-blue-600 transition-colors cursor-pointer group"
+                      disabled={!session?.client_id}
+                    >
+                      <span className="w-2 h-2 bg-blue-400 rounded-full group-hover:bg-blue-600 transition-colors"></span>
+                      <strong className="underline decoration-dotted underline-offset-2 group-hover:decoration-solid">Client History:</strong>
+                    </button>
+                    <button 
+                      onClick={handleTypeWritingClick}
+                      className="flex items-center gap-2 hover:text-blue-600 transition-colors cursor-pointer group"
+                    >
+                      <span className="w-2 h-2 bg-blue-400 rounded-full group-hover:bg-blue-600 transition-colors"></span>
+                      <strong className="underline decoration-dotted underline-offset-2 group-hover:decoration-solid">Type Writing:</strong>
+                    </button>
+                    <button 
+                      onClick={handleUserSessionInstructionsClick}
+                      className="flex items-center gap-2 hover:text-blue-600 transition-colors cursor-pointer group"
+                    >
+                      <span className="w-2 h-2 bg-blue-400 rounded-full group-hover:bg-blue-600 transition-colors"></span>
+                      <strong className="underline decoration-dotted underline-offset-2 group-hover:decoration-solid">User Session Instructions:</strong>
+                    </button>
+                    <button 
+                      onClick={handleCustomInstructionsClick}
+                      className="flex items-center gap-2 hover:text-blue-600 transition-colors cursor-pointer group"
+                    >
+                      <span className="w-2 h-2 bg-blue-400 rounded-full group-hover:bg-blue-600 transition-colors"></span>
+                      <strong className="underline decoration-dotted underline-offset-2 group-hover:decoration-solid">Custom Instructions from that session:</strong>
+                    </button>
+                    <button 
+                      onClick={handleEmrTypeInstructionsClick}
+                      className="flex items-center gap-2 hover:text-blue-600 transition-colors cursor-pointer group"
+                    >
+                      <span className="w-2 h-2 bg-blue-400 rounded-full group-hover:bg-blue-600 transition-colors"></span>
+                      <strong className="underline decoration-dotted underline-offset-2 group-hover:decoration-solid">EMR Type Instructions:</strong>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* Session Content */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Left Side - Session Information */}
@@ -398,6 +477,20 @@ const SessionDetail = () => {
               </div>
             </div>
 
+            {/* Custom Instructions Section */}
+            {session?.manual_instructions && (
+              <div id="custom-instructions-section" className="bg-gradient-to-br from-purple-50 via-white to-pink-50 border border-purple-200 rounded-xl p-8">
+                <h3 className="text-xl font-semibold text-slate-800 mb-4 flex items-center gap-3">
+                  <DocumentTextIcon className="w-8 h-8 text-purple-600" />
+                  Custom Instructions from this Session
+                </h3>
+                <div className="bg-white/70 backdrop-blur-sm rounded-lg p-6 border border-purple-100">
+                  <p className="text-slate-600 whitespace-pre-wrap leading-relaxed">
+                    {session.manual_instructions}
+                  </p>
+                </div>
+              </div>
+            )}
 
           </div>
 
