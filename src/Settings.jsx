@@ -63,7 +63,18 @@ const Settings = () => {
   const [selectedDocumentationMethod, setSelectedDocumentationMethod] = useState(null);
   const [documentationMethodsForm, setDocumentationMethodsForm] = useState({
     name: "",
-    session_instructions: ""
+    session_instructions: `[here you can enter some main instructions]
+
+Section 1: Field "Methods"
+[Enter your instructions for the Methods section here]
+
+Section 2: Field "Progress_towards_goal" 
+[Enter your instructions for the Progress towards goal section here]
+
+Section 3: Field "Recommended_changes"
+[Enter your instructions for the Recommended changes section here]
+
+[Additional instructions and examples can be added here]`
   });
   const [documentationMethodsFormLoading, setDocumentationMethodsFormLoading] = useState(false);
   const [documentationMethodsFormError, setDocumentationMethodsFormError] = useState("");
@@ -351,7 +362,21 @@ const Settings = () => {
 
       if (response.ok) {
         setShowDocumentationMethodsModal(false);
-        setDocumentationMethodsForm({ name: "", session_instructions: "" });
+        setDocumentationMethodsForm({ 
+          name: "", 
+          session_instructions: `[here you can enter some main instructions]
+
+Section 1: Field "Methods"
+[Enter your instructions for the Methods section here]
+
+Section 2: Field "Progress_towards_goal" 
+[Enter your instructions for the Progress towards goal section here]
+
+Section 3: Field "Recommended_changes"
+[Enter your instructions for the Recommended changes section here]
+
+[Additional instructions and examples can be added here]`
+        });
         fetchDocumentationMethods();
       } else {
         const data = await response.json();
@@ -382,7 +407,21 @@ const Settings = () => {
       if (response.ok) {
         setShowEditDocumentationMethodsModal(false);
         setSelectedDocumentationMethod(null);
-        setDocumentationMethodsForm({ name: "", session_instructions: "" });
+        setDocumentationMethodsForm({ 
+          name: "", 
+          session_instructions: `[here you can enter some main instructions]
+
+Section 1: Field "Methods"
+[Enter your instructions for the Methods section here]
+
+Section 2: Field "Progress_towards_goal" 
+[Enter your instructions for the Progress towards goal section here]
+
+Section 3: Field "Recommended_changes"
+[Enter your instructions for the Recommended changes section here]
+
+[Additional instructions and examples can be added here]`
+        });
         fetchDocumentationMethods();
       } else {
         const data = await response.json();

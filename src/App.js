@@ -39,6 +39,7 @@ import Settings from "./Settings";
 import { getOrCreateDeviceId } from "./utils";
 import Reports from "./Reports";
 import MultiSelectDropdown from "./components/MultiSelectDropdown";
+import EMRTypeDocumentationPairs from "./components/EMRTypeDocumentationPairs";
 import { api, typeWritingOptions } from "./utils/api";
 import "./utils/logger"; // Initialize the logger system
 
@@ -1794,6 +1795,7 @@ const Profile = () => {
           session_instructions: data.session_instructions || "",
           emr_types: data.emr_types || [],
           documentation_methods: data.documentation_methods || [],
+          emr_type_documentation_pairs: data.emr_type_documentation_pairs || [],
           coping_skills: data.coping_skills || [],
           clinical_specialties: data.clinical_specialties || [],
           type_writing: data.type_writing || [],
@@ -1842,6 +1844,8 @@ const Profile = () => {
         session_instructions: personalForm.session_instructions || null,
         emr_types: personalForm.emr_types || [],
         documentation_methods: personalForm.documentation_methods || [],
+        emr_type_documentation_pairs:
+          personalForm.emr_type_documentation_pairs || [],
         coping_skills: personalForm.coping_skills || [],
         clinical_specialties: personalForm.clinical_specialties || [],
         type_writing: personalForm.type_writing || [],
@@ -2245,6 +2249,8 @@ const Profile = () => {
                             emr_types: user.emr_types || [],
                             documentation_methods:
                               user.documentation_methods || [],
+                            emr_type_documentation_pairs:
+                              user.emr_type_documentation_pairs || [],
                             coping_skills: user.coping_skills || [],
                             clinical_specialties:
                               user.clinical_specialties || [],
@@ -2288,23 +2294,23 @@ const Profile = () => {
                 </div>
 
                 <div className="space-y-3">
-                  {/* EMR Types */}
+                  {/* EMR Types + Documentation Methods Pairs */}
                   <div className="flex items-start gap-2">
-                    <span className={labelClass}>EMR Types:</span>
                     <div className="flex-1">
                       {editEMR ? (
-                        <MultiSelectDropdown
-                          options={emrTypes}
-                          selectedValues={personalForm.emr_types || []}
-                          onChange={(values) =>
+                        <EMRTypeDocumentationPairs
+                          emrTypes={emrTypes}
+                          documentationMethods={documentationMethods}
+                          selectedPairs={
+                            personalForm.emr_type_documentation_pairs || []
+                          }
+                          onChange={(pairs) =>
                             setPersonalForm((f) => ({
                               ...f,
-                              emr_types: values,
+                              emr_type_documentation_pairs: pairs,
                             }))
                           }
-                          placeholder="Select EMR types..."
-                          displayKey="name"
-                          valueKey="id"
+                          placeholder="Select EMR Type + Documentation Method pairs..."
                           disabled={loadingOptions}
                         />
                       ) : (
@@ -2313,104 +2319,95 @@ const Profile = () => {
                             <span className="text-gray-500 text-sm">
                               Loading...
                             </span>
-                          ) : user.emr_types && user.emr_types.length > 0 ? (
-                            <div className="flex flex-wrap gap-1">
-                              {user.emr_types.map((emrType) => {
-                                const id =
-                                  typeof emrType === "string"
-                                    ? emrType
-                                    : emrType.id;
-                                const name =
-                                  typeof emrType === "string"
-                                    ? emrTypes.find((opt) => opt.id === emrType)
-                                        ?.name || emrType
-                                    : emrType.name;
+                          ) : (user.emr_type_documentation_pairs &&
+                              user.emr_type_documentation_pairs.length > 0) ||
+                            (user.emr_types &&
+                              user.emr_types.length > 0 &&
+                              user.documentation_methods &&
+                              user.documentation_methods.length > 0) ? (
+                            <div className="flex flex-wrap gap-2">
+                              {/* Show new format pairs if available */}
+                              {user.emr_type_documentation_pairs &&
+                              user.emr_type_documentation_pairs.length > 0
+                                ? user.emr_type_documentation_pairs.map(
+                                    (pair) => (
+                                      <span
+                                        key={
+                                          pair.id ||
+                                          `${pair.emr_type_id}-${pair.documentation_method_id}`
+                                        }
+                                        className="inline-flex items-center px-3 py-1 rounded-md text-sm font-medium bg-blue-100 text-blue-800"
+                                      >
+                                        {pair.display_text ||
+                                          `${
+                                            pair.emr_type_name || pair.emr_type
+                                          } + ${
+                                            pair.documentation_method_name ||
+                                            pair.documentation_method
+                                          }`}
+                                      </span>
+                                    )
+                                  )
+                                : /* Fallback: create pairs from individual EMR types and documentation methods */
+                                  (() => {
+                                    const emrTypeNames = user.emr_types
+                                      ? user.emr_types.map((emrType) => {
+                                          return typeof emrType === "string"
+                                            ? emrTypes.find(
+                                                (opt) => opt.id === emrType
+                                              )?.name || emrType
+                                            : emrType.name;
+                                        })
+                                      : [];
 
-                                // Don't show raw IDs if we haven't loaded the options yet
-                                if (
-                                  typeof emrType === "string" &&
-                                  emrTypes.length === 0
-                                ) {
-                                  return null;
-                                }
+                                    const docMethodNames =
+                                      user.documentation_methods
+                                        ? user.documentation_methods.map(
+                                            (method) => {
+                                              return typeof method === "string"
+                                                ? documentationMethods.find(
+                                                    (opt) => opt.id === method
+                                                  )?.name || method
+                                                : method.name;
+                                            }
+                                          )
+                                        : [];
 
-                                return (
-                                  <span
-                                    key={id}
-                                    className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-blue-100 text-blue-800"
-                                  >
-                                    {name}
-                                  </span>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <span className={naClass}>None selected</span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                                    // Create pairs by combining EMR types with documentation methods
+                                    const pairs = [];
+                                    if (
+                                      emrTypeNames.length > 0 &&
+                                      docMethodNames.length > 0
+                                    ) {
+                                      // If both exist, create all possible combinations
+                                      emrTypeNames.forEach((emrType) => {
+                                        docMethodNames.forEach((docMethod) => {
+                                          pairs.push(
+                                            `${emrType} + ${docMethod}`
+                                          );
+                                        });
+                                      });
+                                    } else if (emrTypeNames.length > 0) {
+                                      // If only EMR types exist, show them as individual items
+                                      emrTypeNames.forEach((emrType) => {
+                                        pairs.push(emrType);
+                                      });
+                                    } else if (docMethodNames.length > 0) {
+                                      // If only documentation methods exist, show them as individual items
+                                      docMethodNames.forEach((docMethod) => {
+                                        pairs.push(docMethod);
+                                      });
+                                    }
 
-                  {/* Documentation Methods */}
-                  <div className="flex items-start gap-2">
-                    <span className={labelClass}>Documentation Methods:</span>
-                    <div className="flex-1">
-                      {editEMR ? (
-                        <MultiSelectDropdown
-                          options={documentationMethods}
-                          selectedValues={
-                            personalForm.documentation_methods || []
-                          }
-                          onChange={(values) =>
-                            setPersonalForm((f) => ({
-                              ...f,
-                              documentation_methods: values,
-                            }))
-                          }
-                          placeholder="Select documentation methods..."
-                          displayKey="name"
-                          valueKey="id"
-                          disabled={loadingOptions}
-                        />
-                      ) : (
-                        <div>
-                          {loadingOptions ? (
-                            <span className="text-gray-500 text-sm">
-                              Loading...
-                            </span>
-                          ) : user.documentation_methods &&
-                            user.documentation_methods.length > 0 ? (
-                            <div className="flex flex-wrap gap-1">
-                              {user.documentation_methods.map((method) => {
-                                const id =
-                                  typeof method === "string"
-                                    ? method
-                                    : method.id;
-                                const name =
-                                  typeof method === "string"
-                                    ? documentationMethods.find(
-                                        (opt) => opt.id === method
-                                      )?.name || method
-                                    : method.name;
-
-                                // Don't show raw IDs if we haven't loaded the options yet
-                                if (
-                                  typeof method === "string" &&
-                                  documentationMethods.length === 0
-                                ) {
-                                  return null;
-                                }
-
-                                return (
-                                  <span
-                                    key={id}
-                                    className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-green-100 text-green-800"
-                                  >
-                                    {name}
-                                  </span>
-                                );
-                              })}
+                                    return pairs.map((pair, index) => (
+                                      <span
+                                        key={index}
+                                        className="inline-flex items-center px-3 py-1 rounded-md text-sm font-medium bg-blue-100 text-blue-800"
+                                      >
+                                        {pair}
+                                      </span>
+                                    ));
+                                  })()}
                             </div>
                           ) : (
                             <span className={naClass}>None selected</span>
@@ -2657,6 +2654,8 @@ const Profile = () => {
                           emr_types: user.emr_types || [],
                           documentation_methods:
                             user.documentation_methods || [],
+                          emr_type_documentation_pairs:
+                            user.emr_type_documentation_pairs || [],
                           coping_skills: user.coping_skills || [],
                           clinical_specialties: user.clinical_specialties || [],
                           type_writing: user.type_writing || [],

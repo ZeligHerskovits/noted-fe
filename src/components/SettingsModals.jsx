@@ -419,24 +419,17 @@ export const DocumentationMethodsModals = ({
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Session Instructions
                   </label>
-                  <textarea
-                    value={documentationMethodsForm.session_instructions}
-                    onChange={(e) => setDocumentationMethodsForm({ ...documentationMethodsForm, session_instructions: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder={`REQUIRED SECTIONS - Please fill in all three sections:
-
-Section 1: Field "Methods"
-[Enter your instructions for the Methods section here]
-
-Section 2: Field "Progress_towards_goal" 
-[Enter your instructions for the Progress towards goal section here]
-
-Section 3: Field "Recommended_changes"
-[Enter your instructions for the Recommended changes section here]
-
-Additional instructions and examples can be added below...`}
-                    rows="25"
-                  />
+                  <div className="relative">
+                    <div className="absolute top-3 left-3 text-gray-500 text-sm pointer-events-none z-10">
+                      REQUIRED SECTIONS - Please fill in all three sections:
+                    </div>
+                    <textarea
+                      value={documentationMethodsForm.session_instructions}
+                      onChange={(e) => setDocumentationMethodsForm({ ...documentationMethodsForm, session_instructions: e.target.value })}
+                      className="w-full px-3 py-2 pt-8 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      rows="25"
+                    />
+                  </div>
                 </div>
               </div>
               {documentationMethodsFormError && (
@@ -501,24 +494,17 @@ Additional instructions and examples can be added below...`}
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Session Instructions
                   </label>
-                  <textarea
-                    value={documentationMethodsForm.session_instructions}
-                    onChange={(e) => setDocumentationMethodsForm({ ...documentationMethodsForm, session_instructions: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder={`REQUIRED SECTIONS - Please fill in all three sections:
-
-Section 1: Field "Methods"
-[Enter your instructions for the Methods section here]
-
-Section 2: Field "Progress_towards_goal" 
-[Enter your instructions for the Progress towards goal section here]
-
-Section 3: Field "Recommended_changes"
-[Enter your instructions for the Recommended changes section here]
-
-Additional instructions and examples can be added below...`}
-                    rows="25"
-                  />
+                  <div className="relative">
+                    <div className="absolute top-3 left-3 text-gray-500 text-sm pointer-events-none z-10">
+                      REQUIRED SECTIONS - Please fill in all three sections:
+                    </div>
+                    <textarea
+                      value={documentationMethodsForm.session_instructions}
+                      onChange={(e) => setDocumentationMethodsForm({ ...documentationMethodsForm, session_instructions: e.target.value })}
+                      className="w-full px-3 py-2 pt-8 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      rows="25"
+                    />
+                  </div>
                 </div>
               </div>
               {documentationMethodsFormError && (
