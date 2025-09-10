@@ -29,6 +29,7 @@ const EMRTypeDetails = () => {
   const [finalizeLoading, setFinalizeLoading] = useState(false);
   const [finalizeError, setFinalizeError] = useState("");
   const [showFinalizeErrorModal, setShowFinalizeErrorModal] = useState(false);
+  const [showAnalyzeErrorModal, setShowAnalyzeErrorModal] = useState(false);
   
   // Add state for instruction modal
   const [showInstructionModal, setShowInstructionModal] = useState(false);
@@ -326,7 +327,19 @@ const EMRTypeDetails = () => {
         }
       } else {
         const data = await analyzeResponse.json().catch(() => ({}));
-        setAnalyzeError(data.detail || "Failed to start analysis.");
+        const errorMessage = data.detail || "Failed to start analysis.";
+        
+        // Check if this is the specific "no more fields to analyze" error
+        if (errorMessage.includes("There are no more fields to analyze") || 
+            errorMessage.includes("All fields that needs to be analyzed is already analyzed")) {
+          // Clean up the error message to remove the "Error analyzing EMR: 400:" prefix
+          const cleanMessage = errorMessage.replace(/^Error analyzing EMR: \d+: /, '');
+          setAnalyzeError(cleanMessage);
+          setShowAnalyzeErrorModal(true);
+        } else {
+          setAnalyzeError(errorMessage);
+        }
+        
         setAnalyzeProgress(null);
         setUserStartedAnalysis(false); // Current user was not allowed to start
         // Stop progress polling since analysis failed to start
@@ -2007,7 +2020,7 @@ ${recommendedChangesInstructions.trim()}`;
           {/* Analysis Results Tab Content */}
           {activeTab === "analysis" && (
             <>
-              {analyzeError && (
+              {analyzeError && !showAnalyzeErrorModal && (
                 <div className="text-red-600 text-sm mb-4">{typeof analyzeError === 'string' ? analyzeError : JSON.stringify(analyzeError)}</div>
               )}
               {loadingResults && (
@@ -2999,6 +3012,48 @@ ${recommendedChangesInstructions.trim()}`;
                 className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Analyze Error Modal Popup */}
+      {showAnalyzeErrorModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-blue-50 border-2 border-blue-200 rounded-xl p-6 w-full max-w-lg mx-4">
+            <div className="flex items-start justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex-shrink-0">
+                  <svg className="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+                <h3 className="text-lg font-semibold text-blue-800">Analysis Complete</h3>
+              </div>
+              <button
+                onClick={() => setShowAnalyzeErrorModal(false)}
+                className="text-blue-400 hover:text-blue-600 p-1"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            
+            <div className="mb-6">
+              <p className="text-blue-700 font-medium mb-3">Great news! All fields have been analyzed.</p>
+              <p className="text-blue-600 text-sm leading-relaxed">
+                {typeof analyzeError === 'string' ? analyzeError : JSON.stringify(analyzeError)}
+              </p>
+            </div>
+            
+            <div className="flex justify-end">
+              <button
+                onClick={() => setShowAnalyzeErrorModal(false)}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                Got it!
               </button>
             </div>
           </div>
