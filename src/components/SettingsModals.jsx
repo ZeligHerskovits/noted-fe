@@ -373,6 +373,8 @@ export const DocumentationMethodsModals = ({
   setShowEditDocumentationMethodsModal,
   showDeleteDocumentationMethodsModal,
   setShowDeleteDocumentationMethodsModal,
+  showViewDocumentationMethodModal,
+  setShowViewDocumentationMethodModal,
   documentationMethodsForm,
   setDocumentationMethodsForm,
   documentationMethodsFormLoading,
@@ -382,6 +384,7 @@ export const DocumentationMethodsModals = ({
   handleDeleteDocumentationMethod,
   selectedDocumentationMethod,
   setSelectedDocumentationMethod,
+  selectedDocumentationMethodForView,
   documentationMethodToDelete,
   setDocumentationMethodToDelete
 }) => {
@@ -555,6 +558,77 @@ export const DocumentationMethodsModals = ({
                 className="px-6 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300"
               >
                 Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Documentation Method Modal */}
+      {showViewDocumentationMethodModal && selectedDocumentationMethodForView && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-8">
+          <div className="bg-white rounded-xl p-8 w-full max-w-4xl mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold text-slate-800">View Documentation Method</h2>
+              <button
+                onClick={() => setShowViewDocumentationMethodModal(false)}
+                className="text-slate-400 hover:text-slate-700 transition-colors"
+              >
+                <XMarkIcon className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <div className="space-y-6">
+              {/* Name */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Name
+                </label>
+                <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
+                  <span className="text-lg font-medium text-slate-900">
+                    {selectedDocumentationMethodForView.name}
+                  </span>
+                </div>
+              </div>
+
+              {/* Session Instructions */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Session Instructions
+                </label>
+                <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg max-h-96 overflow-y-auto">
+                  <pre className="whitespace-pre-wrap text-slate-700 font-mono text-sm leading-relaxed">
+                    {selectedDocumentationMethodForView.session_instructions}
+                  </pre>
+                </div>
+              </div>
+
+              {/* Created Date */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Created
+                </label>
+                <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
+                  <span className="text-slate-700">
+                    {new Date(selectedDocumentationMethodForView.created_at).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Close Button */}
+            <div className="flex justify-end mt-8 pt-6 border-t border-slate-200">
+              <button
+                onClick={() => setShowViewDocumentationMethodModal(false)}
+                className="px-6 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700 transition-colors"
+              >
+                Close
               </button>
             </div>
           </div>

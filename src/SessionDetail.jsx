@@ -37,6 +37,10 @@ const SessionDetail = () => {
   // Field display configuration
   const [fieldDisplayConfig, setFieldDisplayConfig] = useState({});
 
+  // Documentation method popup state
+  const [showDocumentationMethodModal, setShowDocumentationMethodModal] = useState(false);
+  const [selectedDocumentationMethod, setSelectedDocumentationMethod] = useState(null);
+
   // Load field display configuration from localStorage
   useEffect(() => {
     const savedConfig = localStorage.getItem('fieldDisplayConfig');
@@ -198,9 +202,49 @@ const SessionDetail = () => {
     }
   };
 
-  const handleEmrTypeInstructionsClick = () => {
-    // Navigate to settings page with documentation methods tab selected
-    navigate('/settings?tab=documentation-methods');
+  const handleEmrTypeInstructionsClick = async () => {
+    if (!session) return;
+    
+    try {
+      // Check if it's a default documentation method
+      if (session.is_default_documentation_method) {
+        // If it's default, redirect to the EMR Type details page
+        if (session.emr_type_id) {
+          navigate(`/emr-types/${session.emr_type_id}`);
+        } else {
+          console.error('No emr_type_id found for default documentation method');
+          // Fallback to settings page
+          navigate('/settings?tab=documentation-methods');
+        }
+      } else {
+        // If it's not default, show the documentation method popup
+        if (session.documentation_method_id) {
+          // Fetch the documentation method details and show in popup
+          const response = await fetch(`${environment.apiUrl}/documentation-methods/${session.documentation_method_id}`, {
+            headers: {
+              Authorization: `Bearer ${getToken()}`,
+            },
+          });
+
+          if (response.ok) {
+            const documentationMethod = await response.json();
+            // Show the documentation method in a popup
+            setSelectedDocumentationMethod(documentationMethod);
+            setShowDocumentationMethodModal(true);
+          } else {
+            console.error('Failed to fetch documentation method');
+            navigate('/settings?tab=documentation-methods');
+          }
+        } else {
+          console.error('No documentation_method_id found');
+          navigate('/settings?tab=documentation-methods');
+        }
+      }
+    } catch (err) {
+      console.error('Error handling EMR Type Instructions click:', err);
+      // Fallback to settings page
+      navigate('/settings?tab=documentation-methods');
+    }
   };
 
   // Handle Generate Sessions
@@ -652,6 +696,77 @@ const SessionDetail = () => {
           </div>
         </div>
       </div>
+
+      {/* Documentation Method Modal */}
+      {showDocumentationMethodModal && selectedDocumentationMethod && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-8">
+          <div className="bg-white rounded-xl p-8 w-full max-w-4xl mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold text-slate-800">Documentation Method</h2>
+              <button
+                onClick={() => setShowDocumentationMethodModal(false)}
+                className="text-slate-400 hover:text-slate-700 transition-colors"
+              >
+                <XMarkIcon className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <div className="space-y-6">
+              {/* Name */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Name
+                </label>
+                <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
+                  <span className="text-lg font-medium text-slate-900">
+                    {selectedDocumentationMethod.name}
+                  </span>
+                </div>
+              </div>
+
+              {/* Session Instructions */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Session Instructions
+                </label>
+                <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg max-h-96 overflow-y-auto">
+                  <pre className="whitespace-pre-wrap text-slate-700 font-mono text-sm leading-relaxed">
+                    {selectedDocumentationMethod.session_instructions}
+                  </pre>
+                </div>
+              </div>
+
+              {/* Created Date */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Created
+                </label>
+                <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
+                  <span className="text-slate-700">
+                    {new Date(selectedDocumentationMethod.created_at).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Close Button */}
+            <div className="flex justify-end mt-8 pt-6 border-t border-slate-200">
+              <button
+                onClick={() => setShowDocumentationMethodModal(false)}
+                className="px-6 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700 transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

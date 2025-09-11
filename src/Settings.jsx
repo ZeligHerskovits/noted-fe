@@ -80,6 +80,8 @@ Section 3: Field "Recommended_changes"
   const [documentationMethodsFormError, setDocumentationMethodsFormError] = useState("");
   const [showDeleteDocumentationMethodsModal, setShowDeleteDocumentationMethodsModal] = useState(false);
   const [documentationMethodToDelete, setDocumentationMethodToDelete] = useState(null);
+  const [showViewDocumentationMethodModal, setShowViewDocumentationMethodModal] = useState(false);
+  const [selectedDocumentationMethodForView, setSelectedDocumentationMethodForView] = useState(null);
 
   // Fetch functions
   const fetchCopingSkills = async () => {
@@ -465,6 +467,31 @@ Section 3: Field "Recommended_changes"
     setShowEditDocumentationMethodsModal(true);
   };
 
+  const openViewDocumentationMethodModal = async (documentationMethod) => {
+    try {
+      // Fetch the full documentation method details from the backend
+      const response = await fetch(`${environment.apiUrl}/documentation-methods/${documentationMethod.id}`, {
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
+
+      if (response.ok) {
+        const fullDocumentationMethod = await response.json();
+        setSelectedDocumentationMethodForView(fullDocumentationMethod);
+        setShowViewDocumentationMethodModal(true);
+      } else {
+        // Fallback to using the data from the table if API call fails
+        setSelectedDocumentationMethodForView(documentationMethod);
+        setShowViewDocumentationMethodModal(true);
+      }
+    } catch (err) {
+      // Fallback to using the data from the table if network error
+      setSelectedDocumentationMethodForView(documentationMethod);
+      setShowViewDocumentationMethodModal(true);
+    }
+  };
+
   return (
     <div className="w-full">
       {/* Header with Tab Navigation */}
@@ -803,7 +830,8 @@ Section 3: Field "Recommended_changes"
                           key={method.id}
                           className={`border-b border-slate-100 transition-all duration-200 ${
                             index % 2 === 0 ? "bg-white" : "bg-slate-50"
-                          } hover:bg-blue-50 hover:shadow-sm`}
+                          } hover:bg-blue-50 hover:shadow-sm cursor-pointer`}
+                          onClick={() => openViewDocumentationMethodModal(method)}
                         >
                           <td className="px-4 py-4 font-medium text-slate-900">
                             <div className="flex items-center gap-2">
@@ -834,14 +862,14 @@ Section 3: Field "Recommended_changes"
                           <td className="px-4 py-4 text-right">
                             <div className="flex justify-end gap-0.5">
                               <button
-                                onClick={() => openEditDocumentationMethodModal(method)}
+                                onClick={(e) => { e.stopPropagation(); openEditDocumentationMethodModal(method); }}
                                 className="p-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all duration-200 hover:shadow-sm"
                                 title="Edit documentation method"
                               >
                                 <PencilIcon className="w-4 h-4" />
                               </button>
                               <button
-                                onClick={() => { setShowDeleteDocumentationMethodsModal(true); setDocumentationMethodToDelete(method); }}
+                                onClick={(e) => { e.stopPropagation(); setShowDeleteDocumentationMethodsModal(true); setDocumentationMethodToDelete(method); }}
                                 className="p-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all duration-200 hover:shadow-sm"
                                 title="Delete documentation method"
                               >
@@ -906,6 +934,8 @@ Section 3: Field "Recommended_changes"
         setShowEditDocumentationMethodsModal={setShowEditDocumentationMethodsModal}
         showDeleteDocumentationMethodsModal={showDeleteDocumentationMethodsModal}
         setShowDeleteDocumentationMethodsModal={setShowDeleteDocumentationMethodsModal}
+        showViewDocumentationMethodModal={showViewDocumentationMethodModal}
+        setShowViewDocumentationMethodModal={setShowViewDocumentationMethodModal}
         documentationMethodsForm={documentationMethodsForm}
         setDocumentationMethodsForm={setDocumentationMethodsForm}
         documentationMethodsFormLoading={documentationMethodsFormLoading}
@@ -915,6 +945,7 @@ Section 3: Field "Recommended_changes"
         handleDeleteDocumentationMethod={handleDeleteDocumentationMethod}
         selectedDocumentationMethod={selectedDocumentationMethod}
         setSelectedDocumentationMethod={setSelectedDocumentationMethod}
+        selectedDocumentationMethodForView={selectedDocumentationMethodForView}
         documentationMethodToDelete={documentationMethodToDelete}
         setDocumentationMethodToDelete={setDocumentationMethodToDelete}
       />
