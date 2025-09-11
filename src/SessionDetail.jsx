@@ -599,7 +599,7 @@ const SessionDetail = () => {
             </div>
 
             {/* Box 4 - Feedback */}
-            <div className="bg-white border-2 border-slate-200 rounded-xl p-4 h-32">
+            <div className="bg-white border-2 border-slate-200 rounded-xl p-4 min-h-32 max-h-48">
               <div className="h-full flex flex-col">
                 <div className="flex items-center justify-between mb-3">
                   <h4 className="font-semibold text-slate-800">Feedback</h4>
@@ -613,14 +613,14 @@ const SessionDetail = () => {
                   )}
                 </div>
                 
-                <div className="flex-1">
+                <div className="flex-1 min-h-0">
                   {isEditingFeedback ? (
                     <div className="h-full flex flex-col">
                       <textarea
                         value={tempFeedback}
                         onChange={(e) => setTempFeedback(e.target.value)}
                         placeholder="Enter feedback..."
-                        className="w-full h-full resize-none border border-slate-300 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        className="w-full h-full resize-none border border-slate-300 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent break-words whitespace-pre-wrap overflow-wrap-anywhere"
                         autoFocus
                       />
                       <div className="flex justify-end gap-2 mt-2">
@@ -640,7 +640,7 @@ const SessionDetail = () => {
                     </div>
                   ) : (
                     <div 
-                      className="text-sm text-slate-600 h-full cursor-pointer hover:bg-slate-50 rounded p-2 transition-colors"
+                      className="text-sm text-slate-600 h-full cursor-pointer hover:bg-slate-50 rounded p-2 transition-colors overflow-y-auto break-words whitespace-pre-wrap overflow-wrap-anywhere word-break-all"
                       onClick={handleStartEditingFeedback}
                     >
                       {feedback}
