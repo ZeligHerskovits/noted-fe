@@ -1093,6 +1093,17 @@ const ClientDetail = () => {
         
         // Refresh sessions and update tabs
         await fetchClientSessions();
+        
+        // Redirect to the newly created session
+        if (data && data.id) {
+          navigate(`/sessions/${data.id}`, {
+            state: {
+              from: `/Clients/${clientId}`,
+              clientId: clientId,
+              isNewSession: true
+            }
+          });
+        }
       } else {
         const errorData = await response.json().catch(() => ({}));
         console.error('Failed to create session:', errorData);

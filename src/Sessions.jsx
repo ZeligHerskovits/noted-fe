@@ -1003,6 +1003,13 @@ const Sessions = () => {
         if (selectedEmrType) {
           setActiveTab(selectedEmrType.name);
         }
+        
+        // Redirect to the newly created session
+        if (data && data.id) {
+          navigate(`/sessions/${data.id}`, {
+            state: { isNewSession: true }
+          });
+        }
       } else {
         console.log('=== ERROR RESPONSE ===');
         console.log('Response status:', response.status);

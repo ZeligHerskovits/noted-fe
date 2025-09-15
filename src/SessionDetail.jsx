@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { 
   XMarkIcon, 
@@ -28,6 +28,7 @@ const SessionDetail = () => {
   const [generatingSessions, setGeneratingSessions] = useState(false);
   const [generatedData, setGeneratedData] = useState(null);
   const [generateError, setGenerateError] = useState('');
+  const [isAutoGenerating, setIsAutoGenerating] = useState(false);
 
   // Feedback state
   const [feedback, setFeedback] = useState('');
@@ -40,6 +41,80 @@ const SessionDetail = () => {
   // Documentation method popup state
   const [showDocumentationMethodModal, setShowDocumentationMethodModal] = useState(false);
   const [selectedDocumentationMethod, setSelectedDocumentationMethod] = useState(null);
+
+  // Helper function to check if a value is meaningful (not null, empty, or "None")
+  const hasMeaningfulContent = (value) => {
+    return value && 
+           value !== 'None' && 
+           value !== 'none' && 
+           value !== 'null' && 
+           value !== 'NULL' && 
+           value.trim() !== '';
+  };
+
+  // Check if any response field has data to determine button text
+  const hasExistingResponses = () => {
+    if (!session) return false;
+    
+    return !!(
+      hasMeaningfulContent(session.methods_response) || 
+      hasMeaningfulContent(session.progress_towards_goal_response) || 
+      hasMeaningfulContent(session.recommended_changes_response) ||
+      (generatedData && (
+        hasMeaningfulContent(generatedData.methods) || 
+        hasMeaningfulContent(generatedData.progress_towards_goal) || 
+        hasMeaningfulContent(generatedData.recommended_changes)
+      ))
+    );
+  };
+
+  // Handle Generate Sessions
+  const handleGenerateSessions = useCallback(async () => {
+    if (!sessionId) return;
+    
+    setGeneratingSessions(true);
+    setGenerateError('');
+    
+    // Clear existing generated data immediately when starting generation
+    setGeneratedData(null);
+    
+    try {
+      const response = await fetch(`${environment.apiUrl}/sessions/${sessionId}/generate`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${getToken()}`,
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        console.log('Generated sessions data:', data);
+        setGeneratedData(data);
+        
+        // Refresh the session data to get the updated database values
+        const sessionResponse = await fetch(`${environment.apiUrl}/sessions/${sessionId}`, {
+          headers: {
+            'Authorization': `Bearer ${getToken()}`,
+          },
+        });
+        
+        if (sessionResponse.ok) {
+          const updatedSession = await sessionResponse.json();
+          setSession(updatedSession);
+        }
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Failed to generate sessions:', errorData);
+        setGenerateError(errorData.detail || 'Failed to generate sessions');
+      }
+    } catch (err) {
+      console.error('Network error generating sessions:', err);
+      setGenerateError('Network error generating sessions');
+    } finally {
+      setGeneratingSessions(false);
+      setIsAutoGenerating(false);
+    }
+  }, [sessionId]);
 
   // Load field display configuration from localStorage
   useEffect(() => {
@@ -92,6 +167,25 @@ const SessionDetail = () => {
             console.log('Found existing feedback:', sessionData.feedback);
             setFeedback(sessionData.feedback);
           }
+
+          // Auto-generate responses ONLY for newly created sessions
+          // Check if this is a new session by looking at location state or URL params
+          const isNewSession = location.state?.isNewSession || 
+                              new URLSearchParams(location.search).get('new') === 'true' ||
+                              (!hasMeaningfulContent(sessionData.methods_response) && 
+                               !hasMeaningfulContent(sessionData.progress_towards_goal_response) && 
+                               !hasMeaningfulContent(sessionData.recommended_changes_response) &&
+                               sessionData.created_at && 
+                               new Date(sessionData.created_at) > new Date(Date.now() - 5 * 60 * 1000)); // Created within last 5 minutes
+          
+          if (isNewSession) {
+            console.log('New session detected - auto-generating responses...');
+            setIsAutoGenerating(true);
+            // Small delay to ensure UI is ready
+            setTimeout(() => {
+              handleGenerateSessions();
+            }, 500);
+          }
         } else {
           const errorData = await response.json().catch(() => ({}));
           console.error('Failed to fetch session details:', errorData);
@@ -108,7 +202,7 @@ const SessionDetail = () => {
     if (sessionId) {
       fetchSessionDetails();
     }
-  }, [sessionId]);
+  }, [sessionId, handleGenerateSessions]);
 
   // Helper functions
 
@@ -143,7 +237,8 @@ const SessionDetail = () => {
 
   // Handle feedback editing
   const handleStartEditingFeedback = () => {
-    setTempFeedback(feedback);
+    // Only set meaningful content as temp feedback, otherwise start with empty string
+    setTempFeedback(hasMeaningfulContent(feedback) ? feedback : '');
     setIsEditingFeedback(true);
   };
 
@@ -175,7 +270,8 @@ const SessionDetail = () => {
   };
 
   const handleCancelFeedback = () => {
-    setTempFeedback(feedback);
+    // Reset temp feedback to the original meaningful content (or empty if none)
+    setTempFeedback(hasMeaningfulContent(feedback) ? feedback : '');
     setIsEditingFeedback(false);
   };
 
@@ -247,54 +343,6 @@ const SessionDetail = () => {
     }
   };
 
-  // Handle Generate Sessions
-  const handleGenerateSessions = async () => {
-    if (!sessionId) return;
-    
-    setGeneratingSessions(true);
-    setGenerateError('');
-    
-    // Clear existing generated data immediately when starting generation
-    setGeneratedData(null);
-    
-    try {
-      const response = await fetch(`${environment.apiUrl}/sessions/${sessionId}/generate`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${getToken()}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        console.log('Generated sessions data:', data);
-        setGeneratedData(data);
-        
-        // Refresh the session data to get the updated database values
-        const sessionResponse = await fetch(`${environment.apiUrl}/sessions/${sessionId}`, {
-          headers: {
-            Authorization: `Bearer ${getToken()}`,
-          },
-        });
-        
-        if (sessionResponse.ok) {
-          const updatedSession = await sessionResponse.json();
-          console.log('Updated session data:', updatedSession);
-          setSession(updatedSession);
-        }
-      } else {
-        const errorData = await response.json().catch(() => ({}));
-        console.error('Failed to generate sessions:', errorData);
-        setGenerateError(errorData.detail || 'Failed to generate sessions');
-      }
-    } catch (err) {
-      console.error('Network error generating sessions:', err);
-      setGenerateError('Network error generating sessions');
-    } finally {
-      setGeneratingSessions(false);
-    }
-  };
 
   // Loading state
   if (loading) {
@@ -391,10 +439,10 @@ const SessionDetail = () => {
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                     </svg>
-                    Generating...
+                    {isAutoGenerating ? 'Auto-generating...' : 'Generating...'}
                   </div>
                 ) : (
-                  'Generate Sessions'
+                  hasExistingResponses() ? 'Regenerate Sessions' : 'Generate Sessions'
                 )}
               </button>
             </div>
@@ -556,7 +604,7 @@ const SessionDetail = () => {
                     <p className="text-sm">Generating...</p>
                   </div>
                 </div>
-              ) : (generatedData?.methods || session?.methods_response) ? (
+              ) : hasMeaningfulContent(generatedData?.methods) || hasMeaningfulContent(session?.methods_response) ? (
                 <div>
                   <h4 className="font-semibold text-slate-800 mb-3 flex items-center gap-2">
                     Methods Response
@@ -568,7 +616,7 @@ const SessionDetail = () => {
               ) : (
                 <div className="text-center h-full flex items-center justify-center">
                   <div>
-                    <p className="text-xs text-slate-400 mt-1">Click "Generate Sessions" to populate</p>
+                    <p className="text-xs text-slate-400 mt-1">Click "{hasExistingResponses() ? 'Regenerate' : 'Generate'} Sessions" to populate</p>
                   </div>
                 </div>
               )}
@@ -590,7 +638,7 @@ const SessionDetail = () => {
                     <p className="text-sm">Generating...</p>
                   </div>
                 </div>
-              ) : (generatedData?.progress_towards_goal || session?.progress_towards_goal_response) ? (
+              ) : hasMeaningfulContent(generatedData?.progress_towards_goal) || hasMeaningfulContent(session?.progress_towards_goal_response) ? (
                 <div>
                   <h4 className="font-semibold text-slate-800 mb-3 flex items-center gap-2">
                     Progress Towards Goal Response
@@ -602,7 +650,7 @@ const SessionDetail = () => {
               ) : (
                 <div className="text-center h-full flex items-center justify-center">
                   <div>
-                    <p className="text-xs text-slate-400 mt-1">Click "Generate Sessions" to populate</p>
+                    <p className="text-xs text-slate-400 mt-1">Click "{hasExistingResponses() ? 'Regenerate' : 'Generate'} Sessions" to populate</p>
                   </div>
                 </div>
               )}
@@ -624,7 +672,7 @@ const SessionDetail = () => {
                     <p className="text-sm">Generating...</p>
                   </div>
                 </div>
-              ) : (generatedData?.recommended_changes || session?.recommended_changes_response) ? (
+              ) : hasMeaningfulContent(generatedData?.recommended_changes) || hasMeaningfulContent(session?.recommended_changes_response) ? (
                 <div>
                   <h4 className="font-semibold text-slate-800 mb-3 flex items-center gap-2">
                     Recommended Changes Response
@@ -636,7 +684,7 @@ const SessionDetail = () => {
               ) : (
                 <div className="text-center h-full flex items-center justify-center">
                   <div>
-                    <p className="text-xs text-slate-400 mt-1">Click "Generate Sessions" to populate</p>
+                    <p className="text-xs text-slate-400 mt-1">Click "{hasExistingResponses() ? 'Regenerate' : 'Generate'} Sessions" to populate</p>
                   </div>
                 </div>
               )}
@@ -687,7 +735,7 @@ const SessionDetail = () => {
                       className="text-sm text-slate-600 h-full cursor-pointer hover:bg-slate-50 rounded p-2 transition-colors overflow-y-auto break-words whitespace-pre-wrap overflow-wrap-anywhere word-break-all"
                       onClick={handleStartEditingFeedback}
                     >
-                      {feedback}
+                      {hasMeaningfulContent(feedback) ? feedback : ''}
                     </div>
                   )}
                 </div>
