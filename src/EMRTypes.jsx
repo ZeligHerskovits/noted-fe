@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { environment } from "./environment";
 import { getToken } from "./App";
@@ -11,7 +11,7 @@ import {
   PaperClipIcon,
 } from "@heroicons/react/24/outline";
 
-const EMRTypes = () => {
+const EMRTypes = React.memo(() => {
   const [emrTypes, setEmrTypes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -40,10 +40,20 @@ const EMRTypes = () => {
 
   // Documentation Methods state
   const [documentationMethods, setDocumentationMethods] = useState([]);
-  const [loadingDocumentationMethods, setLoadingDocumentationMethods] = useState(false);
+  const [documentationMethodsLoaded, setDocumentationMethodsLoaded] = useState(false);
+  const [isLoadingDocumentationMethods, setIsLoadingDocumentationMethods] = useState(false);
 
-  // Session Types options
-  const sessionTypes = [
+  // Memoized documentation methods options to prevent unnecessary re-renders
+  const documentationMethodsOptions = useMemo(() => {
+    return documentationMethods.map((method) => (
+      <option key={method.id} value={method.id}>
+        {method.name}
+      </option>
+    ));
+  }, [documentationMethods]);
+
+  // Session Types options - memoized to prevent recreation on every render
+  const sessionTypes = useMemo(() => [
     "Individual Therapy",
     "Group Therapy", 
     "Family Therapy",
@@ -53,7 +63,7 @@ const EMRTypes = () => {
     "Crisis Intervention",
     "Case Management",
     "Other"
-  ];
+  ], []);
 
   // EMR Fields state
   const [emrFields, setEmrFields] = useState([]);
@@ -90,9 +100,15 @@ const EMRTypes = () => {
     { value: "for_analyzing", label: "For Analyzing", color: "bg-green-100 text-green-800" }
   ];
 
-  // Fetch Documentation Methods
-  const fetchDocumentationMethods = async () => {
-    setLoadingDocumentationMethods(true);
+  // Fetch Documentation Methods - optimized with caching and duplicate call prevention
+  const fetchDocumentationMethods = useCallback(async () => {
+    // If already loaded or currently loading, don't fetch again
+    if (documentationMethodsLoaded || isLoadingDocumentationMethods) {
+      return;
+    }
+
+    setIsLoadingDocumentationMethods(true);
+    
     try {
       const response = await fetch(`${environment.apiUrl}/documentation-methods/`, {
         headers: {
@@ -103,15 +119,18 @@ const EMRTypes = () => {
       if (response.ok) {
         const data = await response.json();
         setDocumentationMethods(data);
+        setDocumentationMethodsLoaded(true);
       } else {
         console.error("Documentation Methods fetch error:", await response.json());
+        setDocumentationMethods([]);
       }
     } catch (err) {
       console.error("Error fetching documentation methods:", err);
+      setDocumentationMethods([]);
     } finally {
-      setLoadingDocumentationMethods(false);
+      setIsLoadingDocumentationMethods(false);
     }
-  };
+  }, [documentationMethodsLoaded, isLoadingDocumentationMethods]);
 
   // Fetch EMR Types
   const fetchEmrTypes = async () => {
@@ -163,6 +182,15 @@ const EMRTypes = () => {
   useEffect(() => {
     fetchEmrTypes();
     fetchDocumentationMethods();
+  }, [fetchDocumentationMethods]);
+
+  // Cleanup debounce timeouts on unmount
+  useEffect(() => {
+    return () => {
+      Object.values(debounceTimeouts).forEach(timeoutId => {
+        if (timeoutId) clearTimeout(timeoutId);
+      });
+    };
   }, []);
 
   useEffect(() => {
@@ -171,8 +199,8 @@ const EMRTypes = () => {
     }
   }, [activeTab]);
 
-  // Handle file input change
-  const handleFileChange = (e) => {
+  // Handle file input change - optimized with useCallback
+  const handleFileChange = useCallback((e) => {
     const files = Array.from(e.target.files);
     setFormData(prev => ({
       ...prev,
@@ -180,15 +208,52 @@ const EMRTypes = () => {
     }));
     // Reset the file input so user can add the same file again if needed
     e.target.value = null;
-  };
+  }, []);
 
-  // Remove file from form
-  const removeFile = (index) => {
+  // Remove file from form - optimized with useCallback
+  const removeFile = useCallback((index) => {
     setFormData(prev => ({
       ...prev,
       files: prev.files.filter((_, i) => i !== index)
     }));
-  };
+  }, []);
+
+  // Optimized form data change handler to prevent unnecessary re-renders
+  const handleFormDataChange = useCallback((field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  }, []);
+
+  // Debounced dropdown change handler to prevent rapid clicking issues
+  const [debounceTimeouts, setDebounceTimeouts] = useState({});
+  
+  const handleDebouncedFormDataChange = useCallback((field, value) => {
+    // Clear existing timeout for this field
+    if (debounceTimeouts[field]) {
+      clearTimeout(debounceTimeouts[field]);
+    }
+    
+    // Set new timeout
+    const timeoutId = setTimeout(() => {
+      setFormData(prev => ({
+        ...prev,
+        [field]: value
+      }));
+      setDebounceTimeouts(prev => {
+        const newTimeouts = { ...prev };
+        delete newTimeouts[field];
+        return newTimeouts;
+      });
+    }, 100); // 100ms debounce
+    
+    setDebounceTimeouts(prev => ({
+      ...prev,
+      [field]: timeoutId
+    }));
+  }, [debounceTimeouts]);
+
 
   // Remove existing file from EMR type
   const removeExistingFile = async (emrTypeId, fileIndex) => {
@@ -919,7 +984,7 @@ const EMRTypes = () => {
                     type="text"
                     required
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    onChange={(e) => handleFormDataChange('name', e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     placeholder="Enter EMR type name"
                   />
@@ -927,13 +992,19 @@ const EMRTypes = () => {
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Session Type
+                    {isLoadingDocumentationMethods && (
+                      <span className="ml-2 text-xs text-blue-600">Loading...</span>
+                    )}
                   </label>
                   <select
                     value={formData.session_type}
-                    onChange={(e) => setFormData({ ...formData, session_type: e.target.value })}
+                    onChange={(e) => handleDebouncedFormDataChange('session_type', e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    disabled={isLoadingDocumentationMethods}
                   >
-                    <option value="">Select a session type</option>
+                    <option value="">
+                      {isLoadingDocumentationMethods ? 'Loading...' : 'Select a session type'}
+                    </option>
                     {sessionTypes.map((type) => (
                       <option key={type} value={type}>
                         {type}
@@ -944,19 +1015,18 @@ const EMRTypes = () => {
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Documentation Methods
+                    {isLoadingDocumentationMethods && (
+                      <span className="ml-2 text-xs text-blue-600">Loading...</span>
+                    )}
                   </label>
                   <select
                     value={formData.documentation_methods}
-                    onChange={(e) => setFormData({ ...formData, documentation_methods: e.target.value })}
+                    onChange={(e) => handleDebouncedFormDataChange('documentation_methods', e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    disabled={loadingDocumentationMethods}
+                    disabled={isLoadingDocumentationMethods}
                   >
                     <option value="">Select a documentation method...</option>
-                    {documentationMethods.map((method) => (
-                      <option key={method.id} value={method.id}>
-                        {method.name}
-                      </option>
-                    ))}
+                    {documentationMethodsOptions}
                   </select>
                 </div>
                 <div>
@@ -1031,7 +1101,7 @@ const EMRTypes = () => {
                     type="text"
                     required
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    onChange={(e) => handleFormDataChange('name', e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     placeholder="Enter EMR type name"
                   />
@@ -1039,13 +1109,19 @@ const EMRTypes = () => {
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Session Type
+                    {isLoadingDocumentationMethods && (
+                      <span className="ml-2 text-xs text-blue-600">Loading...</span>
+                    )}
                   </label>
                   <select
                     value={formData.session_type}
-                    onChange={(e) => setFormData({ ...formData, session_type: e.target.value })}
+                    onChange={(e) => handleDebouncedFormDataChange('session_type', e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    disabled={isLoadingDocumentationMethods}
                   >
-                    <option value="">Select a session type</option>
+                    <option value="">
+                      {isLoadingDocumentationMethods ? 'Loading...' : 'Select a session type'}
+                    </option>
                     {sessionTypes.map((type) => (
                       <option key={type} value={type}>
                         {type}
@@ -1056,19 +1132,18 @@ const EMRTypes = () => {
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Documentation Methods
+                    {isLoadingDocumentationMethods && (
+                      <span className="ml-2 text-xs text-blue-600">Loading...</span>
+                    )}
                   </label>
                   <select
                     value={formData.documentation_methods}
-                    onChange={(e) => setFormData({ ...formData, documentation_methods: e.target.value })}
+                    onChange={(e) => handleDebouncedFormDataChange('documentation_methods', e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    disabled={loadingDocumentationMethods}
+                    disabled={isLoadingDocumentationMethods}
                   >
                     <option value="">Select a documentation method...</option>
-                    {documentationMethods.map((method) => (
-                      <option key={method.id} value={method.id}>
-                        {method.name}
-                      </option>
-                    ))}
+                    {documentationMethodsOptions}
                   </select>
                 </div>
                 <div>
@@ -1495,6 +1570,6 @@ const EMRTypes = () => {
       )}
     </div>
   );
-};
+});
 
 export default EMRTypes; 

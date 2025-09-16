@@ -16,6 +16,15 @@ const EMRTypeDocumentationPairs = ({
 
   // Initialize with empty pair form if no existing pairs
   useEffect(() => {
+    const addNewPairForm = () => {
+      const newForm = {
+        id: `form-${Date.now()}-${Math.random()}`,
+        emr_type_id: '',
+        documentation_method_id: ''
+      };
+      setPairForms(prevForms => [...prevForms, newForm]);
+    };
+
     if (selectedPairs.length === 0 && pairForms.length === 0) {
       addNewPairForm();
     }

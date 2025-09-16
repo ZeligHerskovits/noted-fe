@@ -424,7 +424,7 @@ export const DocumentationMethodsModals = ({
                   </label>
                   <div className="relative">
                     <div className="absolute top-3 left-3 text-gray-500 text-sm pointer-events-none z-10">
-                      REQUIRED SECTIONS - Please fill in all three sections:
+                      REQUIRED SECTIONS - Please fill in all three sections in that format below:
                     </div>
                     <textarea
                       value={documentationMethodsForm.session_instructions}
@@ -499,7 +499,7 @@ export const DocumentationMethodsModals = ({
                   </label>
                   <div className="relative">
                     <div className="absolute top-3 left-3 text-gray-500 text-sm pointer-events-none z-10">
-                      REQUIRED SECTIONS - Please fill in all three sections:
+                      REQUIRED SECTIONS - Please fill in all three sections in that format below:
                     </div>
                     <textarea
                       value={documentationMethodsForm.session_instructions}
