@@ -691,7 +691,7 @@ const SessionDetail = () => {
             </div>
 
             {/* Box 4 - Feedback */}
-            <div className="bg-white border-2 border-slate-200 rounded-xl p-4 min-h-32 max-h-48">
+            <div className={`bg-white border-2 border-slate-200 rounded-xl p-4 ${isEditingFeedback ? 'min-h-[500px] max-h-[800px]' : 'min-h-32 max-h-48'}`}>
               <div className="h-full flex flex-col">
                 <div className="flex items-center justify-between mb-3">
                   <h4 className="font-semibold text-slate-800">Feedback</h4>
@@ -712,7 +712,7 @@ const SessionDetail = () => {
                         value={tempFeedback}
                         onChange={(e) => setTempFeedback(e.target.value)}
                         placeholder="Enter feedback..."
-                        className="w-full h-full resize-none border border-slate-300 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent break-words whitespace-pre-wrap overflow-wrap-anywhere"
+                        className="w-full h-full resize-none border border-slate-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent break-words whitespace-pre-wrap overflow-wrap-anywhere"
                         autoFocus
                       />
                       <div className="flex justify-end gap-2 mt-2">
@@ -735,7 +735,16 @@ const SessionDetail = () => {
                       className="text-sm text-slate-600 h-full cursor-pointer hover:bg-slate-50 rounded p-2 transition-colors overflow-y-auto break-words whitespace-pre-wrap overflow-wrap-anywhere word-break-all"
                       onClick={handleStartEditingFeedback}
                     >
-                      {hasMeaningfulContent(feedback) ? feedback : ''}
+                      {hasMeaningfulContent(feedback) ? (
+                        feedback.length > 200 ? (
+                          <div>
+                            <div>{feedback.substring(0, 200)}...</div>
+                            <div className="text-xs text-blue-600 mt-1 font-medium">Click to view full feedback</div>
+                          </div>
+                        ) : (
+                          feedback
+                        )
+                      ) : ''}
                     </div>
                   )}
                 </div>
