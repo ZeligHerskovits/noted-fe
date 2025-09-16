@@ -612,13 +612,20 @@ const Sessions = () => {
           case 'datetime':
             if (fieldValue) {
               // Convert datetime-local string to timestamp without timezone
+              // Use the local time as-is without timezone conversion
               const date = new Date(fieldValue);
-              // Check if the date is valid before calling toISOString()
               if (isNaN(date.getTime())) {
                 console.warn(`Invalid datetime value for field ${fieldName}:`, fieldValue);
                 updateData[fieldName] = null;
               } else {
-                updateData[fieldName] = date.toISOString().replace('Z', '');
+                // Format as YYYY-MM-DD HH:mm:ss without timezone conversion
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                const hours = String(date.getHours()).padStart(2, '0');
+                const minutes = String(date.getMinutes()).padStart(2, '0');
+                const seconds = String(date.getSeconds()).padStart(2, '0');
+                updateData[fieldName] = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
               }
             } else {
               updateData[fieldName] = null;  // null for empty date
@@ -880,13 +887,20 @@ const Sessions = () => {
             case 'datetime':
               if (fieldValue) {
                 // Convert datetime-local string to timestamp without timezone
+                // Use the local time as-is without timezone conversion
                 const date = new Date(fieldValue);
-                // Check if the date is valid before calling toISOString()
                 if (isNaN(date.getTime())) {
                   console.warn(`Invalid datetime value for field ${fieldName}:`, fieldValue);
                   sessionData[fieldName] = null;
                 } else {
-                  sessionData[fieldName] = date.toISOString().replace('Z', '');
+                  // Format as YYYY-MM-DD HH:mm:ss without timezone conversion
+                  const year = date.getFullYear();
+                  const month = String(date.getMonth() + 1).padStart(2, '0');
+                  const day = String(date.getDate()).padStart(2, '0');
+                  const hours = String(date.getHours()).padStart(2, '0');
+                  const minutes = String(date.getMinutes()).padStart(2, '0');
+                  const seconds = String(date.getSeconds()).padStart(2, '0');
+                  sessionData[fieldName] = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
                 }
               } else {
                 sessionData[fieldName] = null;  // null for empty date
@@ -2024,22 +2038,9 @@ const Sessions = () => {
                           }
                         }
                         
-                        // Handle client field specially - show client name instead of ID
+                        // Skip client field in edit mode since it can't be changed
                         if (fieldName === 'client') {
-                          return (
-                            <div key={fieldName}>
-                              <label className="block text-sm font-medium text-slate-700 mb-2">
-                                Client
-                              </label>
-                              <input
-                                type="text"
-                                value={editingSession?.client_id_name || editForm[fieldName] || ''}
-                                onChange={(e) => setEditForm(prev => ({ ...prev, [fieldName]: e.target.value }))}
-                                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                placeholder="Enter client name"
-                              />
-                            </div>
-                          );
+                          return null;
                         }
                         
                         // Handle client_id field specially - ensure it shows custom data, not UUID
