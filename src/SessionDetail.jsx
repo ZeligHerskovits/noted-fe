@@ -52,6 +52,28 @@ const SessionDetail = () => {
            value.trim() !== '';
   };
 
+  // Helper function to validate AI response format
+  const validateAIResponse = (responseData) => {
+    if (!responseData) return false;
+    
+    // Check if response has the expected structure with clear section headers
+    const responseText = typeof responseData === 'string' ? responseData : JSON.stringify(responseData);
+    
+    // Look for clear section indicators - ONLY accept responses with "Section X:" format
+    const hasSection1 = /Section\s*1[:\s]*.*?(?:Methods|methods)/i.test(responseText);
+    const hasSection2 = /Section\s*2[:\s]*.*?(?:Progress|progress).*?(?:Goal|goal)/i.test(responseText);
+    const hasSection3 = /Section\s*3[:\s]*.*?(?:Recommended|recommended).*?(?:Changes|changes)/i.test(responseText);
+    
+    // Response is valid ONLY if it has clear section headers
+    const hasClearSections = hasSection1 && hasSection2 && hasSection3;
+    
+    return hasClearSections;
+  };
+
+  // State for malformed response detection
+  const [showRegenerationPrompt, setShowRegenerationPrompt] = useState(false);
+  const [malformedResponseData, setMalformedResponseData] = useState(null);
+
   // Check if any response field has data to determine button text
   const hasExistingResponses = () => {
     if (!session) return false;
@@ -89,7 +111,19 @@ const SessionDetail = () => {
       if (response.ok) {
         const data = await response.json();
         console.log('Generated sessions data:', data);
-        setGeneratedData(data);
+        
+        // Validate the AI response format
+        const isValidResponse = validateAIResponse(data);
+        
+        if (!isValidResponse) {
+          console.warn('AI response format is malformed, showing regeneration prompt');
+          setMalformedResponseData(data);
+          setShowRegenerationPrompt(true);
+          // Don't set the generated data if it's malformed
+        } else {
+          console.log('AI response format is valid');
+          setGeneratedData(data);
+        }
         
         // Refresh the session data to get the updated database values
         const sessionResponse = await fetch(`${environment.apiUrl}/sessions/${sessionId}`, {
@@ -233,6 +267,18 @@ const SessionDetail = () => {
     } catch (error) {
       return dateString;
     }
+  };
+
+  // Handle regeneration prompt
+  const handleRegenerateFromPrompt = () => {
+    setShowRegenerationPrompt(false);
+    setMalformedResponseData(null);
+    handleGenerateSessions();
+  };
+
+  const handleDismissRegenerationPrompt = () => {
+    setShowRegenerationPrompt(false);
+    setMalformedResponseData(null);
   };
 
   // Handle feedback editing
@@ -851,6 +897,49 @@ const SessionDetail = () => {
               >
                 Close
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Regeneration Prompt Modal */}
+      {showRegenerationPrompt && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full mx-4">
+            <div className="p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                  <span className="text-yellow-600 text-xl">⚠️</span>
+                </div>
+                <h3 className="text-lg font-semibold text-slate-800">
+                  AI Response Format Issue
+                </h3>
+              </div>
+              
+              <div className="mb-6">
+                <p className="text-slate-600 mb-3">
+                  The AI response doesn't follow the expected format with clear section headers. 
+                  This can cause the response boxes to appear empty.
+                </p>
+                <p className="text-sm text-slate-500">
+                  Would you like to regenerate the response to get a properly formatted result?
+                </p>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={handleRegenerateFromPrompt}
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                >
+                  Regenerate Response
+                </button>
+                <button
+                  onClick={handleDismissRegenerationPrompt}
+                  className="flex-1 px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors font-medium"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           </div>
         </div>
