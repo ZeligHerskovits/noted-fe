@@ -86,6 +86,10 @@ const EMRTypes = React.memo(() => {
   const [showDeleteFieldModal, setShowDeleteFieldModal] = useState(false);
   const [fieldToDelete, setFieldToDelete] = useState(null);
 
+  // Sorting state for EMR Fields
+  const [sortField, setSortField] = useState(null);
+  const [sortDirection, setSortDirection] = useState('asc');
+
   const fieldTypes = [
     { value: "text", label: "Text", color: "bg-blue-100 text-blue-800" },
     { value: "date", label: "Date", color: "bg-green-100 text-green-800" },
@@ -99,6 +103,61 @@ const EMRTypes = React.memo(() => {
     { value: "not_for_analyzing", label: "Not For Analyzing", color: "bg-gray-100 text-gray-800" },
     { value: "for_analyzing", label: "For Analyzing", color: "bg-green-100 text-green-800" }
   ];
+
+  // Sorting functions
+  const handleSort = (field) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const getSortedFields = () => {
+    if (!sortField) return emrFields;
+
+    return [...emrFields].sort((a, b) => {
+      let aValue = a[sortField];
+      let bValue = b[sortField];
+
+      // Handle different data types
+      if (sortField === 'created_at' || sortField === 'updated_at') {
+        aValue = new Date(aValue);
+        bValue = new Date(bValue);
+      } else if (typeof aValue === 'string') {
+        aValue = aValue.toLowerCase();
+        bValue = bValue.toLowerCase();
+      }
+
+      if (aValue < bValue) {
+        return sortDirection === 'asc' ? -1 : 1;
+      }
+      if (aValue > bValue) {
+        return sortDirection === 'asc' ? 1 : -1;
+      }
+      return 0;
+    });
+  };
+
+  const getSortIcon = (field) => {
+    if (sortField !== field) {
+      return (
+        <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+        </svg>
+      );
+    }
+    return sortDirection === 'asc' ? (
+      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+      </svg>
+    ) : (
+      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+      </svg>
+    );
+  };
 
   // Fetch Documentation Methods - optimized with caching and duplicate call prevention
   const fetchDocumentationMethods = useCallback(async () => {
@@ -820,23 +879,59 @@ const EMRTypes = React.memo(() => {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-gradient-to-r from-blue-50 to-indigo-50 text-slate-700 border-b border-slate-200">
-                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/5">
-                        Name
+                      <th 
+                        className="px-4 py-4 text-left font-semibold text-slate-800 w-1/5 cursor-pointer hover:bg-blue-100 transition-colors duration-200 select-none"
+                        onClick={() => handleSort('name')}
+                      >
+                        <div className="flex items-center gap-2">
+                          Name
+                          {getSortIcon('name')}
+                        </div>
                       </th>
-                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/8">
-                        Type
+                      <th 
+                        className="px-4 py-4 text-left font-semibold text-slate-800 w-1/8 cursor-pointer hover:bg-blue-100 transition-colors duration-200 select-none"
+                        onClick={() => handleSort('type')}
+                      >
+                        <div className="flex items-center gap-2">
+                          Type
+                          {getSortIcon('type')}
+                        </div>
                       </th>
-                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/8">
-                        Analyzable
+                      <th 
+                        className="px-4 py-4 text-left font-semibold text-slate-800 w-1/8 cursor-pointer hover:bg-blue-100 transition-colors duration-200 select-none"
+                        onClick={() => handleSort('analyzable')}
+                      >
+                        <div className="flex items-center gap-2">
+                          Analyzable
+                          {getSortIcon('analyzable')}
+                        </div>
                       </th>
-                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/4">
-                        API Name
+                      <th 
+                        className="px-4 py-4 text-left font-semibold text-slate-800 w-1/4 cursor-pointer hover:bg-blue-100 transition-colors duration-200 select-none"
+                        onClick={() => handleSort('api_name')}
+                      >
+                        <div className="flex items-center gap-2">
+                          API Name
+                          {getSortIcon('api_name')}
+                        </div>
                       </th>
-                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/8">
-                        Created
+                      <th 
+                        className="px-4 py-4 text-left font-semibold text-slate-800 w-1/8 cursor-pointer hover:bg-blue-100 transition-colors duration-200 select-none"
+                        onClick={() => handleSort('created_at')}
+                      >
+                        <div className="flex items-center gap-2">
+                          Created
+                          {getSortIcon('created_at')}
+                        </div>
                       </th>
-                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/8">
-                        Updated
+                      <th 
+                        className="px-4 py-4 text-left font-semibold text-slate-800 w-1/8 cursor-pointer hover:bg-blue-100 transition-colors duration-200 select-none"
+                        onClick={() => handleSort('updated_at')}
+                      >
+                        <div className="flex items-center gap-2">
+                          Updated
+                          {getSortIcon('updated_at')}
+                        </div>
                       </th>
                       <th className="px-4 py-4 text-center font-semibold text-slate-800 w-24">
                         Instructions
@@ -862,7 +957,7 @@ const EMRTypes = React.memo(() => {
                         </td>
                       </tr>
                     ) : (
-                      emrFields.map((field, idx) => (
+                      getSortedFields().map((field, idx) => (
                         <tr
                           key={field.id}
                           className={`border-b border-slate-100 transition-all duration-200 ${

@@ -269,6 +269,37 @@ const SessionDetail = () => {
     }
   };
 
+  const handleSaveAndRegenerate = async () => {
+    try {
+      // First save the feedback
+      const response = await fetch(`${environment.apiUrl}/sessions/${sessionId}/feedback`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${getToken()}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ feedback: tempFeedback })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setFeedback(data.feedback);
+        setIsEditingFeedback(false);
+        console.log('Feedback saved successfully:', data);
+        
+        // Then trigger regeneration
+        await handleGenerateSessions();
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Failed to save feedback:', errorData);
+        // You could add error state handling here if needed
+      }
+    } catch (error) {
+      console.error('Network error saving feedback:', error);
+      // You could add error state handling here if needed
+    }
+  };
+
   const handleCancelFeedback = () => {
     // Reset temp feedback to the original meaningful content (or empty if none)
     setTempFeedback(hasMeaningfulContent(feedback) ? feedback : '');
@@ -717,10 +748,10 @@ const SessionDetail = () => {
                       />
                       <div className="flex justify-end gap-2 mt-2">
                         <button
-                          onClick={handleSaveFeedback}
-                          className="p-1 text-green-600 hover:text-green-700 transition-colors"
+                          onClick={handleSaveAndRegenerate}
+                          className="px-3 py-1 text-xs font-medium text-green-600 hover:text-green-700 hover:bg-green-50 rounded transition-colors"
                         >
-                          <CheckIcon className="w-4 h-4" />
+                          Save and Regenerate
                         </button>
                         <button
                           onClick={handleCancelFeedback}
