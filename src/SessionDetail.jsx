@@ -382,9 +382,9 @@ const SessionDetail = () => {
     try {
       // Check if it's a default documentation method
       if (session.is_default_documentation_method) {
-        // If it's default, redirect to the EMR Type details page
+        // If it's default, redirect to the EMR Type details page with showInstructions parameter
         if (session.emr_type_id) {
-          navigate(`/emr-types/${session.emr_type_id}`);
+          navigate(`/emr-types/${session.emr_type_id}?showInstructions=true`);
         } else {
           console.error('No emr_type_id found for default documentation method');
           // Fallback to settings page
@@ -648,19 +648,17 @@ const SessionDetail = () => {
             </div>
 
             {/* Custom Instructions Section */}
-            {session?.manual_instructions && (
-              <div id="custom-instructions-section" className="bg-gradient-to-br from-purple-50 via-white to-pink-50 border border-purple-200 rounded-xl p-8">
-                <h3 className="text-xl font-semibold text-slate-800 mb-4 flex items-center gap-3">
-                  <DocumentTextIcon className="w-8 h-8 text-purple-600" />
-                  Custom Instructions from this Session
-                </h3>
-                <div className="bg-white/70 backdrop-blur-sm rounded-lg p-6 border border-purple-100">
-                  <p className="text-slate-600 whitespace-pre-wrap leading-relaxed">
-                    {session.manual_instructions}
-                  </p>
-                </div>
+            <div id="custom-instructions-section" className="bg-gradient-to-br from-purple-50 via-white to-pink-50 border border-purple-200 rounded-xl p-8">
+              <h3 className="text-xl font-semibold text-slate-800 mb-4 flex items-center gap-3">
+                <DocumentTextIcon className="w-8 h-8 text-purple-600" />
+                Custom Instructions from this Session
+              </h3>
+              <div className="bg-white/70 backdrop-blur-sm rounded-lg p-6 border border-purple-100">
+                <p className="text-slate-600 whitespace-pre-wrap leading-relaxed">
+                  {session?.manual_instructions || ''}
+                </p>
               </div>
-            )}
+            </div>
 
           </div>
 

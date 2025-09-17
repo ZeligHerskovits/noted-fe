@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { environment } from "./environment";
 import { getToken } from "./App";
 import { ArrowLeftIcon, PaperClipIcon, XMarkIcon, PlusIcon, PencilIcon, TrashIcon } from "@heroicons/react/24/outline";
@@ -8,6 +8,7 @@ import ReactJson from "react-json-view";
 const EMRTypeDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [emrType, setEmrType] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -143,6 +144,82 @@ const EMRTypeDetails = () => {
             console.log("EMR type is processing, starting automatic progress polling...");
             setUserStartedAnalysis(false); // Current user didn't start this analysis
             startProgressPolling();
+          }
+          
+          // Check if we should auto-open the session instructions modal
+          const urlParams = new URLSearchParams(location.search);
+          if (urlParams.get('showInstructions') === 'true') {
+            console.log('Auto-opening session instructions modal...');
+            
+            // Parse session instructions data for the modal
+            if (data.methods_instructions) {
+              const section1Pattern = 'Section 1: Field "Methods"';
+              const lastSection1Index = data.methods_instructions.lastIndexOf(section1Pattern);
+              
+              if (lastSection1Index !== -1) {
+                // Top content: everything until the last "Section 1: Field 'Methods'" (NOT including it)
+                const topContent = data.methods_instructions.substring(0, lastSection1Index).trim();
+                
+                // Section 1 header: the last "Section 1: Field 'Methods'" occurrence
+                const section1HeaderText = section1Pattern;
+                
+                // Section 1 content: everything after the last "Section 1: Field 'Methods'"
+                const methodsContent = data.methods_instructions.substring(lastSection1Index + section1Pattern.length).trim();
+                
+                setTopHeaderText(topContent);
+                setSection1Header(section1HeaderText);
+                setMethodsInstructions(methodsContent);
+              } else {
+                // No Section 1 found, use everything as top content
+                setTopHeaderText(data.methods_instructions);
+                setMethodsInstructions("");
+              }
+            }
+            
+            // Parse progress_towards_goal_instructions field for Section 2
+            if (data.progress_towards_goal_instructions) {
+              const section2Pattern = 'Section 2: Field "Progress_towards_goal"';
+              const section2Index = data.progress_towards_goal_instructions.indexOf(section2Pattern);
+              
+              if (section2Index !== -1) {
+                // Section 2 header: "Section 2: Field 'Progress_towards_goal'"
+                const section2HeaderText = section2Pattern;
+                
+                // Section 2 content: everything after the header
+                const progressContent = data.progress_towards_goal_instructions.substring(section2Index + section2Pattern.length).trim();
+                
+                setSection2Header(section2HeaderText);
+                setProgressTowardsGoalInstructions(progressContent);
+              } else {
+                // No header found, use everything as content
+                setProgressTowardsGoalInstructions(data.progress_towards_goal_instructions);
+              }
+            }
+            
+            // Parse recommended_changes_instructions field for Section 3
+            if (data.recommended_changes_instructions) {
+              const section3Pattern = 'Section 3: Field "Recommended_changes"';
+              const section3Index = data.recommended_changes_instructions.indexOf(section3Pattern);
+              
+              if (section3Index !== -1) {
+                // Section 3 header: "Section 3: Field 'Recommended_changes'"
+                const section3HeaderText = section3Pattern;
+                
+                // Section 3 content: everything after the header
+                const recommendedContent = data.recommended_changes_instructions.substring(section3Index + section3Pattern.length).trim();
+                
+                setSection3Header(section3HeaderText);
+                setRecommendedChangesInstructions(recommendedContent);
+              } else {
+                // No header found, use everything as content
+                setRecommendedChangesInstructions(data.recommended_changes_instructions);
+              }
+            }
+            
+            // Small delay to ensure the component is fully loaded
+            setTimeout(() => {
+              setShowSessionInstructionsModal(true);
+            }, 500);
           }
         } else {
           setError("Failed to fetch EMR type");
