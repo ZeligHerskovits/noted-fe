@@ -2213,13 +2213,23 @@ const Profile = () => {
                         placeholder="Enter any special session instructions"
                       />
                     ) : (
-                      <span
-                        className={
-                          user.session_instructions ? valueClass : naClass
-                        }
-                      >
-                        {user.session_instructions || ""}
-                      </span>
+                      <div className="flex-1 min-w-0">
+                        <span
+                          className={`${
+                            user.session_instructions ? valueClass : naClass
+                          }`}
+                          style={{
+                            display: "block",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                            maxWidth: "100%",
+                          }}
+                          title={user.session_instructions || ""}
+                        >
+                          {user.session_instructions || ""}
+                        </span>
+                      </div>
                     )}
                   </div>
                 </div>

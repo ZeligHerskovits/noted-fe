@@ -1223,7 +1223,8 @@ const Sessions = () => {
         month: 'long',
         day: 'numeric',
         hour: '2-digit',
-        minute: '2-digit'
+        minute: '2-digit',
+        hour12: true
       });
       // Remove the word "at" from the formatted date string
       return formattedDate.replace(' at ', ' ');

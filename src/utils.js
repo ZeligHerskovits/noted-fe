@@ -98,6 +98,14 @@ export const renderFieldValue = (session, fieldName, formatDate) => {
         }
       }
 
+      // Check if this looks like a datetime field and apply formatting
+      if (fieldValue && typeof fieldValue === "string") {
+        // Check if it matches datetime pattern (YYYY-MM-DD HH:mm:ss)
+        if (fieldValue.match(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)) {
+          return formatDate ? formatDate(fieldValue) : fieldValue;
+        }
+      }
+
       return fieldValue || "";
   }
 };

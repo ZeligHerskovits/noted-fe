@@ -213,12 +213,29 @@ const ClientDetail = () => {
       
       if (isNaN(date)) return dateString;
       
-      const formattedDate = date.toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric'
-      });
-      return formattedDate;
+      // Check if the date has time components (not just date)
+      const hasTime = dateString.includes(' ') || dateString.includes('T');
+      
+      if (hasTime) {
+        // For datetime strings, include time with 12-hour format
+        const formattedDate = date.toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true
+        });
+        return formattedDate.replace(' at ', ' ');
+      } else {
+        // For date-only strings, just show the date
+        const formattedDate = date.toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric'
+        });
+        return formattedDate;
+      }
     } catch (error) {
       return dateString;
     }
@@ -364,6 +381,12 @@ const ClientDetail = () => {
       allFields.push(...confirmedFields.map(result => result.key));
     }
     
+    // Add manual fields for this EMR type
+    const typeManualFields = getManualFieldsForType(activeEmrType.id);
+    if (typeManualFields.length > 0) {
+      allFields.push(...typeManualFields.map(field => field.name));
+    }
+    
     // Add common fields that are always available
     const commonFields = ['Type', 'Client', 'Instructions', 'Created At'];
     allFields.push(...commonFields);
@@ -378,6 +401,7 @@ const ClientDetail = () => {
     console.log('Active tab:', activeTab);
     console.log('Active EMR type:', activeEmrType);
     console.log('All fields:', allFields);
+    console.log('Manual fields:', typeManualFields);
     console.log('Current config:', currentConfig);
     console.log('Available fields:', available);
     console.log('================================');
@@ -685,9 +709,16 @@ const ClientDetail = () => {
             break;
           case 'datetime':
             if (fieldValue) {
-              // Convert datetime-local string to timestamp without timezone
+              // Convert datetime-local string to timestamp without timezone conversion
+              // Use the local time as-is to avoid timezone issues
               const date = new Date(fieldValue);
-              updateData[fieldName] = date.toISOString().replace('Z', '');
+              const year = date.getFullYear();
+              const month = String(date.getMonth() + 1).padStart(2, '0');
+              const day = String(date.getDate()).padStart(2, '0');
+              const hours = String(date.getHours()).padStart(2, '0');
+              const minutes = String(date.getMinutes()).padStart(2, '0');
+              const seconds = String(date.getSeconds()).padStart(2, '0');
+              updateData[fieldName] = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
             } else {
               updateData[fieldName] = null;  // null for empty date
             }
