@@ -114,6 +114,9 @@ const EMRTypeDetails = () => {
   const [progressTowardsGoalInstructions, setProgressTowardsGoalInstructions] = useState("");
   const [recommendedChangesInstructions, setRecommendedChangesInstructions] = useState("");
   const [topHeaderText, setTopHeaderText] = useState("");
+  const [section1Header, setSection1Header] = useState("Section 1: Field \"Methods\"");
+  const [section2Header, setSection2Header] = useState("Section 2: Field \"Progress_towards_goal\"");
+  const [section3Header, setSection3Header] = useState("Section 3: Field \"Recommended_changes\"");
   const [savingSessionInstructions, setSavingSessionInstructions] = useState(false);
   const [sessionInstructionsError, setSessionInstructionsError] = useState("");
   const [sessionInstructionsSuccess, setSessionInstructionsSuccess] = useState("");
@@ -1367,10 +1370,10 @@ Section 3: Field "Recommended_changes"
 ${recommendedChangesInstructions.trim()}`;
     
     // Prepare the individual field data with complete sections including headers
-    // methods_instructions should contain everything from start until Section 2
-    const methodsInstructionsComplete = topHeaderText.trim() + "\n\n" + methodsInstructions.trim();
-    const progressTowardsGoalInstructionsComplete = 'Section 2: Field "Progress_towards_goal"\n' + progressTowardsGoalInstructions.trim();
-    const recommendedChangesInstructionsComplete = 'Section 3: Field "Recommended_changes"\n' + recommendedChangesInstructions.trim();
+    // methods_instructions should contain topHeaderText + section1Header + methodsInstructions
+    const methodsInstructionsComplete = (topHeaderText.trim() + "\n\n" + section1Header + "\n" + methodsInstructions.trim()).trim();
+    const progressTowardsGoalInstructionsComplete = (section2Header + "\n" + progressTowardsGoalInstructions.trim()).trim();
+    const recommendedChangesInstructionsComplete = (section3Header + "\n" + recommendedChangesInstructions.trim()).trim();
     
     try {
       const response = await fetch(`${environment.apiUrl}/emr-types/save-session-instructions/`, {
@@ -1401,7 +1404,6 @@ ${recommendedChangesInstructions.trim()}`;
         // Close the modal
         setShowSessionInstructionsModal(false);
         setSessionInstructions("");
-        setTopHeaderText("");
         setMethodsInstructions("");
         setProgressTowardsGoalInstructions("");
         setRecommendedChangesInstructions("");
@@ -1777,229 +1779,217 @@ ${recommendedChangesInstructions.trim()}`;
                     
                     setEmrType(updatedEmrType);
                     
-                    // SIMPLE APPROACH: Find the exact pattern we see in the data
-                    console.log('=== SIMPLE PARSING APPROACH ===');
+                    // NEW PARSING APPROACH: Organize content based on section headers
+                    console.log('=== NEW PARSING APPROACH ===');
                     
-                                          // The pattern we're looking for: "Section 1: Field 'Methods '" (with trailing space)
-                      const searchPattern = 'Section 1: Field "Methods"';
-                      const patternIndex = updatedEmrType.methods_instructions.indexOf(searchPattern);
+                    // Parse methods_instructions field for top content and Section 1
+                    if (updatedEmrType.methods_instructions) {
+                      const section1Pattern = 'Section 1: Field "Methods"';
+                      const lastSection1Index = updatedEmrType.methods_instructions.lastIndexOf(section1Pattern);
                       
-                      if (patternIndex !== -1) {
-                        // Everything up to and including "Section 1: Field 'Methods '" goes in top header
-                        const topHeaderEndIndex = patternIndex + searchPattern.length;
-                        const topHeader = updatedEmrType.methods_instructions.substring(0, topHeaderEndIndex).trim();
-                        console.log('Top header extracted (up to Section 1: Field Methods):', topHeader);
-                        
-                        // Find the SECOND Section 1: Field 'Methods ' to separate top header from methods content
-                        console.log('=== DEBUG: Looking for SECOND Section 1: Field Methods ===');
-                        console.log('Searching for SECOND "Section 1: Field "Methods"" starting from index:', topHeaderEndIndex);
-                        
-                        const secondSection1Index = updatedEmrType.methods_instructions.indexOf('Section 1: Field "Methods"', topHeaderEndIndex);
-                        console.log('Found SECOND Section 1 at index:', secondSection1Index);
-                        
-                        let methodsContent;
-                        
-                        if (secondSection1Index !== -1) {
-                          // Top header = everything up to second Section 1
-                          const topHeader = updatedEmrType.methods_instructions.substring(0, secondSection1Index).trim();
-                          // Methods content = everything after second Section 1
-                          methodsContent = updatedEmrType.methods_instructions.substring(secondSection1Index).trim();
-                          
-                          console.log('✅ SUCCESS: Display logic - Top header and methods content separated');
-                          console.log('Top header length:', topHeader.length);
-                          console.log('Methods content length:', methodsContent.length);
-                        } else {
-                          // Fallback: if no second Section 1 found, take everything after first Section 1
-                          methodsContent = updatedEmrType.methods_instructions.substring(topHeaderEndIndex).trim();
-                          console.log('⚠️ FALLBACK: Display logic - No second Section 1 found, using fallback');
-                          console.log('Methods content length:', methodsContent.length);
-                        }
+                      console.log('Last Section 1 index:', lastSection1Index);
                       
-                      setTopHeaderText(topHeader);
-                      setMethodsInstructions(methodsContent);
-                    } else {
-                      console.log('Pattern not found, using fallback');
-                      // Fallback: everything before the last "Section 1: Field 'Methods '" (with trailing space)
-                      const lastMethodsIndex = updatedEmrType.methods_instructions.lastIndexOf('Section 1: Field "Methods"');
-                      if (lastMethodsIndex !== -1) {
-                        const topHeader = updatedEmrType.methods_instructions.substring(0, lastMethodsIndex).trim();
+                      if (lastSection1Index !== -1) {
+                        // Top content: everything until the last "Section 1: Field 'Methods'" (NOT including it)
+                        const topContent = updatedEmrType.methods_instructions.substring(0, lastSection1Index).trim();
                         
-                        // Find the SECOND Section 1: Field 'Methods ' to separate top header from methods content
-                        console.log('=== DEBUG: Fallback - Looking for SECOND Section 1: Field Methods ===');
-                        console.log('Searching for SECOND "Section 1: Field "Methods"" starting from index:', lastMethodsIndex);
+                        // Section 1 header: the last "Section 1: Field 'Methods'" occurrence
+                        const section1HeaderText = section1Pattern;
                         
-                        const secondSection1Index = updatedEmrType.methods_instructions.indexOf('Section 1: Field "Methods"', lastMethodsIndex);
-                        console.log('Found SECOND Section 1 at index:', secondSection1Index);
+                        // Section 1 content: everything after the last "Section 1: Field 'Methods'"
+                        const methodsContent = updatedEmrType.methods_instructions.substring(lastSection1Index + section1Pattern.length).trim();
                         
-                        let methodsContent;
+                        console.log('Top content length:', topContent.length);
+                        console.log('Section 1 header:', section1HeaderText);
+                        console.log('Methods content length:', methodsContent.length);
                         
-                        if (secondSection1Index !== -1) {
-                          // Top header = everything up to second Section 1
-                          const topHeader = updatedEmrType.methods_instructions.substring(0, secondSection1Index).trim();
-                          // Methods content = everything after second Section 1
-                          methodsContent = updatedEmrType.methods_instructions.substring(secondSection1Index).trim();
-                          
-                          console.log('✅ SUCCESS: Fallback Display logic - Top header and methods content separated');
-                          console.log('Top header length:', topHeader.length);
-                          console.log('Methods content length:', methodsContent.length);
-                        } else {
-                          // Fallback: if no second Section 1 found, take everything after last Section 1
-                          methodsContent = updatedEmrType.methods_instructions.substring(lastMethodsIndex + 'Section 1: Field "Methods"'.length).trim();
-                          console.log('⚠️ FALLBACK: Fallback Display logic - No second Section 1 found, using fallback');
-                          console.log('Methods content length:', methodsContent.length);
-                        }
-                        
-                        setTopHeaderText(topHeader);
+                        setTopHeaderText(topContent);
+                        setSection1Header(section1HeaderText);
                         setMethodsInstructions(methodsContent);
+                      } else {
+                        // No Section 1 found, use everything as top content
+                        setTopHeaderText(updatedEmrType.methods_instructions);
+                        setMethodsInstructions("");
                       }
                     }
-
-                    // Extract Progress towards goal section content from progress_towards_goal_instructions field
+                    
+                    // Parse progress_towards_goal_instructions field for Section 2
                     if (updatedEmrType.progress_towards_goal_instructions) {
-                      console.log('=== EXTRACTING PROGRESS FROM SEPARATE FIELD ===');
-                      console.log('progress_towards_goal_instructions field content:', updatedEmrType.progress_towards_goal_instructions);
+                      const section2Pattern = 'Section 2: Field "Progress_towards_goal"';
+                      const section2Index = updatedEmrType.progress_towards_goal_instructions.indexOf(section2Pattern);
                       
-                      // Extract content after "Section 2: Field 'Progress_towards_goal '"
-                      const progressIndex = updatedEmrType.progress_towards_goal_instructions.indexOf('Section 2: Field "Progress_towards_goal"');
-                      console.log('progressIndex:', progressIndex);
-                      if (progressIndex !== -1) {
-                        const startIndex = progressIndex + 'Section 2: Field "Progress_towards_goal"'.length;
-                        console.log('progress startIndex:', startIndex);
-                        const progressContent = updatedEmrType.progress_towards_goal_instructions.substring(startIndex).trim();
-                        console.log('Progress content extracted:', progressContent);
+                      if (section2Index !== -1) {
+                        // Section 2 header: "Section 2: Field 'Progress_towards_goal'"
+                        const section2HeaderText = section2Pattern;
+                        
+                        // Section 2 content: everything after the header
+                        const progressContent = updatedEmrType.progress_towards_goal_instructions.substring(section2Index + section2Pattern.length).trim();
+                        
+                        setSection2Header(section2HeaderText);
                         setProgressTowardsGoalInstructions(progressContent);
                       } else {
-                        console.log('Section 2 header not found in progress_towards_goal_instructions');
-                        console.log('Available text in field:', updatedEmrType.progress_towards_goal_instructions);
+                        // No header found, use everything as content
+                        setProgressTowardsGoalInstructions(updatedEmrType.progress_towards_goal_instructions);
+                      }
+                    }
+                    
+                    // Parse recommended_changes_instructions field for Section 3
+                    if (updatedEmrType.recommended_changes_instructions) {
+                      const section3Pattern = 'Section 3: Field "Recommended_changes"';
+                      const section3Index = updatedEmrType.recommended_changes_instructions.indexOf(section3Pattern);
+                      
+                      if (section3Index !== -1) {
+                        // Section 3 header: "Section 3: Field 'Recommended_changes'"
+                        const section3HeaderText = section3Pattern;
+                        
+                        // Section 3 content: everything after the header
+                        const recommendedContent = updatedEmrType.recommended_changes_instructions.substring(section3Index + section3Pattern.length).trim();
+                        
+                        setSection3Header(section3HeaderText);
+                        setRecommendedChangesInstructions(recommendedContent);
+                      } else {
+                        // No header found, use everything as content
+                        setRecommendedChangesInstructions(updatedEmrType.recommended_changes_instructions);
                       }
                     }
 
-                    // Extract Recommended changes section content from recommended_changes_instructions field
-                    if (updatedEmrType.recommended_changes_instructions) {
-                      console.log('=== EXTRACTING RECOMMENDED FROM SEPARATE FIELD ===');
-                      console.log('recommended_changes_instructions field content:', updatedEmrType.recommended_changes_instructions);
-                      
-                      // Extract content after "Section 3: Field 'Recommended_changes '"
-                      const recommendedIndex = updatedEmrType.recommended_changes_instructions.indexOf('Section 3: Field "Recommended_changes"');
-                      console.log('recommendedIndex:', recommendedIndex);
-                      if (recommendedIndex !== -1) {
-                        const startIndex = recommendedIndex + 'Section 3: Field "Recommended_changes"'.length;
-                        console.log('recommended startIndex:', startIndex);
-                        const recommendedContent = updatedEmrType.recommended_changes_instructions.substring(startIndex).trim();
-                        console.log('Recommended changes content extracted:', recommendedContent);
-                        setRecommendedChangesInstructions(recommendedContent);
-                      } else {
-                        console.log('Section 3 header not found in recommended_changes_instructions');
-                        console.log('Available text in field:', updatedEmrType.recommended_changes_instructions);
-                      }
-                    }
                     console.log('=== END DEBUG ===');
                   } else {
                     console.log('API refresh failed, using current data');
-                    // Parse current data if refresh fails
+                    // Parse current data using the same approach
+                    
+                    // Parse methods_instructions field for top content and Section 1
                     if (emrType.methods_instructions) {
-                      // Extract top header content (everything until the LAST "Section 1: Field 'Methods '")
-                      const topHeaderMatch = emrType.methods_instructions.match(/(.*?)(?=Section 1: Field "Methods".*?Section 1: Field "Methods" ?)/s);
-                      const topHeader = topHeaderMatch ? topHeaderMatch[1].trim() : "";
-                      setTopHeaderText(topHeader);
-
-                      // Find the SECOND Section 1: Field 'Methods ' to separate top header from methods content
-                      console.log('=== DEBUG: Regex Fallback 1 - Looking for SECOND Section 1: Field Methods ===');
-                      console.log('Full methods_instructions content:', emrType.methods_instructions);
+                      const section1Pattern = 'Section 1: Field "Methods"';
+                      const lastSection1Index = emrType.methods_instructions.lastIndexOf(section1Pattern);
                       
-                      // Find the SECOND occurrence of "Section 1: Field 'Methods '"
-                      const secondSection1Index = emrType.methods_instructions.indexOf('Section 1: Field "Methods"', emrType.methods_instructions.indexOf('Section 1: Field "Methods"') + 1);
-                      console.log('Found SECOND Section 1 at index:', secondSection1Index);
-                      
-                      if (secondSection1Index !== -1) {
-                        // Top header = everything up to second Section 1
-                        const topHeader = emrType.methods_instructions.substring(0, secondSection1Index).trim();
-                        // Methods content = everything after second Section 1
-                        const methodsContent = emrType.methods_instructions.substring(secondSection1Index).trim();
+                      if (lastSection1Index !== -1) {
+                        // Top content: everything until the last "Section 1: Field 'Methods'" (NOT including it)
+                        const topContent = emrType.methods_instructions.substring(0, lastSection1Index).trim();
                         
-                        console.log('✅ SUCCESS: Regex Fallback 1 - Top header and methods content separated');
-                        console.log('Top header length:', topHeader.length);
-                        console.log('Methods content length:', methodsContent.length);
+                        // Section 1 header: the last "Section 1: Field 'Methods'" occurrence
+                        const section1HeaderText = section1Pattern;
                         
-                        setTopHeaderText(topHeader);
+                        // Section 1 content: everything after the last "Section 1: Field 'Methods'"
+                        const methodsContent = emrType.methods_instructions.substring(lastSection1Index + section1Pattern.length).trim();
+                        
+                        setTopHeaderText(topContent);
+                        setSection1Header(section1HeaderText);
                         setMethodsInstructions(methodsContent);
                       } else {
-                        // Fallback: if no second Section 1 found, use regex approach
-                        const methodsMatch = emrType.methods_instructions.match(/Section 1: Field "Methods".*?Section 1: Field "Methods" ?\s*(.*?)(?=Section 2:|$)/s);
-                        console.log('⚠️ FALLBACK: Regex Fallback 1 - No second Section 1 found, using regex fallback');
-                        setMethodsInstructions(methodsMatch ? methodsMatch[1].trim() : "");
+                        // No Section 1 found, use everything as top content
+                        setTopHeaderText(emrType.methods_instructions);
+                        setMethodsInstructions("");
                       }
-
-                      // Extract Progress towards goal section content (after "Section 2: Field 'Progress_towards_goal '")
-                      if (emrType.progress_towards_goal_instructions) {
-                        const progressMatch = emrType.progress_towards_goal_instructions.match(/Section 2: Field "Progress_towards_goal"\s*(.*?)(?=Section 3:|$)/s);
-                        setProgressTowardsGoalInstructions(progressMatch ? progressMatch[1].trim() : "");
+                    }
+                    
+                    // Parse progress_towards_goal_instructions field for Section 2
+                    if (emrType.progress_towards_goal_instructions) {
+                      const section2Pattern = 'Section 2: Field "Progress_towards_goal"';
+                      const section2Index = emrType.progress_towards_goal_instructions.indexOf(section2Pattern);
+                      
+                      if (section2Index !== -1) {
+                        // Section 2 header: "Section 2: Field 'Progress_towards_goal'"
+                        const section2HeaderText = section2Pattern;
+                        
+                        // Section 2 content: everything after the header
+                        const progressContent = emrType.progress_towards_goal_instructions.substring(section2Index + section2Pattern.length).trim();
+                        
+                        setSection2Header(section2HeaderText);
+                        setProgressTowardsGoalInstructions(progressContent);
+                      } else {
+                        // No header found, use everything as content
+                        setProgressTowardsGoalInstructions(emrType.progress_towards_goal_instructions);
                       }
-
-                      // Extract Recommended changes section content (after "Section 3: Field 'Recommended_changes '")
-                      if (emrType.recommended_changes_instructions) {
-                        const recommendedMatch = emrType.recommended_changes_instructions.match(/Section 3: Field "Recommended_changes"\s*(.*?)$/s);
-                        setRecommendedChangesInstructions(recommendedMatch ? recommendedMatch[1].trim() : "");
+                    }
+                    
+                    // Parse recommended_changes_instructions field for Section 3
+                    if (emrType.recommended_changes_instructions) {
+                      const section3Pattern = 'Section 3: Field "Recommended_changes"';
+                      const section3Index = emrType.recommended_changes_instructions.indexOf(section3Pattern);
+                      
+                      if (section3Index !== -1) {
+                        // Section 3 header: "Section 3: Field 'Recommended_changes'"
+                        const section3HeaderText = section3Pattern;
+                        
+                        // Section 3 content: everything after the header
+                        const recommendedContent = emrType.recommended_changes_instructions.substring(section3Index + section3Pattern.length).trim();
+                        
+                        setSection3Header(section3HeaderText);
+                        setRecommendedChangesInstructions(recommendedContent);
+                      } else {
+                        // No header found, use everything as content
+                        setRecommendedChangesInstructions(emrType.recommended_changes_instructions);
                       }
-                    } else {
-                      setTopHeaderText("");
-                      setMethodsInstructions("");
-                      setProgressTowardsGoalInstructions("");
-                      setRecommendedChangesInstructions("");
                     }
                   }
                 } catch (err) {
                   console.log('API refresh error:', err);
-                  // Parse current data if refresh fails
+                  // Parse current data using the same approach
+                  
+                  // Parse methods_instructions field for top content and Section 1
                   if (emrType.methods_instructions) {
-                    // Extract top header content (everything until the LAST "Section 1: Field 'Methods '")
-                    const topHeaderMatch = emrType.methods_instructions.match(/(.*?)(?=Section 1: Field "Methods".*?Section 1: Field "Methods" ?)/s);
-                    const topHeader = topHeaderMatch ? topHeaderMatch[1].trim() : "";
-                    setTopHeaderText(topHeader);
-
-                    // Find the SECOND Section 1: Field 'Methods ' to separate top header from methods content
-                    console.log('=== DEBUG: Regex Fallback 2 - Looking for SECOND Section 1: Field Methods ===');
-                    console.log('Full methods_instructions content:', emrType.methods_instructions);
+                    const section1Pattern = 'Section 1: Field "Methods"';
+                    const lastSection1Index = emrType.methods_instructions.lastIndexOf(section1Pattern);
                     
-                    // Find the SECOND occurrence of "Section 1: Field 'Methods '"
-                    const secondSection1Index = emrType.methods_instructions.indexOf('Section 1: Field "Methods"', emrType.methods_instructions.indexOf('Section 1: Field "Methods"') + 1);
-                    console.log('Found SECOND Section 1 at index:', secondSection1Index);
-                    
-                    if (secondSection1Index !== -1) {
-                      // Top header = everything up to second Section 1
-                      const topHeader = emrType.methods_instructions.substring(0, secondSection1Index).trim();
-                      // Methods content = everything after second Section 1
-                      const methodsContent = emrType.methods_instructions.substring(secondSection1Index).trim();
+                    if (lastSection1Index !== -1) {
+                      // Top content: everything until the last "Section 1: Field 'Methods'" (NOT including it)
+                      const topContent = emrType.methods_instructions.substring(0, lastSection1Index).trim();
                       
-                      console.log('✅ SUCCESS: Regex Fallback 2 - Top header and methods content separated');
-                      console.log('Top header length:', topHeader.length);
-                      console.log('Methods content length:', methodsContent.length);
+                      // Section 1 header: the last "Section 1: Field 'Methods'" occurrence
+                      const section1HeaderText = section1Pattern;
                       
-                      setTopHeaderText(topHeader);
+                      // Section 1 content: everything after the last "Section 1: Field 'Methods'"
+                      const methodsContent = emrType.methods_instructions.substring(lastSection1Index + section1Pattern.length).trim();
+                      
+                      setTopHeaderText(topContent);
+                      setSection1Header(section1HeaderText);
                       setMethodsInstructions(methodsContent);
                     } else {
-                      // Fallback: if no second Section 1 found, use regex approach
-                      const methodsMatch = emrType.methods_instructions.match(/Section 1: Field "Methods".*?Section 1: Field "Methods" ?\s*(.*?)(?=Section 2:|$)/s);
-                      console.log('⚠️ FALLBACK: Regex Fallback 2 - No second Section 1 found, using regex fallback');
-                      setMethodsInstructions(methodsMatch ? methodsMatch[1].trim() : "");
+                      // No Section 1 found, use everything as top content
+                      setTopHeaderText(emrType.methods_instructions);
+                      setMethodsInstructions("");
                     }
-
-                    // Extract Progress towards goal section content (after "Section 2: Field 'Progress_towards_goal '")
-                    if (emrType.progress_towards_goal_instructions) {
-                      const progressMatch = emrType.progress_towards_goal_instructions.match(/Section 2: Field "Progress_towards_goal"\s*(.*?)(?=Section 3:|$)/s);
-                      setProgressTowardsGoalInstructions(progressMatch ? progressMatch[1].trim() : "");
+                  }
+                  
+                  // Parse progress_towards_goal_instructions field for Section 2
+                  if (emrType.progress_towards_goal_instructions) {
+                    const section2Pattern = 'Section 2: Field "Progress_towards_goal"';
+                    const section2Index = emrType.progress_towards_goal_instructions.indexOf(section2Pattern);
+                    
+                    if (section2Index !== -1) {
+                      // Section 2 header: "Section 2: Field 'Progress_towards_goal'"
+                      const section2HeaderText = section2Pattern;
+                      
+                      // Section 2 content: everything after the header
+                      const progressContent = emrType.progress_towards_goal_instructions.substring(section2Index + section2Pattern.length).trim();
+                      
+                      setSection2Header(section2HeaderText);
+                      setProgressTowardsGoalInstructions(progressContent);
+                    } else {
+                      // No header found, use everything as content
+                      setProgressTowardsGoalInstructions(emrType.progress_towards_goal_instructions);
                     }
-
-                    // Extract Recommended changes section content (after "Section 3: Field 'Recommended_changes '")
-                    if (emrType.recommended_changes_instructions) {
-                      const recommendedMatch = emrType.recommended_changes_instructions.match(/Section 3: Field "Recommended_changes"\s*(.*?)$/s);
-                      setRecommendedChangesInstructions(recommendedMatch ? recommendedMatch[1].trim() : "");
+                  }
+                  
+                  // Parse recommended_changes_instructions field for Section 3
+                  if (emrType.recommended_changes_instructions) {
+                    const section3Pattern = 'Section 3: Field "Recommended_changes"';
+                    const section3Index = emrType.recommended_changes_instructions.indexOf(section3Pattern);
+                    
+                    if (section3Index !== -1) {
+                      // Section 3 header: "Section 3: Field 'Recommended_changes'"
+                      const section3HeaderText = section3Pattern;
+                      
+                      // Section 3 content: everything after the header
+                      const recommendedContent = emrType.recommended_changes_instructions.substring(section3Index + section3Pattern.length).trim();
+                      
+                      setSection3Header(section3HeaderText);
+                      setRecommendedChangesInstructions(recommendedContent);
+                    } else {
+                      // No header found, use everything as content
+                      setRecommendedChangesInstructions(emrType.recommended_changes_instructions);
                     }
-                  } else {
-                    setTopHeaderText("");
-                    setMethodsInstructions("");
-                    setProgressTowardsGoalInstructions("");
-                    setRecommendedChangesInstructions("");
                   }
                 }
                 
@@ -3542,6 +3532,10 @@ ${recommendedChangesInstructions.trim()}`;
                   setMethodsInstructions("");
                   setProgressTowardsGoalInstructions("");
                   setRecommendedChangesInstructions("");
+                  setTopHeaderText("");
+                  setSection1Header("Section 1: Field \"Methods\"");
+                  setSection2Header("Section 2: Field \"Progress_towards_goal\"");
+                  setSection3Header("Section 3: Field \"Recommended_changes\"");
                   setSessionInstructionsError("");
                 }}
                 className="text-slate-400 hover:text-slate-600"
@@ -3551,10 +3545,10 @@ ${recommendedChangesInstructions.trim()}`;
             </div>
             
                          <div className="mb-4 flex-1 overflow-y-auto">
-               {/* Main Instructions Header - Non-editable - Only show when there's content */}
+               {/* Main Instructions Header - Show top content from methods_instructions */}
                {topHeaderText && (
                  <div className="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-lg">
-                   <h3 className="text-lg font-bold text-slate-800 mb-3">{topHeaderText}</h3>
+                   <div className="text-slate-800 mb-3 whitespace-pre-wrap">{topHeaderText}</div>
                    <p className="text-slate-700 mb-2">For each session, I need 3 notes as follows:</p>
                    <ul className="text-slate-700 space-y-1 mb-3">
                      <li><strong>Section 1:</strong> Field "Methods"</li>
@@ -3568,7 +3562,7 @@ ${recommendedChangesInstructions.trim()}`;
                                              {/* Section 1: Methods - Always visible */}
                <div className="mb-6">
                  <h4 className="text-lg font-bold text-slate-800 mb-3 bg-blue-50 p-3 rounded-lg border border-blue-200">
-                   Section 1: Field "Methods"
+                   {section1Header}
                  </h4>
                  <textarea
                    value={methodsInstructions}
@@ -3582,7 +3576,7 @@ ${recommendedChangesInstructions.trim()}`;
                                              {/* Section 2: Progress towards goal - Always visible */}
                <div className="mb-6">
                  <h4 className="text-lg font-bold text-slate-800 mb-3 bg-green-50 p-3 rounded-lg border border-green-200">
-                   Section 2: Field "Progress_towards_goal"
+                   {section2Header}
                    </h4>
                    <textarea
                      value={progressTowardsGoalInstructions}
@@ -3596,7 +3590,7 @@ ${recommendedChangesInstructions.trim()}`;
                               {/* Section 3: Recommended changes - Always visible */}
                               <div className="mb-6">
                                 <h4 className="text-lg font-bold text-slate-800 mb-3 bg-purple-50 p-3 rounded-lg border border-purple-200">
-                                  Section 3: Field "Recommended_changes"
+                                  {section3Header}
                                 </h4>
                                 <textarea
                                   value={recommendedChangesInstructions}
@@ -3624,10 +3618,13 @@ ${recommendedChangesInstructions.trim()}`;
                 onClick={() => {
                   setShowSessionInstructionsModal(false);
                   setSessionInstructions("");
-                  setTopHeaderText("");
                   setMethodsInstructions("");
                   setProgressTowardsGoalInstructions("");
                   setRecommendedChangesInstructions("");
+                  setTopHeaderText("");
+                  setSection1Header("Section 1: Field \"Methods\"");
+                  setSection2Header("Section 2: Field \"Progress_towards_goal\"");
+                  setSection3Header("Section 3: Field \"Recommended_changes\"");
                   setSessionInstructionsError("");
                 }}
                 className="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors"
