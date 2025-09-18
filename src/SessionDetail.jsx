@@ -32,8 +32,8 @@ const SessionDetail = () => {
 
   // Feedback state
   const [feedback, setFeedback] = useState('');
-  const [isEditingFeedback, setIsEditingFeedback] = useState(false);
   const [tempFeedback, setTempFeedback] = useState('');
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
 
   // Field display configuration
   const [fieldDisplayConfig, setFieldDisplayConfig] = useState({});
@@ -286,35 +286,9 @@ const SessionDetail = () => {
   const handleStartEditingFeedback = () => {
     // Only set meaningful content as temp feedback, otherwise start with empty string
     setTempFeedback(hasMeaningfulContent(feedback) ? feedback : '');
-    setIsEditingFeedback(true);
+    setShowFeedbackModal(true);
   };
 
-  const handleSaveFeedback = async () => {
-    try {
-      const response = await fetch(`${environment.apiUrl}/sessions/${sessionId}/feedback`, {
-        method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${getToken()}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ feedback: tempFeedback })
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setFeedback(data.feedback);
-        setIsEditingFeedback(false);
-        console.log('Feedback saved successfully:', data);
-      } else {
-        const errorData = await response.json().catch(() => ({}));
-        console.error('Failed to save feedback:', errorData);
-        // You could add error state handling here if needed
-      }
-    } catch (error) {
-      console.error('Network error saving feedback:', error);
-      // You could add error state handling here if needed
-    }
-  };
 
   const handleSaveAndRegenerate = async () => {
     try {
@@ -331,7 +305,7 @@ const SessionDetail = () => {
       if (response.ok) {
         const data = await response.json();
         setFeedback(data.feedback);
-        setIsEditingFeedback(false);
+        setShowFeedbackModal(false);
         console.log('Feedback saved successfully:', data);
         
         // Then trigger regeneration
@@ -350,7 +324,7 @@ const SessionDetail = () => {
   const handleCancelFeedback = () => {
     // Reset temp feedback to the original meaningful content (or empty if none)
     setTempFeedback(hasMeaningfulContent(feedback) ? feedback : '');
-    setIsEditingFeedback(false);
+    setShowFeedbackModal(false);
   };
 
   // Click handlers for data source links
@@ -767,62 +741,27 @@ const SessionDetail = () => {
             </div>
 
             {/* Box 4 - Feedback */}
-            <div className={`bg-white border-2 border-slate-200 rounded-xl p-4 ${isEditingFeedback ? 'min-h-[500px] max-h-[800px]' : 'min-h-32 max-h-48'}`}>
+            <div className="bg-white border-2 border-slate-200 rounded-xl p-4 min-h-32">
               <div className="h-full flex flex-col">
                 <div className="flex items-center justify-between mb-3">
                   <h4 className="font-semibold text-slate-800">Feedback</h4>
-                  {!isEditingFeedback && (
-                    <button
-                      onClick={handleStartEditingFeedback}
-                      className="p-1 text-slate-400 hover:text-slate-600 transition-colors"
-                    >
-                      <PencilIcon className="w-4 h-4" />
-                    </button>
-                  )}
+                  <button
+                    onClick={handleStartEditingFeedback}
+                    className="p-1 text-slate-400 hover:text-slate-600 transition-colors"
+                  >
+                    <PencilIcon className="w-4 h-4" />
+                  </button>
                 </div>
                 
-                <div className="flex-1 min-h-0">
-                  {isEditingFeedback ? (
-                    <div className="h-full flex flex-col">
-                      <textarea
-                        value={tempFeedback}
-                        onChange={(e) => setTempFeedback(e.target.value)}
-                        placeholder="Enter feedback..."
-                        className="w-full h-full resize-none border border-slate-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent break-words whitespace-pre-wrap overflow-wrap-anywhere"
-                        autoFocus
-                      />
-                      <div className="flex justify-end gap-2 mt-2">
-                        <button
-                          onClick={handleSaveAndRegenerate}
-                          className="px-3 py-1 text-xs font-medium text-green-600 hover:text-green-700 hover:bg-green-50 rounded transition-colors"
-                        >
-                          Save and Regenerate
-                        </button>
-                        <button
-                          onClick={handleCancelFeedback}
-                          className="p-1 text-red-600 hover:text-red-700 transition-colors"
-                        >
-                          <XMarkIcon className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div 
-                      className="text-sm text-slate-600 h-full cursor-pointer hover:bg-slate-50 rounded p-2 transition-colors overflow-y-auto break-words whitespace-pre-wrap overflow-wrap-anywhere word-break-all"
-                      onClick={handleStartEditingFeedback}
-                    >
-                      {hasMeaningfulContent(feedback) ? (
-                        feedback.length > 200 ? (
-                          <div>
-                            <div>{feedback.substring(0, 200)}...</div>
-                            <div className="text-xs text-blue-600 mt-1 font-medium">Click to view full feedback</div>
-                          </div>
-                        ) : (
-                          feedback
-                        )
-                      ) : ''}
-                    </div>
-                  )}
+                <div className="flex-1">
+                  <div 
+                    className="text-sm text-slate-600 cursor-pointer hover:bg-slate-50 rounded p-2 transition-colors break-words whitespace-pre-wrap"
+                    onClick={handleStartEditingFeedback}
+                    title={hasMeaningfulContent(feedback) ? feedback : ''}
+                    style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}
+                  >
+                    {hasMeaningfulContent(feedback) ? feedback : ''}
+                  </div>
                 </div>
               </div>
             </div>
@@ -937,6 +876,43 @@ const SessionDetail = () => {
                   className="flex-1 px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors font-medium"
                 >
                   Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Feedback Modal */}
+      {showFeedbackModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-8">
+          <div className="bg-white rounded-xl p-8 w-full max-w-2xl mx-4 max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold text-slate-800">Edit Feedback</h2>
+              <button
+                onClick={handleCancelFeedback}
+                className="p-2 text-red-500 hover:text-red-700 transition-colors"
+              >
+                <XMarkIcon className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <div className="flex-1 min-h-0 flex flex-col">
+              <textarea
+                value={tempFeedback}
+                onChange={(e) => setTempFeedback(e.target.value)}
+                placeholder="Enter feedback..."
+                className="w-full resize-none border border-slate-300 rounded-lg p-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent break-words whitespace-pre-wrap overflow-wrap-anywhere"
+                style={{ minHeight: '200px', height: '30vh' }}
+                autoFocus
+              />
+              
+              <div className="flex justify-end mt-4">
+                <button
+                  onClick={handleSaveAndRegenerate}
+                  className="text-green-600 hover:text-green-700 hover:bg-green-50 active:bg-green-100 focus:bg-green-50 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50 transition-colors font-medium text-sm px-3 py-1 rounded"
+                >
+                  Save and Generate
                 </button>
               </div>
             </div>
