@@ -809,6 +809,72 @@ const EMRTypeDetails = () => {
       });
       
       if (response.ok) {
+        // Check if this EMR Type was created from Chrome extension
+        if (emrType.created_from_chrome === true && emrType.user_id) {
+          console.log("EMR Type was created from Chrome, creating pair for user:", emrType.user_id);
+          
+          try {
+            // Fetch the creator's current profile
+            const userResponse = await fetch(`${environment.apiUrl}/users/${emrType.user_id}`, {
+              headers: {
+                Authorization: `Bearer ${getToken()}`,
+              },
+            });
+            
+            if (userResponse.ok) {
+              const userData = await userResponse.json();
+              
+              // Find the documentation method name
+              const docMethod = documentationMethods.find(
+                dm => dm.id === emrType.documentation_method_id
+              );
+              
+              // Create the new pair object
+              const newPair = {
+                id: `${emrType.id}-${emrType.documentation_method_id}-${Date.now()}`,
+                emr_type_id: emrType.id,
+                emr_type_name: emrType.name,
+                documentation_method_id: emrType.documentation_method_id,
+                documentation_method_name: docMethod?.name || "",
+                display_text: `${emrType.name} + ${docMethod?.name || ""}`
+              };
+              
+              // Add to user's existing pairs (avoid duplicates)
+              const existingPairs = userData.emr_type_documentation_pairs || [];
+              const pairExists = existingPairs.some(
+                pair => pair.emr_type_id === emrType.id && 
+                        pair.documentation_method_id === emrType.documentation_method_id
+              );
+              
+              if (!pairExists) {
+                const updatedPairs = [...existingPairs, newPair];
+                
+                // Update the user's profile with new pair
+                const updatePayload = {
+                  ...userData,
+                  emr_type_documentation_pairs: updatedPairs
+                };
+                
+                await fetch(`${environment.apiUrl}/users/${emrType.user_id}`, {
+                  method: "PUT",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${getToken()}`,
+                  },
+                  body: JSON.stringify(updatePayload),
+                });
+                
+                console.log("✅ EMR Pair automatically created for user:", emrType.user_id);
+              } else {
+                console.log("ℹ️ Pair already exists for user, skipping creation");
+              }
+            }
+          } catch (pairError) {
+            console.error("Error creating pair for user:", pairError);
+            // Don't show error to user - pair creation is silent
+          }
+        }
+        
         // Refresh the EMR type data to get updated status
         const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
           headers: {

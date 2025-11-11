@@ -352,6 +352,18 @@ const EMRTypes = React.memo(() => {
     setFormLoading(true);
     setFormError("");
 
+    // Validate required fields
+    if (!formData.session_type || formData.session_type.trim() === "") {
+      setFormError("Session type is required");
+      setFormLoading(false);
+      return;
+    }
+    if (!formData.documentation_methods || formData.documentation_methods.trim() === "") {
+      setFormError("Documentation method is required");
+      setFormLoading(false);
+      return;
+    }
+
     try {
       const formDataToSend = new FormData();
       formDataToSend.append("name", formData.name);
@@ -1086,19 +1098,20 @@ const EMRTypes = React.memo(() => {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Session Type
+                    Session Type *
                     {isLoadingDocumentationMethods && (
                       <span className="ml-2 text-xs text-blue-600">Loading...</span>
                     )}
                   </label>
                   <select
+                    required
                     value={formData.session_type}
                     onChange={(e) => handleDebouncedFormDataChange('session_type', e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     disabled={isLoadingDocumentationMethods}
                   >
                     <option value="">
-                      {isLoadingDocumentationMethods ? 'Loading...' : 'Select a session type'}
+                      {isLoadingDocumentationMethods ? 'Loading...' : 'Select a session type...'}
                     </option>
                     {sessionTypes.map((type) => (
                       <option key={type} value={type}>
@@ -1109,12 +1122,13 @@ const EMRTypes = React.memo(() => {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Documentation Methods
+                    Documentation Methods *
                     {isLoadingDocumentationMethods && (
                       <span className="ml-2 text-xs text-blue-600">Loading...</span>
                     )}
                   </label>
                   <select
+                    required
                     value={formData.documentation_methods}
                     onChange={(e) => handleDebouncedFormDataChange('documentation_methods', e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1215,7 +1229,7 @@ const EMRTypes = React.memo(() => {
                     disabled={isLoadingDocumentationMethods}
                   >
                     <option value="">
-                      {isLoadingDocumentationMethods ? 'Loading...' : 'Select a session type'}
+                      {isLoadingDocumentationMethods ? 'Loading...' : 'Select a session type...'}
                     </option>
                     {sessionTypes.map((type) => (
                       <option key={type} value={type}>

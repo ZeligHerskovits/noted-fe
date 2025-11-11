@@ -36,6 +36,8 @@ import SessionDetail from "./SessionDetail";
 import EMRTypes from "./EMRTypes";
 import EMRTypeDetails from "./EMRTypeDetails";
 import Settings from "./Settings";
+import ModalityDetail from "./ModalityDetail";
+import ActivityDetail from "./ActivityDetail";
 import { getOrCreateDeviceId } from "./utils";
 import Reports from "./Reports";
 import MultiSelectDropdown from "./components/MultiSelectDropdown";
@@ -3502,6 +3504,26 @@ function App() {
             <PrivateRoute>
               <Layout pageTitle="Settings">
                 <Settings />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/modality/:modalityId"
+          element={
+            <PrivateRoute>
+              <Layout pageTitle="Modality Details">
+                <ModalityDetail />
+              </Layout>
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/activity/:activityId"
+          element={
+            <PrivateRoute>
+              <Layout pageTitle="Activity Details">
+                <ActivityDetail />
               </Layout>
             </PrivateRoute>
           }
