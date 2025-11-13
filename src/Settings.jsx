@@ -1123,7 +1123,7 @@ Section 3: Field "Recommended_changes"
             }`}
             onClick={() => setActiveTab("modality")}
           >
-            Modality
+            Modalities
           </button>
           <button
             className={`px-5 py-2.5 font-semibold text-sm rounded-lg transition-all duration-200 whitespace-nowrap ${
@@ -1143,7 +1143,7 @@ Section 3: Field "Recommended_changes"
             }`}
             onClick={() => setActiveTab("activity")}
           >
-            Activity
+            Activities
           </button>
           <button
             className={`px-5 py-2.5 font-semibold text-sm rounded-lg transition-all duration-200 whitespace-nowrap ${
