@@ -361,6 +361,8 @@ const Register = () => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const [emrTypes, setEmrTypes] = useState([]);
+  const [loadingEmrTypes, setLoadingEmrTypes] = useState(false);
   const navigate = useNavigate();
 
   const labelStyle = {
@@ -386,6 +388,14 @@ const Register = () => {
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
+
+  // Initialize EMR Types - Use hardcoded options during registration since user isn't authenticated yet
+  useEffect(() => {
+    // During registration, user isn't logged in yet, so we can't fetch from API
+    // Use hardcoded options instead
+    setEmrTypes(emrOptions.map((name) => ({ name, id: name })));
+    setLoadingEmrTypes(false);
+  }, []);
 
   const handleNext = () => {
     const errs = {};
@@ -639,7 +649,7 @@ const Register = () => {
                 ))}
               </select>
               <label htmlFor="register-company-emr" style={labelStyle}>
-                EMR
+                EMR Type
               </label>
               <select
                 id="register-company-emr"
@@ -648,11 +658,14 @@ const Register = () => {
                 onChange={handleChange}
                 required
                 style={inputStyle}
+                disabled={loadingEmrTypes}
               >
-                <option value="">Select EMR</option>
-                {emrOptions.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
+                <option value="">
+                  {loadingEmrTypes ? "Loading EMR types..." : "Select EMR Type"}
+                </option>
+                {emrTypes.map((emrType) => (
+                  <option key={emrType.id || emrType.name} value={emrType.name}>
+                    {emrType.name}
                   </option>
                 ))}
               </select>
@@ -2756,9 +2769,11 @@ const Profile = () => {
                           }
                         >
                           <option value="">Select Industry</option>
-                          <option value="Healthcare">Healthcare</option>
-                          <option value="Dental">Dental</option>
-                          <option value="Other">Other</option>
+                          {industryOptions.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
                         </select>
                       </div>
                       <div className="flex items-center gap-2">

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeftIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PencilIcon, TrashIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { environment } from './environment';
 
 function getToken() {
@@ -19,6 +19,12 @@ const ActivityDetail = () => {
   const [newSubActivityName, setNewSubActivityName] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [selectedSubActivity, setSelectedSubActivity] = useState(null);
+  const [editSubActivityName, setEditSubActivityName] = useState('');
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editError, setEditError] = useState('');
   
   useEffect(() => {
     fetchActivity();
@@ -100,6 +106,78 @@ const ActivityDetail = () => {
       setSubmitError('Network error');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleEditSubActivity = (subActivity) => {
+    setSelectedSubActivity(subActivity);
+    setEditSubActivityName(subActivity.name);
+    setEditError('');
+    setShowEditModal(true);
+  };
+
+  const handleUpdateSubActivity = async (e) => {
+    e.preventDefault();
+    setEditSubmitting(true);
+    setEditError('');
+
+    try {
+      const response = await fetch(`${environment.apiUrl}/sub-activities/${selectedSubActivity.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          activity_id: activityId,
+          name: editSubActivityName.trim()
+        }),
+      });
+
+      if (response.ok) {
+        setShowEditModal(false);
+        setSelectedSubActivity(null);
+        setEditSubActivityName('');
+        fetchSubActivities();
+      } else {
+        const data = await response.json();
+        setEditError(data.detail || 'Failed to update sub-activity');
+      }
+    } catch (err) {
+      setEditError('Network error');
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
+  const handleDeleteSubActivity = (subActivity) => {
+    setSelectedSubActivity(subActivity);
+    setShowDeleteModal(true);
+  };
+
+  const confirmDeleteSubActivity = async () => {
+    if (!selectedSubActivity) return;
+    
+    try {
+      const response = await fetch(`${environment.apiUrl}/sub-activities/${selectedSubActivity.id}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
+
+      if (response.ok) {
+        setShowDeleteModal(false);
+        setSelectedSubActivity(null);
+        fetchSubActivities();
+      } else {
+        setError('Failed to delete sub-activity');
+      }
+    } catch (err) {
+      setError('Network error');
+    } finally {
+      setShowDeleteModal(false);
+      setSelectedSubActivity(null);
     }
   };
 
@@ -247,6 +325,22 @@ const ActivityDetail = () => {
                           Created {new Date(subActivity.created_at).toLocaleDateString()}
                         </p>
                       </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => handleEditSubActivity(subActivity)}
+                          className="p-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all duration-200 hover:shadow-sm"
+                          title="Edit sub-activity"
+                        >
+                          <PencilIcon className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteSubActivity(subActivity)}
+                          className="p-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all duration-200 hover:shadow-sm"
+                          title="Delete sub-activity"
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -319,6 +413,101 @@ const ActivityDetail = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Sub-Activity Modal */}
+      {showEditModal && selectedSubActivity && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-bold text-slate-900">Edit Sub-Activity</h3>
+              <button
+                onClick={() => {
+                  setShowEditModal(false);
+                  setSelectedSubActivity(null);
+                  setEditSubActivityName('');
+                  setEditError('');
+                }}
+                className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+              >
+                <XMarkIcon className="w-5 h-5 text-slate-600" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateSubActivity}>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-slate-700 mb-2">
+                  Sub-Activity Name
+                </label>
+                <input
+                  type="text"
+                  value={editSubActivityName}
+                  onChange={(e) => setEditSubActivityName(e.target.value)}
+                  placeholder="Enter sub-activity name"
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-pink-500"
+                  required
+                />
+              </div>
+
+              {editError && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                  {editError}
+                </div>
+              )}
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditModal(false);
+                    setSelectedSubActivity(null);
+                    setEditSubActivityName('');
+                    setEditError('');
+                  }}
+                  className="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSubmitting}
+                  className="flex-1 px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition-colors font-medium disabled:bg-pink-300 disabled:cursor-not-allowed"
+                >
+                  {editSubmitting ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Sub-Activity Modal */}
+      {showDeleteModal && selectedSubActivity && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 text-center">
+            <h3 className="text-xl font-bold text-red-700 mb-4">Delete Sub-Activity</h3>
+            <p className="mb-6 text-slate-700">
+              Are you sure you want to delete <span className="font-semibold">{selectedSubActivity.name}</span>? This action cannot be undone.
+            </p>
+            <div className="flex gap-3 justify-center">
+              <button
+                onClick={confirmDeleteSubActivity}
+                className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
+              >
+                Delete
+              </button>
+              <button
+                onClick={() => {
+                  setShowDeleteModal(false);
+                  setSelectedSubActivity(null);
+                }}
+                className="px-6 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors font-medium"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       )}

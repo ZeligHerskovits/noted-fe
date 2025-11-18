@@ -19,6 +19,12 @@ const ModalityDetail = () => {
   const [newStepName, setNewStepName] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [selectedStep, setSelectedStep] = useState(null);
+  const [editStepName, setEditStepName] = useState('');
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editError, setEditError] = useState('');
   
   useEffect(() => {
     fetchModality();
@@ -100,6 +106,78 @@ const ModalityDetail = () => {
       setSubmitError('Network error');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleEditStep = (step) => {
+    setSelectedStep(step);
+    setEditStepName(step.name);
+    setEditError('');
+    setShowEditModal(true);
+  };
+
+  const handleUpdateStep = async (e) => {
+    e.preventDefault();
+    setEditSubmitting(true);
+    setEditError('');
+
+    try {
+      const response = await fetch(`${environment.apiUrl}/modality-steps/${selectedStep.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({
+          modality_id: modalityId,
+          name: editStepName.trim()
+        }),
+      });
+
+      if (response.ok) {
+        setShowEditModal(false);
+        setSelectedStep(null);
+        setEditStepName('');
+        fetchModalitySteps();
+      } else {
+        const data = await response.json();
+        setEditError(data.detail || 'Failed to update modality step');
+      }
+    } catch (err) {
+      setEditError('Network error');
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
+  const handleDeleteStep = (step) => {
+    setSelectedStep(step);
+    setShowDeleteModal(true);
+  };
+
+  const confirmDeleteStep = async () => {
+    if (!selectedStep) return;
+    
+    try {
+      const response = await fetch(`${environment.apiUrl}/modality-steps/${selectedStep.id}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
+
+      if (response.ok) {
+        setShowDeleteModal(false);
+        setSelectedStep(null);
+        fetchModalitySteps();
+      } else {
+        setError('Failed to delete modality step');
+      }
+    } catch (err) {
+      setError('Network error');
+    } finally {
+      setShowDeleteModal(false);
+      setSelectedStep(null);
     }
   };
 
@@ -247,6 +325,22 @@ const ModalityDetail = () => {
                           Created {new Date(step.created_at).toLocaleDateString()}
                         </p>
                       </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => handleEditStep(step)}
+                          className="p-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all duration-200 hover:shadow-sm"
+                          title="Edit modality step"
+                        >
+                          <PencilIcon className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteStep(step)}
+                          className="p-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all duration-200 hover:shadow-sm"
+                          title="Delete modality step"
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -319,6 +413,101 @@ const ModalityDetail = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Step Modal */}
+      {showEditModal && selectedStep && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-bold text-slate-900">Edit Modality Step</h3>
+              <button
+                onClick={() => {
+                  setShowEditModal(false);
+                  setSelectedStep(null);
+                  setEditStepName('');
+                  setEditError('');
+                }}
+                className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+              >
+                <XMarkIcon className="w-5 h-5 text-slate-600" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateStep}>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-slate-700 mb-2">
+                  Step Name
+                </label>
+                <input
+                  type="text"
+                  value={editStepName}
+                  onChange={(e) => setEditStepName(e.target.value)}
+                  placeholder="Enter step name"
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                  required
+                />
+              </div>
+
+              {editError && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                  {editError}
+                </div>
+              )}
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditModal(false);
+                    setSelectedStep(null);
+                    setEditStepName('');
+                    setEditError('');
+                  }}
+                  className="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSubmitting}
+                  className="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium disabled:bg-purple-300 disabled:cursor-not-allowed"
+                >
+                  {editSubmitting ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Step Modal */}
+      {showDeleteModal && selectedStep && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 text-center">
+            <h3 className="text-xl font-bold text-red-700 mb-4">Delete Modality Step</h3>
+            <p className="mb-6 text-slate-700">
+              Are you sure you want to delete <span className="font-semibold">{selectedStep.name}</span>? This action cannot be undone.
+            </p>
+            <div className="flex gap-3 justify-center">
+              <button
+                onClick={confirmDeleteStep}
+                className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
+              >
+                Delete
+              </button>
+              <button
+                onClick={() => {
+                  setShowDeleteModal(false);
+                  setSelectedStep(null);
+                }}
+                className="px-6 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors font-medium"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -42,6 +42,12 @@ const SessionDetail = () => {
   const [showDocumentationMethodModal, setShowDocumentationMethodModal] = useState(false);
   const [selectedDocumentationMethod, setSelectedDocumentationMethod] = useState(null);
 
+  // EMR Type Results and Manual Fields for dynamic field display
+  const [emrTypeResults, setEmrTypeResults] = useState([]);
+  const [loadingResults, setLoadingResults] = useState(false);
+  const [manualFields, setManualFields] = useState([]);
+  const [loadingManualFields, setLoadingManualFields] = useState(false);
+
   // Helper function to check if a value is meaningful (not null, empty, or "None")
   const hasMeaningfulContent = (value) => {
     return value && 
@@ -167,6 +173,98 @@ const SessionDetail = () => {
       }
     }
   }, [session]);
+
+  // Fetch EMR Type Results for dynamic field generation
+  useEffect(() => {
+    const fetchEmrTypeResults = async () => {
+      if (!session?.emr_type_id) return;
+      
+      setLoadingResults(true);
+      try {
+        const response = await fetch(`${environment.apiUrl}/results`, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
+        });
+        if (response.ok) {
+          const data = await response.json();
+          setEmrTypeResults(data);
+        }
+      } catch (err) {
+        console.error('Error fetching EMR type results:', err);
+      } finally {
+        setLoadingResults(false);
+      }
+    };
+
+    fetchEmrTypeResults();
+  }, [session?.emr_type_id]);
+
+  // Fetch Manual Fields
+  useEffect(() => {
+    const fetchManualFields = async () => {
+      if (!session?.emr_type_id) return;
+      
+      setLoadingManualFields(true);
+      try {
+        const response = await fetch(`${environment.apiUrl}/manual-fields/`, {
+          headers: {
+            Authorization: `Bearer ${getToken()}`,
+          },
+        });
+        if (response.ok) {
+          const data = await response.json();
+          setManualFields(data);
+        }
+      } catch (err) {
+        console.error('Error fetching manual fields:', err);
+      } finally {
+        setLoadingManualFields(false);
+      }
+    };
+
+    fetchManualFields();
+  }, [session?.emr_type_id]);
+
+  // Get all fields (dynamic + manual) for the session's EMR type
+  const getAllFieldsForSessionEmrType = () => {
+    if (!session?.emr_type_id) {
+      // Fallback to default fields if no EMR type
+      return ['Type', 'Client', 'Instructions', 'Created At'];
+    }
+
+    const dynamicFields = [];
+    const manualFieldsList = [];
+
+    // Get dynamic fields from emrTypeResults
+    if (emrTypeResults && Array.isArray(emrTypeResults)) {
+      const confirmedFields = emrTypeResults.filter(result => 
+        result.emr_type_id === session.emr_type_id && result.status === "confirmed"
+      );
+      dynamicFields.push(...confirmedFields.map(result => result.key));
+    }
+
+    // Get manual fields
+    if (manualFields && Array.isArray(manualFields)) {
+      const typeManualFields = manualFields.filter(field => 
+        field.emr_type_id === session.emr_type_id
+      );
+      manualFieldsList.push(...typeManualFields.map(field => field.name));
+    }
+
+    // Combine with common fields
+    const commonFields = ['Type', 'Client', 'Instructions', 'Created At'];
+    const allFields = [...commonFields, ...dynamicFields, ...manualFieldsList];
+    const uniqueFields = [...new Set(allFields)];
+
+    console.log('All fields for session EMR type:', session.emr_type_id, {
+      dynamicFields,
+      manualFields: manualFieldsList,
+      allFields: uniqueFields
+    });
+
+    return uniqueFields;
+  };
 
   // Fetch session details
   useEffect(() => {
@@ -586,7 +684,7 @@ const SessionDetail = () => {
                       Session Information
                     </h3>
                     <div className="space-y-4">
-                      {getVisibleFieldsForEmrType(session.emr_name || 'Unknown', fieldDisplayConfig).map((fieldName) => {
+                      {getAllFieldsForSessionEmrType().map((fieldName) => {
                         const fieldValue = renderFieldValue(session, fieldName, formatDate);
                         const iconName = getFieldIcon(fieldName);
                         
@@ -610,7 +708,7 @@ const SessionDetail = () => {
                             <IconComponent className="w-6 h-6 text-black mt-1" />
                             <div>
                               <p className="text-sm font-bold text-slate-900">{formatFieldName(fieldName)}</p>
-                              <p className="text-slate-500 font-normal whitespace-pre-wrap">{fieldValue}</p>
+                              <p className="text-slate-500 font-normal whitespace-pre-wrap">{fieldValue || ''}</p>
                             </div>
                           </div>
                         );
