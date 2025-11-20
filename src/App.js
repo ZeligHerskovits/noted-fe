@@ -356,7 +356,7 @@ const Register = () => {
     confirm_password: "",
     company_name: "",
     company_industry: "",
-    emr: "",
+    emr: [],
   });
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -415,12 +415,26 @@ const Register = () => {
     if (Object.keys(errs).length === 0) setStep(2);
   };
 
+  const validateStep2 = () => {
+    const errs = {};
+    if (!form.company_name) errs.company_name = "Company name is required.";
+    if (!form.company_industry) errs.company_industry = "Industry is required.";
+    if (!form.emr || form.emr.length === 0)
+      errs.emr = "At least one EMR type is required.";
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setSuccess("");
     if (form.password !== form.confirm_password) {
       setError("Passwords do not match");
+      return;
+    }
+    if (!validateStep2()) {
+      setError("Please fill in all required fields.");
       return;
     }
     try {
@@ -435,7 +449,7 @@ const Register = () => {
           mobile: form.mobile,
           company_name: form.company_name,
           industry: form.company_industry,
-          emr: form.emr,
+          emr: Array.isArray(form.emr) ? form.emr : [],
         }),
       });
       if (userRes.ok) {
@@ -630,6 +644,11 @@ const Register = () => {
                 required
                 style={inputStyle}
               />
+              {fieldErrors.company_name && (
+                <div className="text-red-500 text-xs mb-2 w-full text-left">
+                  {fieldErrors.company_name}
+                </div>
+              )}
               <label htmlFor="register-company-industry" style={labelStyle}>
                 Industry
               </label>
@@ -651,24 +670,28 @@ const Register = () => {
               <label htmlFor="register-company-emr" style={labelStyle}>
                 EMR Type
               </label>
-              <select
-                id="register-company-emr"
-                name="emr"
-                value={form.emr}
-                onChange={handleChange}
-                required
-                style={inputStyle}
-                disabled={loadingEmrTypes}
-              >
-                <option value="">
-                  {loadingEmrTypes ? "Loading EMR types..." : "Select EMR Type"}
-                </option>
-                {emrTypes.map((emrType) => (
-                  <option key={emrType.id || emrType.name} value={emrType.name}>
-                    {emrType.name}
-                  </option>
-                ))}
-              </select>
+              <div style={{ width: "100%", marginBottom: 8 }}>
+                <MultiSelectDropdown
+                  options={emrTypes}
+                  selectedValues={form.emr || []}
+                  onChange={(values) => setForm({ ...form, emr: values })}
+                  placeholder={
+                    loadingEmrTypes
+                      ? "Loading EMR types..."
+                      : "Select EMR Type(s)"
+                  }
+                  displayKey="name"
+                  valueKey="name"
+                  disabled={loadingEmrTypes}
+                  className="w-full"
+                  emptyMessage="No EMR types available"
+                />
+              </div>
+              {fieldErrors.emr && (
+                <div className="text-red-500 text-xs mb-2 w-full text-left">
+                  {fieldErrors.emr}
+                </div>
+              )}
               <div className="flex w-full justify-between mt-2 mb-2">
                 <button
                   type="button"
@@ -1739,7 +1762,7 @@ const Profile = () => {
   const [companyForm, setCompanyForm] = React.useState({
     name: "",
     company_industry: "",
-    emr: "",
+    emr: [],
     address: "",
     is_active: true,
   });
@@ -1815,10 +1838,18 @@ const Profile = () => {
           clinical_specialties: data.clinical_specialties || [],
           type_writing: data.type_writing || [],
         });
+        // Handle backward compatibility: convert string EMR to array if needed
+        const emrValue = data.company?.emr || data.emr || [];
+        const emrArray = Array.isArray(emrValue)
+          ? emrValue
+          : emrValue
+          ? [emrValue]
+          : [];
+
         setCompanyForm({
           name: data.company?.name || data.company_name || "",
           company_industry: data.company?.industry || data.industry || "",
-          emr: data.company?.emr || data.emr || "",
+          emr: emrArray,
           address: data.company?.address || data.address || "",
           is_active:
             typeof data.company?.is_active === "boolean"
@@ -1920,7 +1951,7 @@ const Profile = () => {
         body: JSON.stringify({
           name: companyForm.name,
           industry: companyForm.company_industry,
-          emr: companyForm.emr,
+          emr: Array.isArray(companyForm.emr) ? companyForm.emr : [],
           address: companyForm.address,
           is_active: companyForm.is_active,
         }),
@@ -2300,7 +2331,7 @@ const Profile = () => {
                 <div className="flex items-center gap-2 mb-4">
                   <span className="text-2xl">💻</span>
                   <span className="text-lg font-bold text-slate-700 tracking-wide">
-                    EMR Info
+                    EMR Personalization
                   </span>
                   {!editPersonal && !editEMR && !editCompany && (
                     <button
@@ -2323,21 +2354,56 @@ const Profile = () => {
                   <div className="flex items-start gap-2">
                     <div className="flex-1">
                       {editEMR ? (
-                        <EMRTypeDocumentationPairs
-                          emrTypes={emrTypes}
-                          documentationMethods={documentationMethods}
-                          selectedPairs={
-                            personalForm.emr_type_documentation_pairs || []
-                          }
-                          onChange={(pairs) =>
-                            setPersonalForm((f) => ({
-                              ...f,
-                              emr_type_documentation_pairs: pairs,
-                            }))
-                          }
-                          placeholder="Select EMR Type + Documentation Method pairs..."
-                          disabled={loadingOptions}
-                        />
+                        <>
+                          {(() => {
+                            const companyEmrArray = companyForm.emr || [];
+                            const availableEmrTypes =
+                              companyEmrArray.length === 0
+                                ? []
+                                : emrTypes.filter((emrType) =>
+                                    companyEmrArray.includes(emrType.name)
+                                  );
+
+                            if (companyEmrArray.length === 0) {
+                              return (
+                                <div className="text-amber-600 text-sm bg-amber-50 border border-amber-200 rounded-lg p-3">
+                                  ⚠️ No EMR types available. Please select EMR
+                                  types for your company first in the Company
+                                  Info section.
+                                </div>
+                              );
+                            }
+
+                            if (availableEmrTypes.length === 0) {
+                              return (
+                                <div className="text-amber-600 text-sm bg-amber-50 border border-amber-200 rounded-lg p-3">
+                                  ⚠️ No matching EMR types found. The EMR types
+                                  selected for your company may not be available
+                                  in the system.
+                                </div>
+                              );
+                            }
+
+                            return (
+                              <EMRTypeDocumentationPairs
+                                emrTypes={availableEmrTypes}
+                                documentationMethods={documentationMethods}
+                                selectedPairs={
+                                  personalForm.emr_type_documentation_pairs ||
+                                  []
+                                }
+                                onChange={(pairs) =>
+                                  setPersonalForm((f) => ({
+                                    ...f,
+                                    emr_type_documentation_pairs: pairs,
+                                  }))
+                                }
+                                placeholder="Select EMR Type + Documentation Method pairs..."
+                                disabled={loadingOptions}
+                              />
+                            );
+                          })()}
+                        </>
                       ) : (
                         <div>
                           {loadingOptions ? (
@@ -2735,25 +2801,30 @@ const Profile = () => {
                           maxLength={100}
                         />
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-start gap-2">
                         <span className="text-lg">💻</span>
                         <span className={labelClass}>EMR:</span>
-                        <select
-                          className="block w-40 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
-                          value={companyForm.emr}
-                          onChange={(e) =>
-                            setCompanyForm((f) => ({
-                              ...f,
-                              emr: e.target.value,
-                            }))
-                          }
-                        >
-                          <option value="">Select EMR</option>
-                          <option value="Epic">Epic</option>
-                          <option value="Cerner">Cerner</option>
-                          <option value="Athena">Athena</option>
-                          <option value="Other">Other</option>
-                        </select>
+                        <div className="flex-1 min-w-[200px]">
+                          <MultiSelectDropdown
+                            options={emrTypes}
+                            selectedValues={companyForm.emr || []}
+                            onChange={(values) =>
+                              setCompanyForm((f) => ({
+                                ...f,
+                                emr: values,
+                              }))
+                            }
+                            placeholder={
+                              loadingOptions
+                                ? "Loading EMR types..."
+                                : "Select EMR Type(s)"
+                            }
+                            displayKey="name"
+                            valueKey="name"
+                            disabled={loadingOptions}
+                            emptyMessage="No EMR types available"
+                          />
+                        </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-lg">🏷️</span>
@@ -2821,10 +2892,18 @@ const Profile = () => {
                             setEditPersonal(false);
                             setEditEMR(false);
                             setEditCompany(false);
+                            // Handle backward compatibility: convert string EMR to array if needed
+                            const emrValue = user.company?.emr || "";
+                            const emrArray = Array.isArray(emrValue)
+                              ? emrValue
+                              : emrValue
+                              ? [emrValue]
+                              : [];
+
                             setCompanyForm({
                               name: user.company?.name || "",
                               company_industry: user.company?.industry || "",
-                              emr: user.company?.emr || "",
+                              emr: emrArray,
                               address: user.company?.address || "",
                               is_active: user.company?.is_active || true,
                             });
@@ -2855,16 +2934,39 @@ const Profile = () => {
                           {user.company?.name || user.company_name || ""}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-start gap-2">
                         <span className="text-lg">💻</span>
                         <span className={labelClass}>EMR:</span>
-                        <span
-                          className={
-                            user.company?.emr || user.emr ? valueClass : naClass
-                          }
-                        >
-                          {user.company?.emr || user.emr || ""}
-                        </span>
+                        <div className="flex-1">
+                          {(() => {
+                            const emrValue =
+                              user.company?.emr || user.emr || [];
+                            const emrArray = Array.isArray(emrValue)
+                              ? emrValue
+                              : emrValue
+                              ? [emrValue]
+                              : [];
+
+                            if (emrArray.length === 0) {
+                              return (
+                                <span className={naClass}>No EMR selected</span>
+                              );
+                            }
+
+                            return (
+                              <div className="flex flex-wrap gap-1">
+                                {emrArray.map((emr, index) => (
+                                  <span
+                                    key={index}
+                                    className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-blue-100 text-blue-800"
+                                  >
+                                    {emr}
+                                  </span>
+                                ))}
+                              </div>
+                            );
+                          })()}
+                        </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-lg">🏷️</span>
@@ -2994,12 +3096,14 @@ function CompanyDetails() {
   const [editForm, setEditForm] = useState({
     name: "",
     industry: "",
-    emr: "",
+    emr: [],
     address: "",
     is_active: true,
   });
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState("");
+  const [emrTypes, setEmrTypes] = useState([]);
+  const [loadingEmrTypes, setLoadingEmrTypes] = useState(false);
   const navigate = useNavigate();
   const labelClass = "text-gray-500 text-sm font-medium";
   const { user } = useAuth();
@@ -3012,10 +3116,18 @@ function CompanyDetails() {
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
       .then((data) => {
         setCompany(data);
+        // Handle backward compatibility: convert string EMR to array if needed
+        const emrValue = data.emr || [];
+        const emrArray = Array.isArray(emrValue)
+          ? emrValue
+          : emrValue
+          ? [emrValue]
+          : [];
+
         setEditForm({
           name: data.name || "",
           industry: data.industry || "",
-          emr: data.emr || "",
+          emr: emrArray,
           address: data.address || "",
           is_active:
             typeof data.is_active === "boolean" ? data.is_active : true,
@@ -3027,6 +3139,22 @@ function CompanyDetails() {
         setLoading(false);
       });
   }, [companyId]);
+
+  // Load EMR Types
+  useEffect(() => {
+    const loadEmrTypes = async () => {
+      setLoadingEmrTypes(true);
+      try {
+        const data = await api.getEMRTypes();
+        setEmrTypes(data);
+      } catch (error) {
+        console.error("Failed to load EMR types:", error);
+      } finally {
+        setLoadingEmrTypes(false);
+      }
+    };
+    loadEmrTypes();
+  }, []);
 
   if (loading) return <div className="text-center py-8">Loading...</div>;
   if (error)
@@ -3102,25 +3230,27 @@ function CompanyDetails() {
                 </select>
               </span>
             </div>
-            <div className="flex items-center gap-4 ml-24">
+            <div className="flex items-start gap-4 ml-24">
               <span className="text-lg">🏥</span>
               <span className={labelClass}>EMR:</span>
-              <span className="ml-1 text-slate-800">
-                <select
-                  className="block w-36 px-2 py-1 mt-1 bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400 text-slate-700"
-                  value={editForm.emr}
-                  onChange={(e) =>
-                    setEditForm((f) => ({ ...f, emr: e.target.value }))
+              <div className="flex-1 min-w-[200px]">
+                <MultiSelectDropdown
+                  options={emrTypes}
+                  selectedValues={editForm.emr || []}
+                  onChange={(values) =>
+                    setEditForm((f) => ({ ...f, emr: values }))
                   }
-                >
-                  <option value="">Select EMR</option>
-                  {emrOptions.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-              </span>
+                  placeholder={
+                    loadingEmrTypes
+                      ? "Loading EMR types..."
+                      : "Select EMR Type(s)"
+                  }
+                  displayKey="name"
+                  valueKey="name"
+                  disabled={loadingEmrTypes}
+                  emptyMessage="No EMR types available"
+                />
+              </div>
             </div>
             <div></div>
             <div className="flex items-center gap-4">
@@ -3187,12 +3317,36 @@ function CompanyDetails() {
                 <div className="flex items-center gap-3">
                   <BuildingOffice2Icon className="w-6 h-6 text-black" />
                   <div>
-                    <p className="text-sm font-bold text-slate-900">
-                      EMR System
-                    </p>
-                    <p className="text-slate-500 font-normal">
-                      {company.emr || ""}
-                    </p>
+                    <p className="text-sm font-bold text-slate-900">EMR</p>
+                    {(() => {
+                      const emrValue = company.emr || [];
+                      const emrArray = Array.isArray(emrValue)
+                        ? emrValue
+                        : emrValue
+                        ? [emrValue]
+                        : [];
+
+                      if (emrArray.length === 0) {
+                        return (
+                          <p className="text-slate-400 font-normal">
+                            No EMR selected
+                          </p>
+                        );
+                      }
+
+                      return (
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {emrArray.map((emr, index) => (
+                            <span
+                              key={index}
+                              className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-blue-100 text-blue-800"
+                            >
+                              {emr}
+                            </span>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -3274,13 +3428,37 @@ function CompanyDetails() {
                       },
                       body: JSON.stringify({
                         ...editForm,
+                        emr: Array.isArray(editForm.emr) ? editForm.emr : [],
                         is_active: editForm.is_active,
                       }),
                     }
                   );
                   if (!res.ok) throw new Error("Failed to update company");
                   const updated = await res.json();
-                  setCompany((c) => ({ ...c, ...updated }));
+
+                  // Handle backward compatibility: convert string EMR to array if needed
+                  const emrValue = updated.emr || [];
+                  const emrArray = Array.isArray(emrValue)
+                    ? emrValue
+                    : emrValue
+                    ? [emrValue]
+                    : [];
+
+                  // Update company state with the response
+                  setCompany((c) => ({ ...c, ...updated, emr: emrArray }));
+
+                  // Update editForm to match the saved data
+                  setEditForm({
+                    name: updated.name || "",
+                    industry: updated.industry || "",
+                    emr: emrArray,
+                    address: updated.address || "",
+                    is_active:
+                      typeof updated.is_active === "boolean"
+                        ? updated.is_active
+                        : true,
+                  });
+
                   setEditMode(false);
                 } catch (err) {
                   setEditError("Failed to update company");
@@ -3294,7 +3472,27 @@ function CompanyDetails() {
             </button>
             <button
               className="px-4 py-1 bg-gray-200 text-slate-700 rounded hover:bg-gray-300"
-              onClick={() => setEditMode(false)}
+              onClick={() => {
+                // Reset editForm to current company data when canceling
+                const emrValue = company.emr || [];
+                const emrArray = Array.isArray(emrValue)
+                  ? emrValue
+                  : emrValue
+                  ? [emrValue]
+                  : [];
+
+                setEditForm({
+                  name: company.name || "",
+                  industry: company.industry || "",
+                  emr: emrArray,
+                  address: company.address || "",
+                  is_active:
+                    typeof company.is_active === "boolean"
+                      ? company.is_active
+                      : true,
+                });
+                setEditMode(false);
+              }}
               disabled={editLoading}
             >
               Cancel

@@ -13,15 +13,11 @@ const EMRTypeDetails = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [documentationMethods, setDocumentationMethods] = useState([]);
-  const [instruction, setInstruction] = useState("");
   const [report, setReport] = useState("No Response generated yet.");
   const [loadingReport, setLoadingReport] = useState(false);
   const [reportError, setReportError] = useState("");
   const [showErrorModal, setShowErrorModal] = useState(false);
   const fileInputRef = React.useRef();
-  const [originalInstruction, setOriginalInstruction] = useState("");
-  const [savingInstruction, setSavingInstruction] = useState(false);
-  const [saveError, setSaveError] = useState("");
   const [analyzeLoading, setAnalyzeLoading] = useState(false);
   const [analyzeError, setAnalyzeError] = useState("");
   const [analysisResults, setAnalysisResults] = useState(null);
@@ -136,8 +132,6 @@ const EMRTypeDetails = () => {
         if (response.ok) {
           const data = await response.json();
           setEmrType(data);
-          setInstruction(data.instructions || "");
-          setOriginalInstruction(data.instructions || "");
           
           // If EMR type is already processing, start progress polling automatically
           if (data.status === "processing") {
@@ -320,8 +314,8 @@ const EMRTypeDetails = () => {
         
         if (response.ok) {
           const data = await response.json();
-          if (data.response) {
-            setReport(data.response);
+          if (data.json_response) {
+            setReport(data.json_response);
           }
         }
         // Don't show error if no response exists yet
@@ -556,7 +550,7 @@ const EMRTypeDetails = () => {
     
     try {
       // Step 1: POST to analyze-emr-file endpoint
-      const response = await fetch(`${environment.apiUrl}/ai/analyze-emr-file/`, {
+      const response = await fetch(`${environment.apiUrl}/ai/generate-response-emr-type/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -600,7 +594,7 @@ const EMRTypeDetails = () => {
                   
                   if (resultsResponse.ok) {
                     const resultsData = await resultsResponse.json();
-                    setReport(resultsData.response || "No response generated.");
+                    setReport(resultsData.json_response || "No response generated.");
                   } else {
                     const resultsError = await resultsResponse.json().catch(() => ({}));
                     setReportError(resultsError.detail || "Failed to fetch response.");
@@ -898,45 +892,6 @@ const EMRTypeDetails = () => {
       setShowFinalizeErrorModal(true);
     } finally {
       setFinalizeLoading(false);
-    }
-  };
-
-  const handleSaveInstruction = async () => {
-    setSavingInstruction(true);
-    setSaveError("");
-    try {
-      const formData = new FormData();
-      formData.append("instructions", instruction);
-      
-      const response = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${getToken()}`,
-        },
-        body: formData,
-      });
-      if (response.ok) {
-        setOriginalInstruction(instruction);
-        
-        // Refresh EMR type data to get updated status
-        const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
-          headers: {
-            Authorization: `Bearer ${getToken()}`,
-          },
-        });
-        
-        if (updatedResponse.ok) {
-          const updatedData = await updatedResponse.json();
-          setEmrType(updatedData);
-        }
-      } else {
-        const data = await response.json().catch(() => ({}));
-        setSaveError(data.detail || "Failed to save instructions.");
-      }
-    } catch (err) {
-      setSaveError("Network error");
-    } finally {
-      setSavingInstruction(false);
     }
   };
 

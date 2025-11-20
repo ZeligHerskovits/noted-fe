@@ -992,7 +992,7 @@ const Sessions = () => {
         
         // Check if dynamic fields are missing from the response
         const sentDynamicFields = Object.keys(sessionData).filter(key => !['emr_type_id', 'client_id', 'manual_instructions'].includes(key));
-        const returnedDynamicFields = Object.keys(data).filter(key => !['id', 'emr_type_id', 'client_id', 'user_id', 'emr_name', 'client_id_name', 'created_at', 'updated_at', 'session_response', 'manual_instructions'].includes(key));
+        const returnedDynamicFields = Object.keys(data).filter(key => !['id', 'emr_type_id', 'client_id', 'user_id', 'emr_name', 'client_id_name', 'created_at', 'updated_at', 'manual_instructions'].includes(key));
         
         console.log('=== DYNAMIC FIELDS COMPARISON ===');
         console.log('Dynamic fields sent to backend:', sentDynamicFields);

@@ -26,7 +26,6 @@ const SessionDetail = () => {
   
   // Generate sessions state
   const [generatingSessions, setGeneratingSessions] = useState(false);
-  const [generatedData, setGeneratedData] = useState(null);
   const [generateError, setGenerateError] = useState('');
   const [isAutoGenerating, setIsAutoGenerating] = useState(false);
 
@@ -87,12 +86,7 @@ const SessionDetail = () => {
     return !!(
       hasMeaningfulContent(session.methods_response) || 
       hasMeaningfulContent(session.progress_towards_goal_response) || 
-      hasMeaningfulContent(session.recommended_changes_response) ||
-      (generatedData && (
-        hasMeaningfulContent(generatedData.methods) || 
-        hasMeaningfulContent(generatedData.progress_towards_goal) || 
-        hasMeaningfulContent(generatedData.recommended_changes)
-      ))
+      hasMeaningfulContent(session.recommended_changes_response)
     );
   };
 
@@ -102,9 +96,6 @@ const SessionDetail = () => {
     
     setGeneratingSessions(true);
     setGenerateError('');
-    
-    // Clear existing generated data immediately when starting generation
-    setGeneratedData(null);
     
     try {
       const response = await fetch(`${environment.apiUrl}/sessions/${sessionId}/generate`, {
@@ -125,10 +116,8 @@ const SessionDetail = () => {
           console.warn('AI response format is malformed, showing regeneration prompt');
           setMalformedResponseData(data);
           setShowRegenerationPrompt(true);
-          // Don't set the generated data if it's malformed
         } else {
           console.log('AI response format is valid');
-          setGeneratedData(data);
         }
         
         // Refresh the session data to get the updated database values
@@ -282,17 +271,7 @@ const SessionDetail = () => {
           console.log('Session data keys:', Object.keys(sessionData));
           console.log('client_id_name field:', sessionData.client_id_name);
           console.log('client_id field:', sessionData.client_id);
-          console.log('session_response field:', sessionData.session_response);
-          console.log('session_response type:', typeof sessionData.session_response);
           setSession(sessionData);
-          
-          // Set the saved session_response as generatedData if it exists
-          if (sessionData.session_response) {
-            console.log('Found saved session_response:', sessionData.session_response);
-            setGeneratedData(sessionData.session_response);
-          } else {
-            console.log('No session_response found in session data');
-          }
 
           // Load existing feedback if it exists
           if (sessionData.feedback) {
@@ -752,13 +731,13 @@ const SessionDetail = () => {
                     <p className="text-sm">Generating...</p>
                   </div>
                 </div>
-              ) : hasMeaningfulContent(generatedData?.methods) || hasMeaningfulContent(session?.methods_response) ? (
+              ) : hasMeaningfulContent(session?.methods_response) ? (
                 <div>
                   <h4 className="font-semibold text-slate-800 mb-3 flex items-center gap-2">
                     Methods Response
                   </h4>
                   <div className="text-sm text-slate-600 whitespace-pre-wrap overflow-hidden">
-                    {generatedData?.methods || session?.methods_response}
+                    {session?.methods_response}
                   </div>
                 </div>
               ) : (
@@ -786,13 +765,13 @@ const SessionDetail = () => {
                     <p className="text-sm">Generating...</p>
                   </div>
                 </div>
-              ) : hasMeaningfulContent(generatedData?.progress_towards_goal) || hasMeaningfulContent(session?.progress_towards_goal_response) ? (
+              ) : hasMeaningfulContent(session?.progress_towards_goal_response) ? (
                 <div>
                   <h4 className="font-semibold text-slate-800 mb-3 flex items-center gap-2">
                     Progress Towards Goal Response
                   </h4>
                   <div className="text-sm text-slate-600 whitespace-pre-wrap overflow-hidden">
-                    {generatedData?.progress_towards_goal || session?.progress_towards_goal_response}
+                    {session?.progress_towards_goal_response}
                   </div>
                 </div>
               ) : (
@@ -820,13 +799,13 @@ const SessionDetail = () => {
                     <p className="text-sm">Generating...</p>
                   </div>
                 </div>
-              ) : hasMeaningfulContent(generatedData?.recommended_changes) || hasMeaningfulContent(session?.recommended_changes_response) ? (
+              ) : hasMeaningfulContent(session?.recommended_changes_response) ? (
                 <div>
                   <h4 className="font-semibold text-slate-800 mb-3 flex items-center gap-2">
                     Recommended Changes Response
                   </h4>
                   <div className="text-sm text-slate-600 whitespace-pre-wrap overflow-hidden">
-                    {generatedData?.recommended_changes || session?.recommended_changes_response}
+                    {session?.recommended_changes_response}
                   </div>
                 </div>
               ) : (
