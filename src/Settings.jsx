@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { environment } from "./environment";
-import { getToken } from "./App";
+import { getToken, useAuth } from "./App";
 import {
   PlusIcon,
   PencilIcon,
@@ -20,6 +20,10 @@ import {
 const Settings = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  
+  // Check if user is admin (role_id 1) or super admin (role_id 3)
+  const isAdminOrSuperAdmin = user && (user.role_id === 1 || user.role_id === 3);
   
   // Tab state - check URL parameter for initial tab
   const [activeTab, setActiveTab] = useState(() => {
@@ -31,6 +35,13 @@ const Settings = () => {
     if (tabParam === 'sub-activities') return 'sub-activities';
     return 'coping-skills';
   });
+
+  // Redirect non-admin users away from admin-only tabs
+  useEffect(() => {
+    if (!isAdminOrSuperAdmin && (activeTab === 'modality' || activeTab === 'modality-steps' || activeTab === 'activity' || activeTab === 'sub-activities')) {
+      setActiveTab('coping-skills');
+    }
+  }, [isAdminOrSuperAdmin, activeTab]);
 
   // Coping Skills state
   const [copingSkills, setCopingSkills] = useState([]);
@@ -1115,46 +1126,50 @@ Section 3: Field "Recommended_changes"
           >
             Documentation Methods
           </button>
-          <button
-            className={`px-5 py-2.5 font-semibold text-sm rounded-lg transition-all duration-200 whitespace-nowrap ${
-              activeTab === "modality"
-                ? "bg-white text-blue-600 shadow-md"
-                : "text-slate-600 hover:text-slate-800 hover:bg-slate-50"
-            }`}
-            onClick={() => setActiveTab("modality")}
-          >
-            Modalities
-          </button>
-          <button
-            className={`px-5 py-2.5 font-semibold text-sm rounded-lg transition-all duration-200 whitespace-nowrap ${
-              activeTab === "modality-steps"
-                ? "bg-white text-blue-600 shadow-md"
-                : "text-slate-600 hover:text-slate-800 hover:bg-slate-50"
-            }`}
-            onClick={() => setActiveTab("modality-steps")}
-          >
-            Modality Steps
-          </button>
-          <button
-            className={`px-5 py-2.5 font-semibold text-sm rounded-lg transition-all duration-200 whitespace-nowrap ${
-              activeTab === "activity"
-                ? "bg-white text-blue-600 shadow-md"
-                : "text-slate-600 hover:text-slate-800 hover:bg-slate-50"
-            }`}
-            onClick={() => setActiveTab("activity")}
-          >
-            Activities
-          </button>
-          <button
-            className={`px-5 py-2.5 font-semibold text-sm rounded-lg transition-all duration-200 whitespace-nowrap ${
-              activeTab === "sub-activities"
-                ? "bg-white text-blue-600 shadow-md"
-                : "text-slate-600 hover:text-slate-800 hover:bg-slate-50"
-            }`}
-            onClick={() => setActiveTab("sub-activities")}
-          >
-            Sub-Activities
-          </button>
+          {isAdminOrSuperAdmin && (
+            <>
+              <button
+                className={`px-5 py-2.5 font-semibold text-sm rounded-lg transition-all duration-200 whitespace-nowrap ${
+                  activeTab === "modality"
+                    ? "bg-white text-blue-600 shadow-md"
+                    : "text-slate-600 hover:text-slate-800 hover:bg-slate-50"
+                }`}
+                onClick={() => setActiveTab("modality")}
+              >
+                Modalities
+              </button>
+              <button
+                className={`px-5 py-2.5 font-semibold text-sm rounded-lg transition-all duration-200 whitespace-nowrap ${
+                  activeTab === "modality-steps"
+                    ? "bg-white text-blue-600 shadow-md"
+                    : "text-slate-600 hover:text-slate-800 hover:bg-slate-50"
+                }`}
+                onClick={() => setActiveTab("modality-steps")}
+              >
+                Modality Steps
+              </button>
+              <button
+                className={`px-5 py-2.5 font-semibold text-sm rounded-lg transition-all duration-200 whitespace-nowrap ${
+                  activeTab === "activity"
+                    ? "bg-white text-blue-600 shadow-md"
+                    : "text-slate-600 hover:text-slate-800 hover:bg-slate-50"
+                }`}
+                onClick={() => setActiveTab("activity")}
+              >
+                Activities
+              </button>
+              <button
+                className={`px-5 py-2.5 font-semibold text-sm rounded-lg transition-all duration-200 whitespace-nowrap ${
+                  activeTab === "sub-activities"
+                    ? "bg-white text-blue-600 shadow-md"
+                    : "text-slate-600 hover:text-slate-800 hover:bg-slate-50"
+                }`}
+                onClick={() => setActiveTab("sub-activities")}
+              >
+                Sub-Activities
+              </button>
+            </>
+          )}
         </div>
         {activeTab === "coping-skills" && (
           <button
@@ -1183,7 +1198,7 @@ Section 3: Field "Recommended_changes"
             Add Documentation Method
           </button>
         )}
-        {activeTab === "modality" && (
+        {isAdminOrSuperAdmin && activeTab === "modality" && (
           <button
             onClick={() => {
               setSelectedModality(null);
@@ -1196,7 +1211,7 @@ Section 3: Field "Recommended_changes"
             Add Modality
           </button>
         )}
-        {activeTab === "modality-steps" && (
+        {isAdminOrSuperAdmin && activeTab === "modality-steps" && (
           <button
             onClick={() => {
               setSelectedModalityStep(null);
@@ -1209,7 +1224,7 @@ Section 3: Field "Recommended_changes"
             Add Modality Steps
           </button>
         )}
-        {activeTab === "activity" && (
+        {isAdminOrSuperAdmin && activeTab === "activity" && (
           <button
             onClick={() => {
               setSelectedActivity(null);
@@ -1222,7 +1237,7 @@ Section 3: Field "Recommended_changes"
             Add Activity
           </button>
         )}
-        {activeTab === "sub-activities" && (
+        {isAdminOrSuperAdmin && activeTab === "sub-activities" && (
           <button
             onClick={() => {
               setSelectedSubActivity(null);
@@ -1708,7 +1723,7 @@ Section 3: Field "Recommended_changes"
       )}
 
       {/* Sub-Activities Tab */}
-      {activeTab === "sub-activities" && (
+      {isAdminOrSuperAdmin && activeTab === "sub-activities" && (
         <div className="w-full">
           {subActivitiesError && (
             <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 shadow-sm">
@@ -1812,7 +1827,7 @@ Section 3: Field "Recommended_changes"
       )}
 
       {/* Modality Steps Tab */}
-      {activeTab === "modality-steps" && (
+      {isAdminOrSuperAdmin && activeTab === "modality-steps" && (
         <div className="w-full">
           {modalityStepsError && (
             <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 shadow-sm">

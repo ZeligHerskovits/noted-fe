@@ -9,7 +9,6 @@ import {
   useLocation,
   useParams,
 } from "react-router-dom";
-import logo from "./logo.svg";
 import "./App.css";
 import { environment } from "./environment";
 import {
@@ -74,13 +73,14 @@ function AuthCard({ title, children }) {
       }}
     >
       <img
-        src={logo}
+        src="https://theicons.s3.us-east-2.amazonaws.com/icon128.png"
         alt="Noted logo"
         style={{
-          width: 40,
-          height: 40,
+          width: 70,
+          height: 50,
           margin: "2.1rem auto 1.1rem auto",
           display: "block",
+          objectFit: "contain",
         }}
       />
       <h2

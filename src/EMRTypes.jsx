@@ -18,6 +18,7 @@ const EMRTypes = React.memo(() => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedEmrType, setSelectedEmrType] = useState(null);
+  const [users, setUsers] = useState([]);
   const [formData, setFormData] = useState({
     name: "",
     session_type: "",
@@ -215,6 +216,25 @@ const EMRTypes = React.memo(() => {
     }
   };
 
+  // Fetch Users
+  const fetchUsers = async () => {
+    try {
+      const response = await fetch(`${environment.apiUrl}/users`, {
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setUsers(data);
+      } else {
+        console.error("Users fetch error:", await response.json());
+      }
+    } catch (err) {
+      console.error("Error fetching users:", err);
+    }
+  };
+
   // Fetch EMR Fields
   const fetchEmrFields = async () => {
     setLoadingFields(true);
@@ -241,6 +261,7 @@ const EMRTypes = React.memo(() => {
   useEffect(() => {
     fetchEmrTypes();
     fetchDocumentationMethods();
+    fetchUsers();
   }, [fetchDocumentationMethods]);
 
   // Cleanup debounce timeouts on unmount
@@ -732,29 +753,32 @@ const EMRTypes = React.memo(() => {
                   <p className="text-slate-600">Create your first EMR type to get started</p>
                 </div>
               ) : (
-                <div className="rounded-xl">
-                  <table className="w-full text-sm">
+                <div className="rounded-xl overflow-x-auto">
+                  <table className="w-full text-sm" style={{ tableLayout: 'fixed' }}>
                   <thead>
                     <tr className="bg-gradient-to-r from-blue-50 to-indigo-50 text-slate-700 border-b border-slate-200">
-                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/6">
+                      <th className="px-3 py-4 text-left font-semibold text-slate-800" style={{ width: '12%' }}>
                         Name
                       </th>
-                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/6">
+                      <th className="px-3 py-4 text-left font-semibold text-slate-800" style={{ width: '12%' }}>
                         Session Type
                       </th>
-                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/5">
+                      <th className="px-3 py-4 text-left font-semibold text-slate-800" style={{ width: '14%' }}>
                         Documentation Methods
                       </th>
-                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/4">
+                      <th className="px-3 py-4 text-left font-semibold text-slate-800">
                         Files
                       </th>
-                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/12">
+                      <th className="px-3 py-4 text-left font-semibold text-slate-800" style={{ width: '9%' }}>
+                        User
+                      </th>
+                      <th className="px-3 py-4 text-left font-semibold text-slate-800" style={{ width: '8%' }}>
                         Status
                       </th>
-                      <th className="px-4 py-4 text-left font-semibold text-slate-800 w-1/12">
+                      <th className="px-3 py-4 text-left font-semibold text-slate-800" style={{ width: '8%' }}>
                         Created
                       </th>
-                      <th className="px-4 py-4 text-right font-semibold text-slate-800 w-20">
+                      <th className="px-3 py-4 text-right font-semibold text-slate-800" style={{ width: '10%' }}>
                         Actions
                       </th>
                     </tr>
@@ -768,21 +792,21 @@ const EMRTypes = React.memo(() => {
                         } hover:bg-blue-50 hover:shadow-sm cursor-pointer`}
                         onClick={() => navigate(`/emr-types/${emrType.id}`)}
                       >
-                        <td className="px-4 py-4 font-medium text-slate-900">
+                        <td className="px-3 py-4 font-medium text-slate-900">
                           <div className="flex items-center gap-2">
                             <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white text-xs font-semibold flex-shrink-0">
                               {emrType.name ? emrType.name[0].toUpperCase() : "E"}
                             </div>
-                            <span className="font-semibold truncate">{emrType.name}</span>
+                            <span className="font-semibold">{emrType.name}</span>
                           </div>
                         </td>
-                        <td className="px-4 py-4 text-slate-700">
-                          <div className="text-sm truncate">
+                        <td className="px-3 py-4 text-slate-700">
+                          <div className="text-sm">
                             {emrType.session_type || "—"}
                           </div>
                         </td>
-                        <td className="px-4 py-4">
-                          <div className="text-sm text-slate-700 truncate">
+                        <td className="px-3 py-4">
+                          <div className="text-sm text-slate-700 truncate whitespace-nowrap">
                             {emrType.documentation_method_id 
                               ? (documentationMethods.length > 0 
                                   ? documentationMethods.find(method => method.id === emrType.documentation_method_id)?.name || emrType.documentation_method_id
@@ -790,25 +814,38 @@ const EMRTypes = React.memo(() => {
                               : "—"}
                           </div>
                         </td>
-                        <td className="px-4 py-4">
+                        <td className="px-3 py-4">
                           <div className="flex flex-wrap gap-1">
                             {emrType.files && emrType.files.length > 0 ? (
-                              emrType.files.map((file, fileIndex) => (
-                                <div key={fileIndex} className="flex items-center gap-1 bg-blue-100 text-blue-700 px-2 py-1 rounded-lg text-xs font-medium shadow-sm">
-                                  <PaperClipIcon className="w-3 h-3 flex-shrink-0" />
-                                  <span className="truncate max-w-16">
-                                    {file.filename || file.name || `File ${fileIndex + 1}`}
-                                  </span>
-                                </div>
-                              ))
+                              emrType.files.map((file, fileIndex) => {
+                                const fileName = file.filename || file.name || `File ${fileIndex + 1}`;
+                                return (
+                                  <div key={fileIndex} className="flex items-center gap-1 bg-blue-100 text-blue-700 px-2 py-1 rounded-lg text-xs font-medium shadow-sm" style={{ maxWidth: '100%' }}>
+                                    <PaperClipIcon className="w-3 h-3 flex-shrink-0" />
+                                    <span 
+                                      className="truncate block overflow-hidden text-ellipsis whitespace-nowrap" 
+                                      title={fileName}
+                                    >
+                                      {fileName}
+                                    </span>
+                                  </div>
+                                );
+                              })
                             ) : (
                               <span className="text-slate-400 text-sm bg-slate-100 px-2 py-1 rounded-lg">No files</span>
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-4">
+                        <td className="px-3 py-4">
+                          <div className="text-sm text-slate-700 truncate">
+                            {emrType.user_id 
+                              ? (users.find(u => u.id === emrType.user_id)?.full_name || "—")
+                              : "—"}
+                          </div>
+                        </td>
+                        <td className="px-3 py-4">
                           <div className="text-sm">
-                            <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold shadow-sm ${
+                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-semibold ${
                               (emrType.status || '').toLowerCase() === 'draft' ? 'bg-gray-100 text-gray-700 border border-gray-300' :
                               (emrType.status || '').toLowerCase() === 'analyzed' ? 'bg-blue-100 text-blue-700 border border-blue-300' :
                               (emrType.status || '').toLowerCase() === 'generated' ? 'bg-purple-100 text-purple-700 border border-purple-300' :
@@ -819,7 +856,7 @@ const EMRTypes = React.memo(() => {
                             </span>
                           </div>
                         </td>
-                        <td className="px-4 py-4 text-slate-500">
+                        <td className="px-3 py-4 text-slate-500">
                           <div className="text-sm truncate">
                             {new Date(emrType.created_at).toLocaleDateString("en-US", {
                               year: "numeric",
@@ -828,18 +865,18 @@ const EMRTypes = React.memo(() => {
                             })}
                           </div>
                         </td>
-                        <td className="px-4 py-4 text-right">
+                        <td className="px-3 py-4 text-right">
                           <div className="flex justify-end gap-0.5">
                             <button
                               onClick={e => { e.stopPropagation(); openEditModal(emrType); }}
-                              className="p-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all duration-200 hover:shadow-sm"
+                              className="p-1.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all duration-200 hover:shadow-sm"
                               title="Edit EMR type"
                             >
                               <PencilIcon className="w-4 h-4" />
                             </button>
                             <button
                               onClick={e => { e.stopPropagation(); setShowDeleteModal(true); setEmrTypeToDelete(emrType); }}
-                              className="p-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all duration-200 hover:shadow-sm"
+                              className="p-1.5 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all duration-200 hover:shadow-sm"
                               title="Delete EMR type"
                             >
                               <TrashIcon className="w-4 h-4" />
