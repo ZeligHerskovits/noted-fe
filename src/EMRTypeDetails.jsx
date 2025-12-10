@@ -29,7 +29,7 @@ const EMRTypeDetails = () => {
   const [finalizeError, setFinalizeError] = useState("");
   const [showFinalizeErrorModal, setShowFinalizeErrorModal] = useState(false);
   const [showAnalyzeErrorModal, setShowAnalyzeErrorModal] = useState(false);
-  
+
   // Add state for instruction modal
   const [showInstructionModal, setShowInstructionModal] = useState(false);
   const [editingInstruction, setEditingInstruction] = useState("");
@@ -37,20 +37,20 @@ const EMRTypeDetails = () => {
   const [editingKey, setEditingKey] = useState("");
   const [editingValue, setEditingValue] = useState("");
   const [savingModalInstruction, setSavingModalInstruction] = useState(false);
-  
+
   // Track if current user started the analysis
   const [userStartedAnalysis, setUserStartedAnalysis] = useState(false);
-  
+
   // Add state for filtering analysis results
   const [filterText, setFilterText] = useState("");
-  
+
   // Add state for status dropdown
   const [editingStatusIndex, setEditingStatusIndex] = useState(null);
-  
+
   // Add state for status filter
   const [statusFilter, setStatusFilter] = useState("");
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
-  
+
   // Add state for row selection
   const [selectedRows, setSelectedRows] = useState(new Set());
   const [selectAll, setSelectAll] = useState(false);
@@ -135,7 +135,7 @@ const EMRTypeDetails = () => {
         if (response.ok) {
           const data = await response.json();
           setEmrType(data);
-          
+
           // Fetch creator user if user_id exists
           if (data.user_id) {
             setLoadingCreator(true);
@@ -155,34 +155,34 @@ const EMRTypeDetails = () => {
               setLoadingCreator(false);
             }
           }
-          
+
           // If EMR type is already processing, start progress polling automatically
           if (data.status === "processing") {
             console.log("EMR type is processing, starting automatic progress polling...");
             setUserStartedAnalysis(false); // Current user didn't start this analysis
             startProgressPolling();
           }
-          
+
           // Check if we should auto-open the session instructions modal
           const urlParams = new URLSearchParams(location.search);
           if (urlParams.get('showInstructions') === 'true') {
             console.log('Auto-opening session instructions modal...');
-            
+
             // Parse session instructions data for the modal
             if (data.methods_instructions) {
               const section1Pattern = 'Section 1: Field "Methods"';
               const lastSection1Index = data.methods_instructions.lastIndexOf(section1Pattern);
-              
+
               if (lastSection1Index !== -1) {
                 // Top content: everything until the last "Section 1: Field 'Methods'" (NOT including it)
                 const topContent = data.methods_instructions.substring(0, lastSection1Index).trim();
-                
+
                 // Section 1 header: the last "Section 1: Field 'Methods'" occurrence
                 const section1HeaderText = section1Pattern;
-                
+
                 // Section 1 content: everything after the last "Section 1: Field 'Methods'"
                 const methodsContent = data.methods_instructions.substring(lastSection1Index + section1Pattern.length).trim();
-                
+
                 setTopHeaderText(topContent);
                 setSection1Header(section1HeaderText);
                 setMethodsInstructions(methodsContent);
@@ -192,19 +192,19 @@ const EMRTypeDetails = () => {
                 setMethodsInstructions("");
               }
             }
-            
+
             // Parse progress_towards_goal_instructions field for Section 2
             if (data.progress_towards_goal_instructions) {
               const section2Pattern = 'Section 2: Field "Progress_towards_goal"';
               const section2Index = data.progress_towards_goal_instructions.indexOf(section2Pattern);
-              
+
               if (section2Index !== -1) {
                 // Section 2 header: "Section 2: Field 'Progress_towards_goal'"
                 const section2HeaderText = section2Pattern;
-                
+
                 // Section 2 content: everything after the header
                 const progressContent = data.progress_towards_goal_instructions.substring(section2Index + section2Pattern.length).trim();
-                
+
                 setSection2Header(section2HeaderText);
                 setProgressTowardsGoalInstructions(progressContent);
               } else {
@@ -212,19 +212,19 @@ const EMRTypeDetails = () => {
                 setProgressTowardsGoalInstructions(data.progress_towards_goal_instructions);
               }
             }
-            
+
             // Parse recommended_changes_instructions field for Section 3
             if (data.recommended_changes_instructions) {
               const section3Pattern = 'Section 3: Field "Recommended_changes"';
               const section3Index = data.recommended_changes_instructions.indexOf(section3Pattern);
-              
+
               if (section3Index !== -1) {
                 // Section 3 header: "Section 3: Field 'Recommended_changes'"
                 const section3HeaderText = section3Pattern;
-                
+
                 // Section 3 content: everything after the header
                 const recommendedContent = data.recommended_changes_instructions.substring(section3Index + section3Pattern.length).trim();
-                
+
                 setSection3Header(section3HeaderText);
                 setRecommendedChangesInstructions(recommendedContent);
               } else {
@@ -232,7 +232,7 @@ const EMRTypeDetails = () => {
                 setRecommendedChangesInstructions(data.recommended_changes_instructions);
               }
             }
-            
+
             // Small delay to ensure the component is fully loaded
             setTimeout(() => {
               setShowSessionInstructionsModal(true);
@@ -313,7 +313,7 @@ const EMRTypeDetails = () => {
             Authorization: `Bearer ${getToken()}`,
           },
         });
-        
+
         if (response.ok) {
           const data = await response.json();
           if (data && data.length > 0) {
@@ -341,7 +341,7 @@ const EMRTypeDetails = () => {
             Authorization: `Bearer ${getToken()}`,
           },
         });
-        
+
         if (response.ok) {
           const data = await response.json();
           if (data.json_response) {
@@ -371,18 +371,18 @@ const EMRTypeDetails = () => {
     setConfirmError("");
     setAnalyzeProgress({ progress: 0, status: "starting", message: "Starting analysis..." });
     setUserStartedAnalysis(true); // Current user is starting the analysis
-    
+
     try {
       // Start progress polling IMMEDIATELY when analysis starts
       console.log("Starting progress polling IMMEDIATELY...");
       startProgressPolling();
-      
+
       // Update UI status to "processing" immediately
       setEmrType(prev => ({
         ...prev,
         status: "processing"
       }));
-      
+
       // Step 1: POST to analyze endpoint
       const analyzeResponse = await fetch(`${environment.apiUrl}/ai/analyze-emr-type/${id}`, {
         method: "POST",
@@ -397,7 +397,7 @@ const EMRTypeDetails = () => {
         console.log("Analysis response:", analyzeData);
         console.log("chunks_available:", analyzeData.chunks_available);
         console.log("message:", analyzeData.message);
-        
+
         // Check if response contains chunks (new format)
         if (analyzeData.chunks_available && analyzeData.all_chunks) {
           console.log("Got chunks data from POST response, setting dropdown");
@@ -417,14 +417,14 @@ const EMRTypeDetails = () => {
           await fetchResults();
           setAnalyzeProgress(null);
         }
-        
+
         // Step 3: Refresh EMR type data to get updated status
         const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
           headers: {
             Authorization: `Bearer ${getToken()}`,
           },
         });
-        
+
         if (updatedResponse.ok) {
           const updatedData = await updatedResponse.json();
           setEmrType(updatedData);
@@ -432,10 +432,10 @@ const EMRTypeDetails = () => {
       } else {
         const data = await analyzeResponse.json().catch(() => ({}));
         const errorMessage = data.detail || "Failed to start analysis.";
-        
+
         // Check if this is the specific "no more fields to analyze" error
-        if (errorMessage.includes("There are no more fields to analyze") || 
-            errorMessage.includes("All fields that needs to be analyzed is already analyzed")) {
+        if (errorMessage.includes("There are no more fields to analyze") ||
+          errorMessage.includes("All fields that needs to be analyzed is already analyzed")) {
           // Clean up the error message to remove the "Error analyzing EMR: 400:" prefix
           const cleanMessage = errorMessage.replace(/^Error analyzing EMR: \d+: /, '');
           setAnalyzeError(cleanMessage);
@@ -443,7 +443,7 @@ const EMRTypeDetails = () => {
         } else {
           setAnalyzeError(errorMessage);
         }
-        
+
         setAnalyzeProgress(null);
         setUserStartedAnalysis(false); // Current user was not allowed to start
         // Stop progress polling since analysis failed to start
@@ -467,7 +467,7 @@ const EMRTypeDetails = () => {
 
   const startProgressPolling = () => {
     console.log("startProgressPolling called");
-    
+
     // Clear any existing interval
     if (progressInterval) {
       clearInterval(progressInterval);
@@ -486,7 +486,7 @@ const EMRTypeDetails = () => {
           const progressData = await response.json();
           console.log("Progress data received:", progressData);
           setAnalyzeProgress(progressData);
-          
+
           // Update error message with current progress percentage if there's a real error
           if (analyzeError && analyzeError.includes("already in progress")) {
             if (progressData.status === "completed" || progressData.progress >= 100) {
@@ -502,21 +502,21 @@ const EMRTypeDetails = () => {
             clearInterval(interval);
             setProgressInterval(null);
             setAnalyzeProgress(null);
-            
+
             // Only show results if the current user started the analysis
             if (userStartedAnalysis) {
               console.log("Analysis completed via progress polling, fetching results...");
               // Try the regular results endpoint since chunks should already be handled by POST response
               await fetchResults();
             }
-            
+
             // Refresh EMR type data
             const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
               headers: {
                 Authorization: `Bearer ${getToken()}`,
               },
             });
-            
+
             if (updatedResponse.ok) {
               const updatedData = await updatedResponse.json();
               setEmrType(updatedData);
@@ -541,7 +541,7 @@ const EMRTypeDetails = () => {
           Authorization: `Bearer ${getToken()}`,
         },
       });
-      
+
       if (response.ok) {
         const data = await response.json();
         console.log("Analysis results data:", data);
@@ -571,13 +571,13 @@ const EMRTypeDetails = () => {
   const handleGenerateResponse = async () => {
     setReportError("");
     setLoadingReport(true);
-    
+
     // Immediately update UI status to "processing"
     setEmrType(prev => ({
       ...prev,
       status: "processing"
     }));
-    
+
     try {
       // Step 1: POST to analyze-emr-file endpoint
       const response = await fetch(`${environment.apiUrl}/ai/generate-response-emr-type/`, {
@@ -588,32 +588,32 @@ const EMRTypeDetails = () => {
         },
         body: JSON.stringify({ emr_type_id: id }),
       });
-      
+
       if (response.ok) {
         const data = await response.json();
         console.log("Analysis response:", data); // Should be {"message": "Analysis completed successfully"}
-        
+
         // Step 2: Poll for status changes while processing
         let attempts = 0;
         const maxAttempts = 30; // 30 seconds max
         const pollInterval = setInterval(async () => {
           attempts++;
-          
+
           try {
             const statusResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
               headers: {
                 Authorization: `Bearer ${getToken()}`,
               },
             });
-            
+
             if (statusResponse.ok) {
               const statusData = await statusResponse.json();
               setEmrType(statusData);
-              
+
               // If status is no longer "processing", stop polling
               if (statusData.status !== "processing") {
                 clearInterval(pollInterval);
-                
+
                 // If status is "generated", fetch the response
                 if (statusData.status === "generated") {
                   const resultsResponse = await fetch(`${environment.apiUrl}/emr-types/${id}?response_only=true`, {
@@ -621,7 +621,7 @@ const EMRTypeDetails = () => {
                       Authorization: `Bearer ${getToken()}`,
                     },
                   });
-                  
+
                   if (resultsResponse.ok) {
                     const resultsData = await resultsResponse.json();
                     setReport(resultsData.json_response || "No response generated.");
@@ -635,14 +635,14 @@ const EMRTypeDetails = () => {
           } catch (error) {
             console.error("Error polling status:", error);
           }
-          
+
           // Stop polling after max attempts
           if (attempts >= maxAttempts) {
             clearInterval(pollInterval);
             setReportError("Generation timed out. Please try again.");
           }
         }, 1000); // Poll every 1 second
-        
+
       } else {
         const data = await response.json().catch(() => ({}));
         console.log("Generate Response Error:", data); // Debug log
@@ -666,10 +666,9 @@ const EMRTypeDetails = () => {
 
     // Clear any previous errors
     setConfirmError("");
-    setXpathGenerationErrors(null);
 
     setConfirmLoading(true);
-    
+
     try {
       // Process selected chunks (full chunks)
       const selectedChunkArray = Array.from(selectedChunks).map(chunkIndex => {
@@ -685,7 +684,7 @@ const EMRTypeDetails = () => {
       const selectedFieldsArray = Array.from(selectedFields).map(fieldKey => {
         const [fieldName, chunkIndex] = fieldKey.split('|');
         const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === parseInt(chunkIndex));
-        
+
         // Extract the specific field value from the chunk response
         let fieldValue = 'Empty';
         if (chunk && typeof chunk.response === 'string') {
@@ -700,7 +699,7 @@ const EMRTypeDetails = () => {
           });
           fieldValue = chunkData[fieldName] || 'Empty';
         }
-        
+
         return {
           field_name: fieldName,
           field_value: fieldValue,
@@ -721,29 +720,28 @@ const EMRTypeDetails = () => {
           selected_fields: selectedFieldsArray
         }),
       });
-      
+
       if (response.ok) {
         const data = await response.json();
         console.log("Chunks saved successfully:", data);
-        
+
         // Success case - BE only sends success messages now
         // Clear chunk response and selected chunks
         setChunkResponse(null);
         setSelectedChunks(new Set());
         setSelectedFields(new Set()); // Clear field selections too
         setDropdownOpen(false);
-        setXpathGenerationErrors(null); // Clear any previous errors
-        
+
         // Fetch and display the analysis results after saving
         await fetchResults();
-        
+
         // Refresh EMR type data to get updated status
         const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
           headers: {
             Authorization: `Bearer ${getToken()}`,
           },
         });
-        
+
         if (updatedResponse.ok) {
           const updatedData = await updatedResponse.json();
           setEmrType(updatedData);
@@ -785,19 +783,19 @@ const EMRTypeDetails = () => {
       if (response.ok) {
         // Refresh the results after successful deletion
         await fetchResults();
-        
+
         // Refresh EMR type data
         const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
           headers: {
             Authorization: `Bearer ${getToken()}`,
           },
         });
-        
+
         if (updatedResponse.ok) {
           const updatedData = await updatedResponse.json();
           setEmrType(updatedData);
         }
-        
+
         setShowDeleteConfirm(false);
         setDeleteItem(null);
         setShowDeleteSuccess(true);
@@ -824,10 +822,10 @@ const EMRTypeDetails = () => {
       // Check if URL is relative and needs API base URL
       let fullUrl = fileUrl;
       const isRelativeUrl = !fileUrl.startsWith('http://') && !fileUrl.startsWith('https://');
-      
+
       if (isRelativeUrl) {
         // If it's a relative URL, prepend the API base URL
-        fullUrl = fileUrl.startsWith('/') 
+        fullUrl = fileUrl.startsWith('/')
           ? `${environment.apiUrl}${fileUrl}`
           : `${environment.apiUrl}/${fileUrl}`;
       }
@@ -865,7 +863,7 @@ const EMRTypeDetails = () => {
 
       const blob = await response.blob();
       console.log('Blob created, size:', blob.size, 'type:', blob.type);
-      
+
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -881,7 +879,7 @@ const EMRTypeDetails = () => {
         stack: error.stack,
         fileUrl: fileUrl
       });
-      
+
       // Fallback: try using the download attribute directly
       // This might work if the browser can handle it natively
       try {
@@ -910,16 +908,16 @@ const EMRTypeDetails = () => {
           Authorization: `Bearer ${getToken()}`,
         },
       });
-      
+
       if (response.ok) {
-        
+
         // Refresh the EMR type data to get updated status
         const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
           headers: {
             Authorization: `Bearer ${getToken()}`,
           },
         });
-        
+
         if (updatedResponse.ok) {
           const updatedData = await updatedResponse.json();
           setEmrType(updatedData);
@@ -952,7 +950,7 @@ const EMRTypeDetails = () => {
   // Function to handle column sorting
   const handleSort = (columnKey) => {
     let direction = 'asc';
-    
+
     if (sortConfig.key === columnKey) {
       if (sortConfig.direction === 'asc') {
         direction = 'desc';
@@ -962,7 +960,7 @@ const EMRTypeDetails = () => {
         return;
       }
     }
-    
+
     setSortConfig({ key: columnKey, direction });
   };
 
@@ -975,7 +973,7 @@ const EMRTypeDetails = () => {
         </svg>
       );
     }
-    
+
     if (sortConfig.direction === 'asc') {
       return (
         <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -983,7 +981,7 @@ const EMRTypeDetails = () => {
         </svg>
       );
     }
-    
+
     return (
       <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -1012,21 +1010,21 @@ const EMRTypeDetails = () => {
       );
       if (!matchesText) return false;
     }
-    
+
     // Status filter
     if (statusFilter) {
       const currentStatus = (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase();
       if (currentStatus !== statusFilter.toLowerCase()) return false;
     }
-    
+
     return true;
   }).sort((a, b) => {
     // Apply sorting if configured
     if (!sortConfig.key) return 0;
-    
+
     let aValue = a[sortConfig.key];
     let bValue = b[sortConfig.key];
-    
+
     // Handle different data types
     if (typeof aValue === 'string') {
       aValue = aValue.toLowerCase();
@@ -1041,7 +1039,7 @@ const EMRTypeDetails = () => {
       aValue = String(aValue || '').toLowerCase();
       bValue = String(bValue || '').toLowerCase();
     }
-    
+
     if (aValue < bValue) {
       return sortConfig.direction === 'asc' ? -1 : 1;
     }
@@ -1050,12 +1048,12 @@ const EMRTypeDetails = () => {
     }
     return 0;
   }) : [];
-  
+
   // Function to handle status editing
   const handleStatusClick = (index) => {
     setEditingStatusIndex(editingStatusIndex === index ? null : index);
   };
-  
+
   // Function to select status option
   const selectStatus = async (index, newStatus) => {
     try {
@@ -1072,7 +1070,7 @@ const EMRTypeDetails = () => {
           status: newStatus
         }),
       });
-      
+
       if (response.ok) {
         // Refresh the analysis results to get updated data
         const getResponse = await fetch(`${environment.apiUrl}/emr-types/${id}/results`, {
@@ -1080,12 +1078,12 @@ const EMRTypeDetails = () => {
             Authorization: `Bearer ${getToken()}`,
           },
         });
-        
+
         if (getResponse.ok) {
           const updatedData = await getResponse.json();
           setAnalysisResults(updatedData);
           console.log(`Status updated successfully for ${item.key} to: ${newStatus}`);
-          
+
           // Show success message
           setShowSuccessMessage(true);
           setTimeout(() => setShowSuccessMessage(false), 3000);
@@ -1131,7 +1129,7 @@ const EMRTypeDetails = () => {
     setBulkUpdateStatus(newStatus);
     try {
       const selectedItems = Array.from(selectedRows).map(index => filteredAnalysisResults[index]);
-      
+
       // Update each selected item
       for (const item of selectedItems) {
         const response = await fetch(`${environment.apiUrl}/emr-types/${id}/status`, {
@@ -1147,23 +1145,23 @@ const EMRTypeDetails = () => {
           }),
         });
       }
-      
+
       // Refresh the analysis results to get updated data
       const getResponse = await fetch(`${environment.apiUrl}/emr-types/${id}/results`, {
         headers: {
           Authorization: `Bearer ${getToken()}`,
         },
       });
-      
-              if (getResponse.ok) {
-          const updatedData = await getResponse.json();
-          setAnalysisResults(updatedData);
-          
-          // Show success message
-          setShowSuccessMessage(true);
-          setTimeout(() => setShowSuccessMessage(false), 3000);
-        }
-      
+
+      if (getResponse.ok) {
+        const updatedData = await getResponse.json();
+        setAnalysisResults(updatedData);
+
+        // Show success message
+        setShowSuccessMessage(true);
+        setTimeout(() => setShowSuccessMessage(false), 3000);
+      }
+
       // Clear selection after bulk update
       setSelectedRows(new Set());
       setSelectAll(false);
@@ -1175,7 +1173,7 @@ const EMRTypeDetails = () => {
       setBulkUpdateStatus(null);
     }
   };
-  
+
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -1183,21 +1181,21 @@ const EMRTypeDetails = () => {
       if (event.target.closest('.status-button')) {
         return;
       }
-      
+
       // Don't close if clicking on the status filter button itself
       if (event.target.closest('.status-filter-button')) {
         return;
       }
-      
+
       if (editingStatusIndex !== null) {
         setEditingStatusIndex(null);
       }
-      
+
       if (statusDropdownOpen) {
         setStatusDropdownOpen(false);
       }
     };
-    
+
     document.addEventListener('click', handleClickOutside);
     return () => {
       document.removeEventListener('click', handleClickOutside);
@@ -1222,7 +1220,7 @@ const EMRTypeDetails = () => {
           Authorization: `Bearer ${getToken()}`,
         },
       });
-      
+
       if (response.ok) {
         const data = await response.json();
         setManualFields(data);
@@ -1247,7 +1245,7 @@ const EMRTypeDetails = () => {
           Authorization: `Bearer ${getToken()}`,
         },
       });
-      
+
       if (response.ok) {
         const data = await response.json();
         console.log('EMR Type Fields fetched for lookup:', data);
@@ -1287,7 +1285,7 @@ const EMRTypeDetails = () => {
           emr_type_id: id
         }),
       });
-      
+
       if (response.ok) {
         const data = await response.json();
         setManualFields(prev => [...prev, data]);
@@ -1317,7 +1315,7 @@ const EMRTypeDetails = () => {
       // When editing, we need to use the original manual field ID, not the selected EMR type field ID
       // The originalManualFieldId is stored when opening the edit modal
       let manualFieldId;
-      
+
       if (originalManualFieldId) {
         // We're editing an existing manual field - use the stored original ID
         manualFieldId = originalManualFieldId;
@@ -1327,7 +1325,7 @@ const EMRTypeDetails = () => {
         manualFieldId = editingManualField?.id;
         console.log('Creating new manual field with ID:', manualFieldId);
       }
-      
+
       if (!manualFieldId) {
         setManualFieldError("Invalid manual field ID");
         return;
@@ -1343,10 +1341,10 @@ const EMRTypeDetails = () => {
           name: editingManualFieldName.trim()
         }),
       });
-      
+
       if (response.ok) {
         const data = await response.json();
-        setManualFields(prev => prev.map(field => 
+        setManualFields(prev => prev.map(field =>
           field.id === manualFieldId ? data : field
         ));
         setEditingManualFieldName("");
@@ -1373,7 +1371,7 @@ const EMRTypeDetails = () => {
   // Function to delete manual field
   const deleteManualField = async () => {
     if (!fieldToDelete) return;
-    
+
     setDeletingManualField(true);
     setManualFieldError("");
     try {
@@ -1383,7 +1381,7 @@ const EMRTypeDetails = () => {
           Authorization: `Bearer ${getToken()}`,
         },
       });
-      
+
       if (response.ok) {
         setManualFields(prev => prev.filter(field => field.id !== fieldToDelete.id));
         setShowDeleteManualFieldModal(false);
@@ -1404,12 +1402,12 @@ const EMRTypeDetails = () => {
     // When editing an existing manual field, we need to find the corresponding EMR type field
     // to show in the dropdown, while preserving the original manual field data
     console.log('Opening edit modal for manual field:', field);
-    
+
     // Find the corresponding EMR type field by name
-    const correspondingEmrField = emrTypeFields.find(emrField => 
+    const correspondingEmrField = emrTypeFields.find(emrField =>
       emrField.name === field.name
     );
-    
+
     if (correspondingEmrField) {
       // Set the EMR type field in the dropdown, but preserve the original manual field data
       setEditingManualField(correspondingEmrField);
@@ -1423,10 +1421,10 @@ const EMRTypeDetails = () => {
       setOriginalManualFieldId(field.id);
       console.log('No corresponding EMR field found, using manual field directly');
     }
-    
+
     setShowEditManualFieldModal(true);
   };
-  
+
 
 
   // Function to save instruction from modal
@@ -1445,7 +1443,7 @@ const EMRTypeDetails = () => {
           instructions: editingInstruction
         }),
       });
-      
+
       if (response.ok) {
         // Auto-call GET to refresh instructions
         const getResponse = await fetch(`${environment.apiUrl}/emr-types/${id}/results?instructions_only=true`, {
@@ -1453,7 +1451,7 @@ const EMRTypeDetails = () => {
             Authorization: `Bearer ${getToken()}`,
           },
         });
-        
+
         if (getResponse.ok) {
           const updatedData = await getResponse.json();
           // Update the analysis results with new instructions
@@ -1463,19 +1461,19 @@ const EMRTypeDetails = () => {
           });
           setAnalysisResults(updatedResults);
         }
-        
+
         // Refresh EMR type data to get updated status
         const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
           headers: {
             Authorization: `Bearer ${getToken()}`,
           },
         });
-        
+
         if (updatedResponse.ok) {
           const updatedData = await updatedResponse.json();
           setEmrType(updatedData);
         }
-        
+
         // Close the modal
         setShowInstructionModal(false);
         setEditingInstruction("");
@@ -1501,7 +1499,7 @@ const EMRTypeDetails = () => {
 
     setSavingSessionInstructions(true);
     setSessionInstructionsError("");
-    
+
     // Combine all sections into full session instructions with clean formatting
     const fullSessionInstructions = `Section 1: Field "Methods"
 ${methodsInstructions.trim()}
@@ -1511,13 +1509,13 @@ ${progressTowardsGoalInstructions.trim()}
 
 Section 3: Field "Recommended_changes"
 ${recommendedChangesInstructions.trim()}`;
-    
+
     // Prepare the individual field data with complete sections including headers
     // methods_instructions should contain topHeaderText + section1Header + methodsInstructions
     const methodsInstructionsComplete = (topHeaderText.trim() + "\n\n" + section1Header + "\n" + methodsInstructions.trim()).trim();
     const progressTowardsGoalInstructionsComplete = (section2Header + "\n" + progressTowardsGoalInstructions.trim()).trim();
     const recommendedChangesInstructionsComplete = (section3Header + "\n" + recommendedChangesInstructions.trim()).trim();
-    
+
     try {
       const response = await fetch(`${environment.apiUrl}/emr-types/save-session-instructions/`, {
         method: "PUT",
@@ -1533,24 +1531,24 @@ ${recommendedChangesInstructions.trim()}`;
           recommended_changes_instructions: recommendedChangesInstructionsComplete
         }),
       });
-      
+
       if (response.ok) {
         const data = await response.json();
         console.log("Session instructions saved successfully:", data);
-        
+
         // Update the EMR type with new session instructions
         setEmrType(prev => ({
           ...prev,
           session_instructions: fullSessionInstructions
         }));
-        
+
         // Close the modal
         setShowSessionInstructionsModal(false);
         setSessionInstructions("");
         setMethodsInstructions("");
         setProgressTowardsGoalInstructions("");
         setRecommendedChangesInstructions("");
-        
+
         // Show success message with actual backend response
         setSessionInstructionsSuccess(data.message || "Session instructions saved successfully");
         setShowSessionInstructionsSuccess(true);
@@ -1592,7 +1590,7 @@ ${recommendedChangesInstructions.trim()}`;
                     Authorization: `Bearer ${getToken()}`,
                   },
                 });
-                
+
                 if (response.ok) {
                   console.log("API call successful before navigation");
                 } else {
@@ -1602,7 +1600,7 @@ ${recommendedChangesInstructions.trim()}`;
                 console.log("API call error, but continuing with navigation:", error);
               }
             }
-            
+
             // If analysis is in progress (progress bar is showing), call API before navigation
             if (analyzeProgress && analyzeProgress.progress < 100) {
               try {
@@ -1613,7 +1611,7 @@ ${recommendedChangesInstructions.trim()}`;
                     Authorization: `Bearer ${getToken()}`,
                   },
                 });
-                
+
                 if (response.ok) {
                   console.log("Back action API call successful for in-progress analysis");
                 } else {
@@ -1623,7 +1621,7 @@ ${recommendedChangesInstructions.trim()}`;
                 console.log("Back action API call error, but continuing with navigation:", error);
               }
             }
-            
+
             // If analysis is loading but progress hasn't started yet, also call API
             if (analyzeLoading && (!analyzeProgress || analyzeProgress.progress === 0)) {
               try {
@@ -1634,7 +1632,7 @@ ${recommendedChangesInstructions.trim()}`;
                     Authorization: `Bearer ${getToken()}`,
                   },
                 });
-                
+
                 if (response.ok) {
                   console.log("Back action API call successful for loading analysis");
                 } else {
@@ -1644,7 +1642,7 @@ ${recommendedChangesInstructions.trim()}`;
                 console.log("Back action API call error, but continuing with navigation:", error);
               }
             }
-            
+
             // If analysis is complete but status is still "processing" (user hasn't confirmed results yet)
             if (emrType.status === "processing" && (!analyzeProgress || analyzeProgress?.progress >= 100)) {
               try {
@@ -1655,7 +1653,7 @@ ${recommendedChangesInstructions.trim()}`;
                     Authorization: `Bearer ${getToken()}`,
                   },
                 });
-                
+
                 if (response.ok) {
                   console.log("Back action API call successful for completed but unconfirmed analysis");
                 } else {
@@ -1665,7 +1663,7 @@ ${recommendedChangesInstructions.trim()}`;
                 console.log("Back action API call error, but continuing with navigation:", error);
               }
             }
-            
+
             // If generate response is in progress
             if (loadingReport) {
               try {
@@ -1676,7 +1674,7 @@ ${recommendedChangesInstructions.trim()}`;
                     Authorization: `Bearer ${getToken()}`,
                   },
                 });
-                
+
                 if (response.ok) {
                   console.log("Back action API call successful for generate response");
                 } else {
@@ -1686,7 +1684,7 @@ ${recommendedChangesInstructions.trim()}`;
                 console.log("Back action API call error, but continuing with navigation:", error);
               }
             }
-            
+
             // If finalize is in progress
             if (finalizeLoading) {
               try {
@@ -1697,7 +1695,7 @@ ${recommendedChangesInstructions.trim()}`;
                     Authorization: `Bearer ${getToken()}`,
                   },
                 });
-                
+
                 if (response.ok) {
                   console.log("Back action API call successful for finalize");
                 } else {
@@ -1707,7 +1705,7 @@ ${recommendedChangesInstructions.trim()}`;
                 console.log("Back action API call error, but continuing with navigation:", error);
               }
             }
-            
+
             // Always navigate back
             navigate(-1);
           }}
@@ -1720,33 +1718,30 @@ ${recommendedChangesInstructions.trim()}`;
             {/* Status Badge - Left */}
             <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
               <div className="flex items-center gap-1.5">
-                <div className={`w-1.5 h-1.5 rounded-full ${
-                  (emrType.status || '').toLowerCase() === 'draft' ? 'bg-gray-500' :
+                <div className={`w-1.5 h-1.5 rounded-full ${(emrType.status || '').toLowerCase() === 'draft' ? 'bg-gray-500' :
                   (emrType.status || '').toLowerCase() === 'analyzed' ? 'bg-blue-500' :
-                  (emrType.status || '').toLowerCase() === 'generated' ? 'bg-purple-500' :
-                  (emrType.status || '').toLowerCase() === 'active' ? 'bg-green-500' :
-                  'bg-slate-400'
-                }`}></div>
+                    (emrType.status || '').toLowerCase() === 'generated' ? 'bg-purple-500' :
+                      (emrType.status || '').toLowerCase() === 'active' ? 'bg-green-500' :
+                        'bg-slate-400'
+                  }`}></div>
                 <span className="text-xs font-medium text-slate-700">Status</span>
               </div>
-              <div className={`px-2 py-0.5 rounded-full text-xs font-semibold shadow-sm ${
-                (emrType.status || '').toLowerCase() === 'draft' ? 'bg-gray-100 text-gray-700 border border-gray-300' :
+              <div className={`px-2 py-0.5 rounded-full text-xs font-semibold shadow-sm ${(emrType.status || '').toLowerCase() === 'draft' ? 'bg-gray-100 text-gray-700 border border-gray-300' :
                 (emrType.status || '').toLowerCase() === 'analyzed' ? 'bg-blue-100 text-blue-700 border border-blue-300' :
-                (emrType.status || '').toLowerCase() === 'generated' ? 'bg-purple-100 text-purple-700 border border-purple-300' :
-                (emrType.status || '').toLowerCase() === 'active' ? 'bg-green-100 text-green-700 border border-green-300' :
-                'bg-slate-100 text-slate-700 border border-slate-300'
-              }`}>
+                  (emrType.status || '').toLowerCase() === 'generated' ? 'bg-purple-100 text-purple-700 border border-purple-300' :
+                    (emrType.status || '').toLowerCase() === 'active' ? 'bg-green-100 text-green-700 border border-green-300' :
+                      'bg-slate-100 text-slate-700 border border-slate-300'
+                }`}>
                 {(emrType.status || 'draft').charAt(0).toUpperCase() + (emrType.status || 'draft').slice(1).toLowerCase()}
               </div>
             </div>
-            
+
             {/* Analyze Button - Middle */}
             <button
-              className={`px-4 py-1.5 rounded-lg transition-colors text-sm font-semibold flex items-center gap-2 ${
-                analyzeLoading 
-                  ? "bg-blue-100 text-blue-700 border border-blue-300" 
-                  : "bg-blue-600 text-white hover:bg-blue-700"
-              }`}
+              className={`px-4 py-1.5 rounded-lg transition-colors text-sm font-semibold flex items-center gap-2 ${analyzeLoading
+                ? "bg-blue-100 text-blue-700 border border-blue-300"
+                : "bg-blue-600 text-white hover:bg-blue-700"
+                }`}
               onClick={handleAnalyze}
               disabled={analyzeLoading}
             >
@@ -1762,14 +1757,13 @@ ${recommendedChangesInstructions.trim()}`;
                 "Analyze"
               )}
             </button>
-            
+
             {/* Generate Response Button - Right */}
             <button
-              className={`px-4 py-1.5 rounded-lg transition-colors text-sm font-semibold flex items-center gap-2 ${
-                loadingReport 
-                  ? "bg-blue-100 text-blue-700 border border-blue-300" 
-                  : "bg-blue-600 text-white hover:bg-blue-700"
-              }`}
+              className={`px-4 py-1.5 rounded-lg transition-colors text-sm font-semibold flex items-center gap-2 ${loadingReport
+                ? "bg-blue-100 text-blue-700 border border-blue-300"
+                : "bg-blue-600 text-white hover:bg-blue-700"
+                }`}
               onClick={handleGenerateResponse}
               disabled={loadingReport}
             >
@@ -1785,14 +1779,13 @@ ${recommendedChangesInstructions.trim()}`;
                 "Generate Response"
               )}
             </button>
-            
+
             {/* Finalized Button - New */}
             <button
-              className={`px-4 py-1.5 rounded-lg transition-colors text-sm font-semibold flex items-center gap-2 ${
-                finalizeLoading 
-                  ? "bg-blue-100 text-blue-700 border border-blue-300" 
-                  : "bg-blue-600 text-white hover:bg-blue-700"
-              }`}
+              className={`px-4 py-1.5 rounded-lg transition-colors text-sm font-semibold flex items-center gap-2 ${finalizeLoading
+                ? "bg-blue-100 text-blue-700 border border-blue-300"
+                : "bg-blue-600 text-white hover:bg-blue-700"
+                }`}
               onClick={handleFinalize}
               disabled={finalizeLoading}
             >
@@ -1809,10 +1802,10 @@ ${recommendedChangesInstructions.trim()}`;
               )}
             </button>
           </div>
-          
+
           <h2 className="text-2xl font-bold text-slate-800 mb-4">EMR Type Details</h2>
         </div>
-        
+
         {/* Details row: Name, Session Type, Documentation Methods, User */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-2">
           <div>
@@ -1826,10 +1819,10 @@ ${recommendedChangesInstructions.trim()}`;
           <div>
             <div className="text-xs text-slate-500 font-semibold mb-1">Documentation Methods</div>
             <div className="text-base text-slate-800 whitespace-pre-line">
-              {emrType.documentation_method_id 
-                ? (documentationMethods.length > 0 
-                    ? documentationMethods.find(method => method.id === emrType.documentation_method_id)?.name || emrType.documentation_method_id
-                    : emrType.documentation_method_id)
+              {emrType.documentation_method_id
+                ? (documentationMethods.length > 0
+                  ? documentationMethods.find(method => method.id === emrType.documentation_method_id)?.name || emrType.documentation_method_id
+                  : emrType.documentation_method_id)
                 : <span className="text-slate-400">—</span>}
             </div>
           </div>
@@ -1894,7 +1887,7 @@ ${recommendedChangesInstructions.trim()}`;
             </div>
           </div>
         </div>
-        
+
         {/* Main content: Tabbed Interface */}
         <div className="flex flex-col h-full max-w-4xl">
           {/* Tab Navigation */}
@@ -1902,33 +1895,31 @@ ${recommendedChangesInstructions.trim()}`;
             <div className="flex">
               <button
                 onClick={() => setActiveTab("analysis")}
-                className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
-                  activeTab === "analysis"
-                    ? "border-blue-500 text-blue-600"
-                    : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
-                }`}
+                className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === "analysis"
+                  ? "border-blue-500 text-blue-600"
+                  : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
+                  }`}
               >
                 Analysis Results
               </button>
               <button
                 onClick={() => setActiveTab("manual")}
-                className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
-                  activeTab === "manual"
-                    ? "border-blue-500 text-blue-600"
-                    : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
-                }`}
+                className={`px-6 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === "manual"
+                  ? "border-blue-500 text-blue-600"
+                  : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
+                  }`}
               >
                 Manual Fields
               </button>
             </div>
-            
+
             {/* Instructions Button - positioned on the right side of the tabs */}
             <button
               onClick={async () => {
                 console.log('=== BUTTON CLICKED ===');
                 console.log('Current emrType:', emrType);
                 console.log('Current emrType.session_instructions:', emrType.session_instructions);
-                
+
                 // Refresh EMR type data to get latest session instructions from database
                 console.log('=== MAKING API CALL ===');
                 console.log('API URL:', `${environment.apiUrl}/emr-types/${id}`);
@@ -1938,38 +1929,38 @@ ${recommendedChangesInstructions.trim()}`;
                       Authorization: `Bearer ${getToken()}`,
                     },
                   });
-                  
+
                   if (response.ok) {
                     const updatedEmrType = await response.json();
                     console.log('Fresh data from API:', updatedEmrType);
                     console.log('Fresh session_instructions:', updatedEmrType.session_instructions);
-                    
+
                     setEmrType(updatedEmrType);
-                    
+
                     // NEW PARSING APPROACH: Organize content based on section headers
                     console.log('=== NEW PARSING APPROACH ===');
-                    
+
                     // Parse methods_instructions field for top content and Section 1
                     if (updatedEmrType.methods_instructions) {
                       const section1Pattern = 'Section 1: Field "Methods"';
                       const lastSection1Index = updatedEmrType.methods_instructions.lastIndexOf(section1Pattern);
-                      
+
                       console.log('Last Section 1 index:', lastSection1Index);
-                      
+
                       if (lastSection1Index !== -1) {
                         // Top content: everything until the last "Section 1: Field 'Methods'" (NOT including it)
                         const topContent = updatedEmrType.methods_instructions.substring(0, lastSection1Index).trim();
-                        
+
                         // Section 1 header: the last "Section 1: Field 'Methods'" occurrence
                         const section1HeaderText = section1Pattern;
-                        
+
                         // Section 1 content: everything after the last "Section 1: Field 'Methods'"
                         const methodsContent = updatedEmrType.methods_instructions.substring(lastSection1Index + section1Pattern.length).trim();
-                        
+
                         console.log('Top content length:', topContent.length);
                         console.log('Section 1 header:', section1HeaderText);
                         console.log('Methods content length:', methodsContent.length);
-                        
+
                         setTopHeaderText(topContent);
                         setSection1Header(section1HeaderText);
                         setMethodsInstructions(methodsContent);
@@ -1979,19 +1970,19 @@ ${recommendedChangesInstructions.trim()}`;
                         setMethodsInstructions("");
                       }
                     }
-                    
+
                     // Parse progress_towards_goal_instructions field for Section 2
                     if (updatedEmrType.progress_towards_goal_instructions) {
                       const section2Pattern = 'Section 2: Field "Progress_towards_goal"';
                       const section2Index = updatedEmrType.progress_towards_goal_instructions.indexOf(section2Pattern);
-                      
+
                       if (section2Index !== -1) {
                         // Section 2 header: "Section 2: Field 'Progress_towards_goal'"
                         const section2HeaderText = section2Pattern;
-                        
+
                         // Section 2 content: everything after the header
                         const progressContent = updatedEmrType.progress_towards_goal_instructions.substring(section2Index + section2Pattern.length).trim();
-                        
+
                         setSection2Header(section2HeaderText);
                         setProgressTowardsGoalInstructions(progressContent);
                       } else {
@@ -1999,19 +1990,19 @@ ${recommendedChangesInstructions.trim()}`;
                         setProgressTowardsGoalInstructions(updatedEmrType.progress_towards_goal_instructions);
                       }
                     }
-                    
+
                     // Parse recommended_changes_instructions field for Section 3
                     if (updatedEmrType.recommended_changes_instructions) {
                       const section3Pattern = 'Section 3: Field "Recommended_changes"';
                       const section3Index = updatedEmrType.recommended_changes_instructions.indexOf(section3Pattern);
-                      
+
                       if (section3Index !== -1) {
                         // Section 3 header: "Section 3: Field 'Recommended_changes'"
                         const section3HeaderText = section3Pattern;
-                        
+
                         // Section 3 content: everything after the header
                         const recommendedContent = updatedEmrType.recommended_changes_instructions.substring(section3Index + section3Pattern.length).trim();
-                        
+
                         setSection3Header(section3HeaderText);
                         setRecommendedChangesInstructions(recommendedContent);
                       } else {
@@ -2024,22 +2015,22 @@ ${recommendedChangesInstructions.trim()}`;
                   } else {
                     console.log('API refresh failed, using current data');
                     // Parse current data using the same approach
-                    
+
                     // Parse methods_instructions field for top content and Section 1
                     if (emrType.methods_instructions) {
                       const section1Pattern = 'Section 1: Field "Methods"';
                       const lastSection1Index = emrType.methods_instructions.lastIndexOf(section1Pattern);
-                      
+
                       if (lastSection1Index !== -1) {
                         // Top content: everything until the last "Section 1: Field 'Methods'" (NOT including it)
                         const topContent = emrType.methods_instructions.substring(0, lastSection1Index).trim();
-                        
+
                         // Section 1 header: the last "Section 1: Field 'Methods'" occurrence
                         const section1HeaderText = section1Pattern;
-                        
+
                         // Section 1 content: everything after the last "Section 1: Field 'Methods'"
                         const methodsContent = emrType.methods_instructions.substring(lastSection1Index + section1Pattern.length).trim();
-                        
+
                         setTopHeaderText(topContent);
                         setSection1Header(section1HeaderText);
                         setMethodsInstructions(methodsContent);
@@ -2049,19 +2040,19 @@ ${recommendedChangesInstructions.trim()}`;
                         setMethodsInstructions("");
                       }
                     }
-                    
+
                     // Parse progress_towards_goal_instructions field for Section 2
                     if (emrType.progress_towards_goal_instructions) {
                       const section2Pattern = 'Section 2: Field "Progress_towards_goal"';
                       const section2Index = emrType.progress_towards_goal_instructions.indexOf(section2Pattern);
-                      
+
                       if (section2Index !== -1) {
                         // Section 2 header: "Section 2: Field 'Progress_towards_goal'"
                         const section2HeaderText = section2Pattern;
-                        
+
                         // Section 2 content: everything after the header
                         const progressContent = emrType.progress_towards_goal_instructions.substring(section2Index + section2Pattern.length).trim();
-                        
+
                         setSection2Header(section2HeaderText);
                         setProgressTowardsGoalInstructions(progressContent);
                       } else {
@@ -2069,19 +2060,19 @@ ${recommendedChangesInstructions.trim()}`;
                         setProgressTowardsGoalInstructions(emrType.progress_towards_goal_instructions);
                       }
                     }
-                    
+
                     // Parse recommended_changes_instructions field for Section 3
                     if (emrType.recommended_changes_instructions) {
                       const section3Pattern = 'Section 3: Field "Recommended_changes"';
                       const section3Index = emrType.recommended_changes_instructions.indexOf(section3Pattern);
-                      
+
                       if (section3Index !== -1) {
                         // Section 3 header: "Section 3: Field 'Recommended_changes'"
                         const section3HeaderText = section3Pattern;
-                        
+
                         // Section 3 content: everything after the header
                         const recommendedContent = emrType.recommended_changes_instructions.substring(section3Index + section3Pattern.length).trim();
-                        
+
                         setSection3Header(section3HeaderText);
                         setRecommendedChangesInstructions(recommendedContent);
                       } else {
@@ -2093,22 +2084,22 @@ ${recommendedChangesInstructions.trim()}`;
                 } catch (err) {
                   console.log('API refresh error:', err);
                   // Parse current data using the same approach
-                  
+
                   // Parse methods_instructions field for top content and Section 1
                   if (emrType.methods_instructions) {
                     const section1Pattern = 'Section 1: Field "Methods"';
                     const lastSection1Index = emrType.methods_instructions.lastIndexOf(section1Pattern);
-                    
+
                     if (lastSection1Index !== -1) {
                       // Top content: everything until the last "Section 1: Field 'Methods'" (NOT including it)
                       const topContent = emrType.methods_instructions.substring(0, lastSection1Index).trim();
-                      
+
                       // Section 1 header: the last "Section 1: Field 'Methods'" occurrence
                       const section1HeaderText = section1Pattern;
-                      
+
                       // Section 1 content: everything after the last "Section 1: Field 'Methods'"
                       const methodsContent = emrType.methods_instructions.substring(lastSection1Index + section1Pattern.length).trim();
-                      
+
                       setTopHeaderText(topContent);
                       setSection1Header(section1HeaderText);
                       setMethodsInstructions(methodsContent);
@@ -2118,19 +2109,19 @@ ${recommendedChangesInstructions.trim()}`;
                       setMethodsInstructions("");
                     }
                   }
-                  
+
                   // Parse progress_towards_goal_instructions field for Section 2
                   if (emrType.progress_towards_goal_instructions) {
                     const section2Pattern = 'Section 2: Field "Progress_towards_goal"';
                     const section2Index = emrType.progress_towards_goal_instructions.indexOf(section2Pattern);
-                    
+
                     if (section2Index !== -1) {
                       // Section 2 header: "Section 2: Field 'Progress_towards_goal'"
                       const section2HeaderText = section2Pattern;
-                      
+
                       // Section 2 content: everything after the header
                       const progressContent = emrType.progress_towards_goal_instructions.substring(section2Index + section2Pattern.length).trim();
-                      
+
                       setSection2Header(section2HeaderText);
                       setProgressTowardsGoalInstructions(progressContent);
                     } else {
@@ -2138,19 +2129,19 @@ ${recommendedChangesInstructions.trim()}`;
                       setProgressTowardsGoalInstructions(emrType.progress_towards_goal_instructions);
                     }
                   }
-                  
+
                   // Parse recommended_changes_instructions field for Section 3
                   if (emrType.recommended_changes_instructions) {
                     const section3Pattern = 'Section 3: Field "Recommended_changes"';
                     const section3Index = emrType.recommended_changes_instructions.indexOf(section3Pattern);
-                    
+
                     if (section3Index !== -1) {
                       // Section 3 header: "Section 3: Field 'Recommended_changes'"
                       const section3HeaderText = section3Pattern;
-                      
+
                       // Section 3 content: everything after the header
                       const recommendedContent = emrType.recommended_changes_instructions.substring(section3Index + section3Pattern.length).trim();
-                      
+
                       setSection3Header(section3HeaderText);
                       setRecommendedChangesInstructions(recommendedContent);
                     } else {
@@ -2159,7 +2150,7 @@ ${recommendedChangesInstructions.trim()}`;
                     }
                   }
                 }
-                
+
                 setSessionInstructionsError("");
                 setShowSessionInstructionsModal(true);
               }}
@@ -2183,13 +2174,13 @@ ${recommendedChangesInstructions.trim()}`;
               {loadingResults && (
                 <div className="text-slate-500 text-sm mb-4">Loading results...</div>
               )}
-              
+
               {/* Progress Bar Section */}
               {analyzeProgress && !analyzeError && userStartedAnalysis && (
                 <div className="mb-6 mt-8">
                   {/* Progress Bar */}
                   <div className="w-full bg-blue-200 rounded-full h-12 mb-3 border-2 border-blue-300 shadow-inner p-2 flex items-center">
-                    <div 
+                    <div
                       className="h-8 rounded-full transition-all duration-300 ease-out relative"
                       style={{
                         width: `${analyzeProgress.progress}%`,
@@ -2197,20 +2188,20 @@ ${recommendedChangesInstructions.trim()}`;
                       }}
                     >
                       {/* Much bigger dark blue indicator on the right edge */}
-                      <div 
+                      <div
                         className="absolute right-0 top-1/2 transform -translate-y-1/2 w-8 h-8 bg-blue-700 rounded-full shadow-sm"
                         style={{ right: analyzeProgress.progress === 100 ? '0px' : '-10px' }}
                       ></div>
                     </div>
                   </div>
-                  
+
                   {/* Progress Message */}
                   <div className="text-sm text-slate-600 text-center">
                     {analyzeProgress.message}
                   </div>
                 </div>
               )}
-              
+
               {/* Analysis Results Section - Only show when chunks are not available */}
               {analysisResults && Array.isArray(analysisResults) && !chunkResponse && (
                 <div className="mb-4">
@@ -2225,9 +2216,8 @@ ${recommendedChangesInstructions.trim()}`;
                           <button
                             onClick={() => handleBulkStatusUpdate('confirmed')}
                             disabled={bulkUpdateLoading}
-                            className={`px-3 py-1 text-xs bg-purple-100 text-purple-800 border border-purple-300 rounded-lg transition-colors font-medium ${
-                              bulkUpdateLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-purple-200'
-                            }`}
+                            className={`px-3 py-1 text-xs bg-purple-100 text-purple-800 border border-purple-300 rounded-lg transition-colors font-medium ${bulkUpdateLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-purple-200'
+                              }`}
                           >
                             {bulkUpdateLoading && bulkUpdateStatus === 'confirmed' ? (
                               <span className="flex items-center gap-1">
@@ -2244,9 +2234,8 @@ ${recommendedChangesInstructions.trim()}`;
                           <button
                             onClick={() => handleBulkStatusUpdate('ignore')}
                             disabled={bulkUpdateLoading}
-                            className={`px-3 py-1 text-xs bg-gray-100 text-gray-800 border border-gray-300 rounded-lg transition-colors font-medium ${
-                              bulkUpdateLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-200'
-                            }`}
+                            className={`px-3 py-1 text-xs bg-gray-100 text-gray-800 border border-gray-300 rounded-lg transition-colors font-medium ${bulkUpdateLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-200'
+                              }`}
                           >
                             {bulkUpdateLoading && bulkUpdateStatus === 'ignore' ? (
                               <span className="flex items-center gap-1">
@@ -2284,78 +2273,71 @@ ${recommendedChangesInstructions.trim()}`;
                           <XMarkIcon className="w-4 h-4" />
                         </button>
                       )}
-                      <div className="relative" style={{position: 'relative', zIndex: showInstructionModal ? 0 : 40}}>
+                      <div className="relative" style={{ position: 'relative', zIndex: showInstructionModal ? 0 : 40 }}>
                         <button
                           onClick={() => setStatusDropdownOpen(!statusDropdownOpen)}
-                          className={`status-filter-button pl-2 pr-2 py-1.5 text-xs border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer w-20 flex items-center justify-between ${
-                            statusFilter === 'found' ? 'bg-green-50 border-green-300 hover:bg-green-100' :
+                          className={`status-filter-button pl-2 pr-2 py-1.5 text-xs border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer w-20 flex items-center justify-between ${statusFilter === 'found' ? 'bg-green-50 border-green-300 hover:bg-green-100' :
                             statusFilter === 'not found' ? 'bg-red-50 border-red-300 hover:bg-red-100' :
-                            statusFilter === 'ignore' ? 'bg-gray-50 border-gray-300 hover:bg-gray-100' :
-                            statusFilter === 'confirmed' ? 'bg-purple-50 border-purple-300 hover:bg-purple-100' :
-                            'bg-slate-50 border-slate-300 hover:bg-slate-100'
-                          }`}
-                          style={{display: showSessionInstructionsModal ? 'none' : 'flex'}}
+                              statusFilter === 'ignore' ? 'bg-gray-50 border-gray-300 hover:bg-gray-100' :
+                                statusFilter === 'confirmed' ? 'bg-purple-50 border-purple-300 hover:bg-purple-100' :
+                                  'bg-slate-50 border-slate-300 hover:bg-slate-100'
+                            }`}
+                          style={{ display: showSessionInstructionsModal ? 'none' : 'flex' }}
                         >
-                          <span className={`truncate flex-1 mr-1 text-left ${
-                            statusFilter === 'found' ? 'text-green-800' :
+                          <span className={`truncate flex-1 mr-1 text-left ${statusFilter === 'found' ? 'text-green-800' :
                             statusFilter === 'not found' ? 'text-red-800' :
-                            statusFilter === 'ignore' ? 'text-gray-800' :
-                            statusFilter === 'confirmed' ? 'text-purple-800' :
-                            'text-slate-700'
-                          }`}>
+                              statusFilter === 'ignore' ? 'text-gray-800' :
+                                statusFilter === 'confirmed' ? 'text-purple-800' :
+                                  'text-slate-700'
+                            }`}>
                             {statusFilter === 'found' ? 'Found' :
-                             statusFilter === 'not found' ? 'Not Found' :
-                             statusFilter === 'ignore' ? 'Ignore' :
-                             statusFilter === 'confirmed' ? 'Confirmed' :
-                             'All'}
+                              statusFilter === 'not found' ? 'Not Found' :
+                                statusFilter === 'ignore' ? 'Ignore' :
+                                  statusFilter === 'confirmed' ? 'Confirmed' :
+                                    'All'}
                           </span>
                           <svg className="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                           </svg>
                         </button>
                         {statusDropdownOpen && !showSessionInstructionsModal && !showInstructionModal && (
-                          <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-40 min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{maxWidth: '200px', position: 'absolute', top: '100%', left: 0, marginTop: '4px'}}>
+                          <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-40 min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{ maxWidth: '200px', position: 'absolute', top: '100%', left: 0, marginTop: '4px' }}>
                             <div className="py-1">
                               <button
                                 onClick={() => { setStatusFilter(""); setStatusDropdownOpen(false); }}
-                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                  !statusFilter ? 'bg-blue-50' : ''
-                                }`}
+                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${!statusFilter ? 'bg-blue-50' : ''
+                                  }`}
                               >
                                 All
                               </button>
                               <button
                                 onClick={() => { setStatusFilter("found"); setStatusDropdownOpen(false); }}
-                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                  statusFilter === 'found' ? 'bg-green-50' : ''
-                                }`}
+                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${statusFilter === 'found' ? 'bg-green-50' : ''
+                                  }`}
                               >
                                 <span className="w-2 h-2 bg-green-500 rounded-full"></span>
                                 Found
                               </button>
                               <button
                                 onClick={() => { setStatusFilter("not found"); setStatusDropdownOpen(false); }}
-                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                  statusFilter === 'not found' ? 'bg-red-50' : ''
-                                }`}
+                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${statusFilter === 'not found' ? 'bg-red-50' : ''
+                                  }`}
                               >
                                 <span className="w-2 h-2 bg-red-500 rounded-full flex-shrink-0"></span>
                                 <span className="whitespace-nowrap">Not Found</span>
                               </button>
                               <button
                                 onClick={() => { setStatusFilter("ignore"); setStatusDropdownOpen(false); }}
-                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                  statusFilter === 'ignore' ? 'bg-gray-50' : ''
-                                }`}
+                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${statusFilter === 'ignore' ? 'bg-gray-50' : ''
+                                  }`}
                               >
                                 <span className="w-2 h-2 bg-gray-500 rounded-full"></span>
                                 Ignore
                               </button>
                               <button
                                 onClick={() => { setStatusFilter("confirmed"); setStatusDropdownOpen(false); }}
-                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                  statusFilter === 'confirmed' ? 'bg-purple-50' : ''
-                                }`}
+                                className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${statusFilter === 'confirmed' ? 'bg-purple-50' : ''
+                                  }`}
                               >
                                 <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
                                 Confirmed
@@ -2366,7 +2348,7 @@ ${recommendedChangesInstructions.trim()}`;
                       </div>
                     </div>
                   </div>
-                  
+
                   {/* Success Messages */}
                   {showSuccessMessage && (
                     <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
@@ -2376,7 +2358,7 @@ ${recommendedChangesInstructions.trim()}`;
                       <span className="text-sm font-medium text-green-700">Status updated successfully!</span>
                     </div>
                   )}
-                  
+
                   {showSessionInstructionsSuccess && (
                     <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
                       <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2385,11 +2367,11 @@ ${recommendedChangesInstructions.trim()}`;
                       <span className="text-sm font-medium text-green-700">{sessionInstructionsSuccess}</span>
                     </div>
                   )}
-                  
-                  <div className="bg-white border border-slate-200 rounded-lg h-[900px] flex flex-col relative" style={{height: '700px', maxHeight: '900px', overflow: 'hidden', position: 'relative'}}>
-                    <div className="overflow-y-auto" style={{height: 'calc(900px - 60px)', maxHeight: 'calc(900px - 60px)', overflowX: 'hidden', overflowY: 'auto', paddingRight: '8px'}}>
-                          <style>
-                            {`
+
+                  <div className="bg-white border border-slate-200 rounded-lg h-[900px] flex flex-col relative" style={{ height: '700px', maxHeight: '900px', overflow: 'hidden', position: 'relative' }}>
+                    <div className="overflow-y-auto" style={{ height: 'calc(900px - 60px)', maxHeight: 'calc(900px - 60px)', overflowX: 'hidden', overflowY: 'auto', paddingRight: '8px' }}>
+                      <style>
+                        {`
                               .px-4 {
                                 padding-right: 0.75rem !important;
                               }
@@ -2423,9 +2405,9 @@ ${recommendedChangesInstructions.trim()}`;
                                 flex: none !important;
                               }
                             `}
-                          </style>
+                      </style>
                       <table className="w-full divide-y divide-slate-200 relative mr-4 analysis-table">
-                        <thead className="bg-slate-100 sticky top-0 z-50" style={{position: 'sticky', top: 0, zIndex: 50, backgroundColor: '#f1f5f9'}}>
+                        <thead className="bg-slate-100 sticky top-0 z-50" style={{ position: 'sticky', top: 0, zIndex: 50, backgroundColor: '#f1f5f9' }}>
                           <tr>
                             <th className="px-4 py-3 text-center text-xs font-medium text-slate-700 uppercase tracking-wider w-12 bg-slate-100">
                               <input
@@ -2436,9 +2418,9 @@ ${recommendedChangesInstructions.trim()}`;
                               />
                             </th>
                             <th className="px-4 py-3 text-center text-xs font-medium text-slate-700 uppercase tracking-wider bg-slate-100" style={{ width: '40px' }}>
-                              
+
                             </th>
-                            <th 
+                            <th
                               className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider w-1/5 cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
                               onClick={() => handleSort('key')}
                             >
@@ -2447,7 +2429,7 @@ ${recommendedChangesInstructions.trim()}`;
                                 {getSortIndicator('key')}
                               </div>
                             </th>
-                            <th 
+                            <th
                               className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider w-2/5 cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
                               onClick={() => handleSort('value')}
                             >
@@ -2456,7 +2438,7 @@ ${recommendedChangesInstructions.trim()}`;
                                 {getSortIndicator('value')}
                               </div>
                             </th>
-                            <th 
+                            <th
                               className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider w-1/5 cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
                               onClick={() => handleSort('label')}
                             >
@@ -2468,9 +2450,9 @@ ${recommendedChangesInstructions.trim()}`;
                             <th className="px-4 py-3 text-center text-xs font-medium text-slate-700 uppercase tracking-wider bg-slate-100" style={{ width: '40px' }}>
                               Instructions
                             </th>
-                            <th 
+                            <th
                               className="px-4 py-3 text-left text-xs font-medium text-slate-700 uppercase tracking-wider cursor-pointer hover:bg-slate-200 transition-colors bg-slate-100"
-                              style={{minWidth: '110px', width: '110px'}}
+                              style={{ minWidth: '110px', width: '110px' }}
                               onClick={() => handleSort('status')}
                             >
                               <div className="flex items-center gap-2">
@@ -2503,15 +2485,15 @@ ${recommendedChangesInstructions.trim()}`;
                                 </button>
                               </td>
                               <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-slate-900 align-middle">
-                                {typeof item.key === 'string' ? item.key.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ') : 
-                                 typeof item.key === 'object' ? JSON.stringify(item.key) : 
-                                 String(item.key || '')}
+                                {typeof item.key === 'string' ? item.key.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ') :
+                                  typeof item.key === 'object' ? JSON.stringify(item.key) :
+                                    String(item.key || '')}
                               </td>
                               <td className="px-4 py-3 text-sm text-slate-700 align-middle">
                                 <div className="break-words leading-tight">
-                                  {typeof item.value === 'string' ? item.value : 
-                                   typeof item.value === 'object' ? JSON.stringify(item.value) : 
-                                   String(item.value || '')}
+                                  {typeof item.value === 'string' ? item.value :
+                                    typeof item.value === 'object' ? JSON.stringify(item.value) :
+                                      String(item.value || '')}
                                 </div>
                               </td>
                               <td className="px-4 py-3 text-sm text-slate-700 align-middle">
@@ -2522,11 +2504,10 @@ ${recommendedChangesInstructions.trim()}`;
                               <td className="px-4 py-3 text-sm text-slate-700 align-middle">
                                 <div className="flex justify-center">
                                   <button
-                                    className={`p-2 rounded-lg transition-colors ${
-                                      item.instructions 
-                                        ? 'text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100' 
-                                        : 'text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100'
-                                    }`}
+                                    className={`p-2 rounded-lg transition-colors ${item.instructions
+                                      ? 'text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100'
+                                      : 'text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100'
+                                      }`}
                                     onClick={() => openInstructionModal(index, item.key, item.instructions, item.value)}
                                     title={item.instructions ? "Edit instructions" : "Add instructions"}
                                   >
@@ -2536,76 +2517,376 @@ ${recommendedChangesInstructions.trim()}`;
                                   </button>
                                 </div>
                               </td>
-                              <td className="px-4 py-3 text-sm relative" style={{position: 'relative', minWidth: '110px', width: '110px'}}>
-                                <div className="relative z-40" style={{position: 'relative', zIndex: 40}}>
+                              <td className="px-4 py-3 text-sm relative" style={{ position: 'relative', minWidth: '110px', width: '110px' }}>
+                                <div className="relative z-40" style={{ position: 'relative', zIndex: 40 }}>
                                   <button
                                     onClick={() => handleStatusClick(index)}
-                                    className={`status-button inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer hover:opacity-80 transition-opacity ${
-                                      (item.status || '').toLowerCase() === 'found' ? 'bg-green-100 text-green-800 border border-green-300' :
+                                    className={`status-button inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer hover:opacity-80 transition-opacity ${(item.status || '').toLowerCase() === 'found' ? 'bg-green-100 text-green-800 border border-green-300' :
                                       (item.status || '').toLowerCase() === 'not found' ? 'bg-red-100 text-red-800 border border-red-300' :
-                                      (item.status || '').toLowerCase() === 'ignore' ? 'bg-gray-100 text-gray-800 border border-gray-300' :
-                                      (item.status || '').toLowerCase() === 'confirmed' ? 'bg-purple-100 text-purple-800 border border-purple-300' :
-                                      'bg-gray-100 text-gray-800 border border-gray-300'
-                                    }`}
-                                    title={(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not Found' : 
-                                   (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Confirmed' :
-                                   (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
+                                        (item.status || '').toLowerCase() === 'ignore' ? 'bg-gray-100 text-gray-800 border border-gray-300' :
+                                          (item.status || '').toLowerCase() === 'confirmed' ? 'bg-purple-100 text-purple-800 border border-purple-300' :
+                                            'bg-gray-100 text-gray-800 border border-gray-300'
+                                      }`}
+                                    title={(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not Found' :
+                                      (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Confirmed' :
+                                        (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
                                   >
                                     <span className="whitespace-nowrap min-w-0 flex-1">
-                                      {(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not Found' : 
-                                       (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Confirmed' :
-                                       (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
+                                      {(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'Not Found' :
+                                        (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'confirmed' ? 'Confirmed' :
+                                          (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).charAt(0).toUpperCase() + (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).slice(1).toLowerCase()}
                                     </span>
                                     <svg className="ml-1 w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                                     </svg>
                                   </button>
-                                  
+
                                   {/* Dropdown Menu */}
                                   {editingStatusIndex === index && (
-                                    <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-40 min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{position: 'absolute', top: '100%', left: 0, marginTop: '4px', backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)', maxHeight: '192px', overflowY: 'auto', maxWidth: '200px'}}>
-                                        <div className="py-1">
-                                          <button
-                                            onClick={() => selectStatus(index, 'found')}
-                                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                              (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'found' ? 'bg-green-50' : ''
+                                    <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-40 min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{ position: 'absolute', top: '100%', left: 0, marginTop: '4px', backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)', maxHeight: '192px', overflowY: 'auto', maxWidth: '200px' }}>
+                                      <div className="py-1">
+                                        <button
+                                          onClick={() => selectStatus(index, 'found')}
+                                          className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'found' ? 'bg-green-50' : ''
                                             }`}
-                                          >
-                                            <span className="w-2 h-2 bg-green-500 rounded-full"></span>
-                                            Found
-                                          </button>
-                                          <button
-                                            onClick={() => selectStatus(index, 'not found')}
-                                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                              (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'bg-red-50' : ''
+                                        >
+                                          <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                                          Found
+                                        </button>
+                                        <button
+                                          onClick={() => selectStatus(index, 'not found')}
+                                          className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'not found' ? 'bg-red-50' : ''
                                             }`}
-                                          >
-                                            <span className="w-2 h-2 bg-red-500 rounded-full"></span>
-                                            Not Found
-                                          </button>
-                                          <button
-                                            onClick={() => selectStatus(index, 'ignore')}
-                                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                              (item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'ignore' ? 'bg-gray-50' : ''
+                                        >
+                                          <span className="w-2 h-2 bg-red-500 rounded-full"></span>
+                                          Not Found
+                                        </button>
+                                        <button
+                                          onClick={() => selectStatus(index, 'ignore')}
+                                          className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${(item.status || (item.value && item.value !== 'Empty' ? 'found' : 'not found')).toLowerCase() === 'ignore' ? 'bg-gray-50' : ''
                                             }`}
-                                          >
-                                            <span className="w-2 h-2 bg-gray-500 rounded-full"></span>
-                                            Ignore
-                                          </button>
-                                          <button
-                                            onClick={() => selectStatus(index, 'confirmed')}
-                                            className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${
-                                              (item.status || '').toLowerCase() === 'confirmed' ? 'bg-purple-50' : ''
+                                        >
+                                          <span className="w-2 h-2 bg-gray-500 rounded-full"></span>
+                                          Ignore
+                                        </button>
+                                        <button
+                                          onClick={() => selectStatus(index, 'confirmed')}
+                                          className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center gap-2 ${(item.status || '').toLowerCase() === 'confirmed' ? 'bg-purple-50' : ''
                                             }`}
-                                          >
-                                            <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
-                                            Confirmed
-                                          </button>
-                                        </div>
+                                        >
+                                          <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
+                                          Confirmed
+                                        </button>
                                       </div>
-                                    )}
-                                  </div>
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Chunk Response Grid Section - Main Content Area */}
+              {chunkResponse && chunkResponse.all_chunks && (
+                <div className="mb-6">
+                  <div className="mb-0">
+                    <label className="block text-lg font-semibold text-slate-700 mb-0 -mb-1">
+                      Select Response ({chunkResponse.chunks_available} available):
+                    </label>
+                  </div>
+
+                  <div className="mb-0">
+                    <div className="flex items-center gap-3 -mb-1">
+                      <div className="flex-1">
+                        <div className="text-sm text-slate-600 mb-0 -mt-2">
+                          {(selectedChunks.size > 0 || selectedFields.size > 0) ? (
+                            <div className="space-y-1">
+                              {selectedChunks.size > 0 && (
+                                <div>
+                                  {selectedChunks.size} chunk{selectedChunks.size > 1 ? 's' : ''} selected: {Array.from(selectedChunks).map(chunkIndex => {
+                                    const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === chunkIndex);
+                                    return `Chunk ${chunk ? chunk.chunk_index + 1 : chunkIndex + 1}`;
+                                  }).join(', ')}
+                                </div>
+                              )}
+                              {selectedFields.size > 0 && selectedChunks.size === 0 && (
+                                <div>
+                                  {selectedFields.size} field{selectedFields.size > 1 ? 's' : ''} selected individually
+                                </div>
+                              )}
+                            </div>
+                          ) : "Select chunks or individual fields from the grid below..."}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col items-end gap-1">
+                        <button
+                          className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-base font-semibold disabled:opacity-60"
+                          onClick={handleConfirmChunk}
+                          disabled={(selectedChunks.size === 0 && selectedFields.size === 0) || confirmLoading}
+                        >
+                          {confirmLoading ? "Confirming..." : "Confirm Selection"}
+                        </button>
+
+                        {/* Grid Expander Button - positioned under Confirm button */}
+                        <button
+                          onClick={toggleGridExpansion}
+                          className="p-2 text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+                          title={isGridExpanded ? "Collapse grid" : "Expand grid to full screen"}
+                        >
+                          {isGridExpanded ? (
+                            <span className="material-symbols-outlined text-slate-600">hide</span>
+                          ) : (
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                            </svg>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {confirmError && (
+                    <div className="mb-4">
+                      <div className="text-red-600 text-sm mb-2 font-medium">{typeof confirmError === 'string' ? confirmError : JSON.stringify(confirmError)}</div>
+                    </div>
+                  )}
+
+                  {/* Grid Display */}
+                  {isGridExpanded && (
+                    <div className="fixed inset-0 bg-black bg-opacity-50 z-40" onClick={toggleGridExpansion}></div>
+                  )}
+                  <div className={`bg-white border border-slate-200 rounded-lg overflow-hidden transition-all duration-300 ${isGridExpanded
+                    ? 'fixed inset-0 z-50 m-4 bg-white shadow-2xl rounded-lg flex flex-col'
+                    : 'h-[820px] flex flex-col'
+                    }`} style={!isGridExpanded ? { height: '820px', maxHeight: '820px', overflow: 'hidden' } : {}}>
+                    {isGridExpanded && (
+                      <div className="flex items-center justify-between p-4 border-b border-slate-200 bg-slate-50 flex-shrink-0">
+                        <h3 className="text-lg font-semibold text-slate-700">Chunk Response Grid (Full Screen)</h3>
+                        <button
+                          onClick={toggleGridExpansion}
+                          className="p-2 text-slate-600 hover:text-slate-800 hover:bg-slate-200 rounded-lg transition-colors"
+                          title="Exit full screen"
+                        >
+                          <span className="material-symbols-outlined text-slate-600">hide</span>
+                        </button>
+                      </div>
+                    )}
+                    <div className={`${isGridExpanded ? 'flex-1 overflow-hidden' : 'flex-1 overflow-hidden'}`} style={!isGridExpanded ? { overflow: 'hidden', maxHeight: '820px' } : {}}>
+                      <div className={`${isGridExpanded ? 'h-full overflow-auto' : 'h-full overflow-auto'}`} style={!isGridExpanded ? { height: '820px', overflow: 'auto', maxHeight: '820px' } : { overflow: 'auto' }}>
+                        <table className={`${isGridExpanded ? 'h-full w-full' : 'w-full'}`} style={{ minWidth: isGridExpanded ? '1200px' : 'auto' }}>
+                          <thead className={`bg-gray-700 border-b border-slate-200 sticky top-0 z-10`}>
+                            <tr>
+                              <th className="px-4 py-3 text-left text-sm font-medium text-white min-w-32 sticky left-0 z-20 bg-gray-700">
+                                Labels
+                              </th>
+                              {chunkResponse.all_chunks.map((chunk) => {
+                                const isSelected = selectedChunks.has(chunk.chunk_index);
+                                return (
+                                  <th key={chunk.chunk_index} className={`px-4 py-3 text-left text-sm font-medium text-white min-w-32 ${isSelected ? 'bg-blue-600' : ''}`}>
+                                    <div className="flex items-center gap-2">
+                                      <input
+                                        type="checkbox"
+                                        checked={isSelected}
+                                        onChange={() => {
+                                          let newSelectedChunks = new Set();
+                                          let newSelectedFields = new Set();
+
+                                          if (isSelected) {
+                                            // Unselecting chunk - clear everything
+                                            // Keep other individual field selections that are not from this chunk
+                                            selectedFields.forEach(fieldKey => {
+                                              const [, chunkIndex] = fieldKey.split('|');
+                                              if (parseInt(chunkIndex) !== chunk.chunk_index) {
+                                                newSelectedFields.add(fieldKey);
+                                              }
+                                            });
+                                          } else {
+                                            // Selecting chunk - only allow one chunk at a time
+                                            // Clear all previous selections and select this chunk
+                                            newSelectedChunks.add(chunk.chunk_index);
+
+                                            // Automatically select all fields in this chunk
+                                            // Get all unique field names from the current chunk response (same logic as grid)
+                                            const allFields = new Set();
+                                            chunkResponse.all_chunks.forEach((chunkItem) => {
+                                              if (typeof chunkItem.response === 'string') {
+                                                chunkItem.response.split('\n').forEach(line => {
+                                                  const [key] = line.split(':');
+                                                  if (key && key.trim()) {
+                                                    const normalizedKey = key.trim().toLowerCase();
+                                                    allFields.add(normalizedKey);
+                                                  }
+                                                });
+                                              }
+                                            });
+
+                                            // Add all fields from this chunk to selection
+                                            Array.from(allFields).forEach(fieldName => {
+                                              const fieldKey = `${fieldName}|${chunk.chunk_index}`;
+                                              newSelectedFields.add(fieldKey);
+                                            });
+                                          }
+
+                                          setSelectedChunks(newSelectedChunks);
+                                          setSelectedFields(newSelectedFields);
+                                        }}
+                                        className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+                                      />
+                                      <span className="text-white whitespace-nowrap">Chunk {chunk.chunk_index + 1}</span>
+                                    </div>
+                                  </th>
+                                );
+                              })}
+                            </tr>
+                          </thead>
+                          <tbody className={`${isGridExpanded ? '' : ''}`}>
+                            {(() => {
+                              // ALWAYS START FRESH - Get field names ONLY from current chunkResponse
+                              const allFields = new Set();
+
+                              // Only process if we have fresh chunkResponse data
+                              if (chunkResponse && chunkResponse.all_chunks && chunkResponse.all_chunks.length > 0) {
+                                console.log('Processing FRESH chunks:', chunkResponse.all_chunks.length);
+
+                                // Clear any previous data and only use current chunks
+                                chunkResponse.all_chunks.forEach((chunk, chunkIndex) => {
+                                  if (typeof chunk.response === 'string') {
+                                    chunk.response.split('\n').forEach(line => {
+                                      const [key] = line.split(':');
+                                      if (key && key.trim()) {
+                                        const normalizedKey = key.trim().toLowerCase();
+                                        allFields.add(normalizedKey);
+                                      }
+                                    });
+                                  }
+                                });
+                              }
+
+                              const sortedFields = Array.from(allFields).sort();
+                              console.log('FRESH unique fields found:', sortedFields);
+                              return sortedFields;
+                            })().map((field, index) => (
+                              <tr key={field} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}>
+                                <td className={`px-4 py-3 text-sm font-medium text-slate-700 sticky left-0 z-20 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}`}>
+                                  {field.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
                                 </td>
+                                {chunkResponse.all_chunks.map((chunk) => {
+                                  // Parse chunk response into key-value pairs with normalized keys
+                                  const chunkData = {};
+                                  if (typeof chunk.response === 'string') {
+                                    chunk.response.split('\n').forEach(line => {
+                                      const [key, ...valueParts] = line.split(':');
+                                      if (key && valueParts.length > 0) {
+                                        const value = valueParts.join(':').trim();
+                                        const normalizedKey = key.trim().toLowerCase();
+                                        chunkData[normalizedKey] = value;
+                                      }
+                                    });
+                                  }
+
+                                  const isChunkSelected = selectedChunks.has(chunk.chunk_index);
+                                  const fieldKey = `${field}|${chunk.chunk_index}`;
+                                  const isFieldSelected = selectedFields.has(fieldKey);
+
+                                  // Check if any other field in this row is selected
+                                  const isRowFieldSelected = Array.from(selectedFields).some(selectedKey => {
+                                    const [selectedField] = selectedKey.split('|');
+                                    return selectedField === field && selectedKey !== fieldKey;
+                                  });
+
+                                  // Check if any chunk is selected (disables all individual fields)
+                                  // const anyChunkSelected = selectedChunks.size > 0; // No longer needed with new logic
+
+                                  const baseBgColor = index % 2 === 0 ? 'bg-white' : 'bg-gray-100';
+                                  const selectedBgColor = isChunkSelected ? 'bg-blue-100' : (isFieldSelected ? 'bg-blue-100' : '');
+                                  const fieldValue = chunkData[field] || 'Empty';
+
+                                  return (
+                                    <td key={`${chunk.chunk_index}-${field}`} className={`px-4 py-3 text-sm text-slate-700 ${baseBgColor} ${selectedBgColor} relative`}>
+                                      <div className="relative">
+                                        {fieldValue}
+                                        {/* Individual field checkbox - positioned absolutely to not affect layout */}
+                                        <input
+                                          type="checkbox"
+                                          checked={isFieldSelected}
+                                          disabled={isRowFieldSelected && !isFieldSelected}
+                                          onChange={() => {
+                                            if (isRowFieldSelected && !isFieldSelected) {
+                                              // Cannot select if another field in same row is already selected
+                                              return;
+                                            }
+
+                                            let newSelectedFields = new Set(selectedFields);
+                                            let newSelectedChunks = new Set(selectedChunks);
+
+                                            if (isFieldSelected) {
+                                              // Unselecting field - simple removal
+                                              newSelectedFields.delete(fieldKey);
+
+                                              // If this chunk was selected as a whole, unselect it when any field is unselected
+                                              if (newSelectedChunks.has(chunk.chunk_index)) {
+                                                newSelectedChunks.delete(chunk.chunk_index);
+                                              }
+                                            } else {
+                                              // Selecting field - clear chunk selection and any fields from the same row
+                                              newSelectedChunks.clear();
+
+                                              // Remove any fields from the same row (but keep fields from other rows)
+                                              const fieldsToKeep = Array.from(newSelectedFields).filter(selectedKey => {
+                                                const [selectedField] = selectedKey.split('|');
+                                                return selectedField !== field; // Keep fields from different rows
+                                              });
+
+                                              newSelectedFields = new Set(fieldsToKeep);
+
+                                              // Add the new field selection
+                                              newSelectedFields.add(fieldKey);
+                                            }
+
+                                            // Auto-check chunk header if all fields in this chunk are now selected
+                                            const allFieldsInThisChunk = new Set();
+                                            chunkResponse.all_chunks.forEach((chunkItem) => {
+                                              if (typeof chunkItem.response === 'string') {
+                                                chunkItem.response.split('\n').forEach(line => {
+                                                  const [key] = line.split(':');
+                                                  if (key && key.trim()) {
+                                                    const normalizedKey = key.trim().toLowerCase();
+                                                    allFieldsInThisChunk.add(normalizedKey);
+                                                  }
+                                                });
+                                              }
+                                            });
+
+                                            const selectedFieldsInThisChunk = Array.from(newSelectedFields).filter(selectedKey => {
+                                              const [, chunkIndex] = selectedKey.split('|');
+                                              return parseInt(chunkIndex) === chunk.chunk_index;
+                                            });
+
+                                            // If all fields in this chunk are selected, auto-check the chunk
+                                            if (selectedFieldsInThisChunk.length === allFieldsInThisChunk.size) {
+                                              newSelectedChunks.add(chunk.chunk_index);
+                                            }
+
+                                            setSelectedFields(newSelectedFields);
+                                            setSelectedChunks(newSelectedChunks);
+                                          }}
+                                          className={`absolute top-0 right-0 w-3 h-3 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 ${(isRowFieldSelected && !isFieldSelected) ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                                            }`}
+                                          title={
+                                            (isRowFieldSelected && !isFieldSelected) ? 'Only one field per row can be selected' :
+                                              `Select field: ${field.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}`
+                                          }
+                                        />
+                                      </div>
+                                    </td>
+                                  );
+                                })}
                               </tr>
                             ))}
                           </tbody>
@@ -2613,327 +2894,8 @@ ${recommendedChangesInstructions.trim()}`;
                       </div>
                     </div>
                   </div>
-                )}
-                
-                {/* Chunk Response Grid Section - Main Content Area */}
-                {chunkResponse && chunkResponse.all_chunks && (
-                  <div className="mb-6">
-                    <div className="mb-0">
-                      <label className="block text-lg font-semibold text-slate-700 mb-0 -mb-1">
-                        Select Response ({chunkResponse.chunks_available} available):
-                      </label>
-                    </div>
-                    
-                    <div className="mb-0">
-                      <div className="flex items-center gap-3 -mb-1">
-                        <div className="flex-1">
-                          <div className="text-sm text-slate-600 mb-0 -mt-2">
-                            {(selectedChunks.size > 0 || selectedFields.size > 0) ? (
-                              <div className="space-y-1">
-                                {selectedChunks.size > 0 && (
-                                  <div>
-                                    {selectedChunks.size} chunk{selectedChunks.size > 1 ? 's' : ''} selected: {Array.from(selectedChunks).map(chunkIndex => {
-                                      const chunk = chunkResponse.all_chunks.find(c => c.chunk_index === chunkIndex);
-                                      return `Chunk ${chunk ? chunk.chunk_index + 1 : chunkIndex + 1}`;
-                                    }).join(', ')}
-                                  </div>
-                                )}
-                                {selectedFields.size > 0 && selectedChunks.size === 0 && (
-                                  <div>
-                                    {selectedFields.size} field{selectedFields.size > 1 ? 's' : ''} selected individually
-                                  </div>
-                                )}
-                              </div>
-                            ) : "Select chunks or individual fields from the grid below..."}
-                          </div>
-                        </div>
-                        
-                        <div className="flex flex-col items-end gap-1">
-                          <button
-                            className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-base font-semibold disabled:opacity-60"
-                            onClick={handleConfirmChunk}
-                            disabled={(selectedChunks.size === 0 && selectedFields.size === 0) || confirmLoading}
-                          >
-                            {confirmLoading ? "Confirming..." : "Confirm Selection"}
-                          </button>
-                          
-                          {/* Grid Expander Button - positioned under Confirm button */}
-                          <button
-                            onClick={toggleGridExpansion}
-                            className="p-2 text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
-                            title={isGridExpanded ? "Collapse grid" : "Expand grid to full screen"}
-                          >
-                            {isGridExpanded ? (
-                              <span className="material-symbols-outlined text-slate-600">hide</span>
-                            ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                    
-                    {confirmError && (
-                      <div className="mb-4">
-                        <div className="text-red-600 text-sm mb-2 font-medium">{typeof confirmError === 'string' ? confirmError : JSON.stringify(confirmError)}</div>
-                        {xpathGenerationErrors && Object.keys(xpathGenerationErrors).length > 0 && (
-                          <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-                            <div className="text-red-800 font-semibold mb-2">Failed Fields:</div>
-                            <ul className="space-y-2">
-                              {Object.entries(xpathGenerationErrors).map(([fieldName, reason]) => (
-                                <li key={fieldName} className="text-red-700 text-sm">
-                                  <span className="font-medium">"{fieldName}":</span> {reason}
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    
-                    {/* Grid Display */}
-                    {isGridExpanded && (
-                      <div className="fixed inset-0 bg-black bg-opacity-50 z-40" onClick={toggleGridExpansion}></div>
-                    )}
-                    <div className={`bg-white border border-slate-200 rounded-lg overflow-hidden transition-all duration-300 ${
-                      isGridExpanded 
-                        ? 'fixed inset-0 z-50 m-4 bg-white shadow-2xl rounded-lg flex flex-col' 
-                        : 'h-[820px] flex flex-col'
-                    }`} style={!isGridExpanded ? {height: '820px', maxHeight: '820px', overflow: 'hidden'} : {}}>
-                      {isGridExpanded && (
-                        <div className="flex items-center justify-between p-4 border-b border-slate-200 bg-slate-50 flex-shrink-0">
-                          <h3 className="text-lg font-semibold text-slate-700">Chunk Response Grid (Full Screen)</h3>
-                          <button
-                            onClick={toggleGridExpansion}
-                            className="p-2 text-slate-600 hover:text-slate-800 hover:bg-slate-200 rounded-lg transition-colors"
-                            title="Exit full screen"
-                          >
-                            <span className="material-symbols-outlined text-slate-600">hide</span>
-                          </button>
-                        </div>
-                      )}
-                      <div className={`${isGridExpanded ? 'flex-1 overflow-hidden' : 'flex-1 overflow-hidden'}`} style={!isGridExpanded ? {overflow: 'hidden', maxHeight: '820px'} : {}}>
-                        <div className={`${isGridExpanded ? 'h-full overflow-auto' : 'h-full overflow-auto'}`} style={!isGridExpanded ? {height: '820px', overflow: 'auto', maxHeight: '820px'} : {overflow: 'auto'}}>
-                          <table className={`${isGridExpanded ? 'h-full w-full' : 'w-full'}`} style={{minWidth: isGridExpanded ? '1200px' : 'auto'}}>
-                            <thead className={`bg-gray-700 border-b border-slate-200 sticky top-0 z-10`}>
-                              <tr>
-                                <th className="px-4 py-3 text-left text-sm font-medium text-white min-w-32 sticky left-0 z-20 bg-gray-700">
-                                  Labels
-                                </th>
-                                {chunkResponse.all_chunks.map((chunk) => {
-                                  const isSelected = selectedChunks.has(chunk.chunk_index);
-                                  return (
-                                    <th key={chunk.chunk_index} className={`px-4 py-3 text-left text-sm font-medium text-white min-w-32 ${isSelected ? 'bg-blue-600' : ''}`}>
-                                      <div className="flex items-center gap-2">
-                                        <input
-                                          type="checkbox"
-                                          checked={isSelected}
-                                          onChange={() => {
-                                            let newSelectedChunks = new Set();
-                                            let newSelectedFields = new Set();
-                                            
-                                            if (isSelected) {
-                                              // Unselecting chunk - clear everything
-                                              // Keep other individual field selections that are not from this chunk
-                                              selectedFields.forEach(fieldKey => {
-                                                const [, chunkIndex] = fieldKey.split('|');
-                                                if (parseInt(chunkIndex) !== chunk.chunk_index) {
-                                                  newSelectedFields.add(fieldKey);
-                                                }
-                                              });
-                                            } else {
-                                              // Selecting chunk - only allow one chunk at a time
-                                              // Clear all previous selections and select this chunk
-                                              newSelectedChunks.add(chunk.chunk_index);
-                                              
-                                              // Automatically select all fields in this chunk
-                                              // Get all unique field names from the current chunk response (same logic as grid)
-                                              const allFields = new Set();
-                                              chunkResponse.all_chunks.forEach((chunkItem) => {
-                                                if (typeof chunkItem.response === 'string') {
-                                                  chunkItem.response.split('\n').forEach(line => {
-                                                    const [key] = line.split(':');
-                                                    if (key && key.trim()) {
-                                                      const normalizedKey = key.trim().toLowerCase();
-                                                      allFields.add(normalizedKey);
-                                                    }
-                                                  });
-                                                }
-                                              });
-                                              
-                                              // Add all fields from this chunk to selection
-                                              Array.from(allFields).forEach(fieldName => {
-                                                const fieldKey = `${fieldName}|${chunk.chunk_index}`;
-                                                newSelectedFields.add(fieldKey);
-                                              });
-                                            }
-                                            
-                                            setSelectedChunks(newSelectedChunks);
-                                            setSelectedFields(newSelectedFields);
-                                          }}
-                                          className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
-                                        />
-                                        <span className="text-white whitespace-nowrap">Chunk {chunk.chunk_index + 1}</span>
-                                      </div>
-                                    </th>
-                                  );
-                                })}
-                              </tr>
-                            </thead>
-                            <tbody className={`${isGridExpanded ? '' : ''}`}>
-                              {(() => {
-                                // ALWAYS START FRESH - Get field names ONLY from current chunkResponse
-                                const allFields = new Set();
-                                
-                                // Only process if we have fresh chunkResponse data
-                                if (chunkResponse && chunkResponse.all_chunks && chunkResponse.all_chunks.length > 0) {
-                                  console.log('Processing FRESH chunks:', chunkResponse.all_chunks.length);
-                                  
-                                  // Clear any previous data and only use current chunks
-                                  chunkResponse.all_chunks.forEach((chunk, chunkIndex) => {
-                                    if (typeof chunk.response === 'string') {
-                                      chunk.response.split('\n').forEach(line => {
-                                        const [key] = line.split(':');
-                                        if (key && key.trim()) {
-                                          const normalizedKey = key.trim().toLowerCase();
-                                          allFields.add(normalizedKey);
-                                        }
-                                      });
-                                    }
-                                  });
-                                }
-                                
-                                const sortedFields = Array.from(allFields).sort();
-                                console.log('FRESH unique fields found:', sortedFields);
-                                return sortedFields;
-                              })().map((field, index) => (
-                                <tr key={field} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}>
-                                  <td className={`px-4 py-3 text-sm font-medium text-slate-700 sticky left-0 z-20 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-100'}`}>
-                                    {field.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
-                                  </td>
-                                  {chunkResponse.all_chunks.map((chunk) => {
-                                    // Parse chunk response into key-value pairs with normalized keys
-                                    const chunkData = {};
-                                    if (typeof chunk.response === 'string') {
-                                      chunk.response.split('\n').forEach(line => {
-                                        const [key, ...valueParts] = line.split(':');
-                                        if (key && valueParts.length > 0) {
-                                          const value = valueParts.join(':').trim();
-                                          const normalizedKey = key.trim().toLowerCase();
-                                          chunkData[normalizedKey] = value;
-                                        }
-                                      });
-                                    }
-                                    
-                                    const isChunkSelected = selectedChunks.has(chunk.chunk_index);
-                                    const fieldKey = `${field}|${chunk.chunk_index}`;
-                                    const isFieldSelected = selectedFields.has(fieldKey);
-                                    
-                                    // Check if any other field in this row is selected
-                                    const isRowFieldSelected = Array.from(selectedFields).some(selectedKey => {
-                                      const [selectedField] = selectedKey.split('|');
-                                      return selectedField === field && selectedKey !== fieldKey;
-                                    });
-                                    
-                                    // Check if any chunk is selected (disables all individual fields)
-                                    // const anyChunkSelected = selectedChunks.size > 0; // No longer needed with new logic
-                                    
-                                    const baseBgColor = index % 2 === 0 ? 'bg-white' : 'bg-gray-100';
-                                    const selectedBgColor = isChunkSelected ? 'bg-blue-100' : (isFieldSelected ? 'bg-blue-100' : '');
-                                    const fieldValue = chunkData[field] || 'Empty';
-                                    
-                                    return (
-                                      <td key={`${chunk.chunk_index}-${field}`} className={`px-4 py-3 text-sm text-slate-700 ${baseBgColor} ${selectedBgColor} relative`}>
-                                        <div className="relative">
-                                          {fieldValue}
-                                          {/* Individual field checkbox - positioned absolutely to not affect layout */}
-                                          <input
-                                              type="checkbox"
-                                              checked={isFieldSelected}
-                                              disabled={isRowFieldSelected && !isFieldSelected}
-                                                                                        onChange={() => {
-                                                if (isRowFieldSelected && !isFieldSelected) {
-                                                  // Cannot select if another field in same row is already selected
-                                                  return;
-                                                }
-                                                
-                                                let newSelectedFields = new Set(selectedFields);
-                                                let newSelectedChunks = new Set(selectedChunks);
-                                                
-                                                if (isFieldSelected) {
-                                                  // Unselecting field - simple removal
-                                                  newSelectedFields.delete(fieldKey);
-                                                  
-                                                  // If this chunk was selected as a whole, unselect it when any field is unselected
-                                                  if (newSelectedChunks.has(chunk.chunk_index)) {
-                                                    newSelectedChunks.delete(chunk.chunk_index);
-                                                  }
-                                                } else {
-                                                  // Selecting field - clear chunk selection and any fields from the same row
-                                                  newSelectedChunks.clear();
-                                                  
-                                                  // Remove any fields from the same row (but keep fields from other rows)
-                                                  const fieldsToKeep = Array.from(newSelectedFields).filter(selectedKey => {
-                                                    const [selectedField] = selectedKey.split('|');
-                                                    return selectedField !== field; // Keep fields from different rows
-                                                  });
-                                                  
-                                                  newSelectedFields = new Set(fieldsToKeep);
-                                                  
-                                                  // Add the new field selection
-                                                  newSelectedFields.add(fieldKey);
-                                                }
-                                                
-                                                // Auto-check chunk header if all fields in this chunk are now selected
-                                                const allFieldsInThisChunk = new Set();
-                                                chunkResponse.all_chunks.forEach((chunkItem) => {
-                                                  if (typeof chunkItem.response === 'string') {
-                                                    chunkItem.response.split('\n').forEach(line => {
-                                                      const [key] = line.split(':');
-                                                      if (key && key.trim()) {
-                                                        const normalizedKey = key.trim().toLowerCase();
-                                                        allFieldsInThisChunk.add(normalizedKey);
-                                                      }
-                                                    });
-                                                  }
-                                                });
-                                                
-                                                const selectedFieldsInThisChunk = Array.from(newSelectedFields).filter(selectedKey => {
-                                                  const [, chunkIndex] = selectedKey.split('|');
-                                                  return parseInt(chunkIndex) === chunk.chunk_index;
-                                                });
-                                                
-                                                // If all fields in this chunk are selected, auto-check the chunk
-                                                if (selectedFieldsInThisChunk.length === allFieldsInThisChunk.size) {
-                                                  newSelectedChunks.add(chunk.chunk_index);
-                                                }
-                                                
-                                                setSelectedFields(newSelectedFields);
-                                                setSelectedChunks(newSelectedChunks);
-                                              }}
-                                              className={`absolute top-0 right-0 w-3 h-3 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 ${
-                                                (isRowFieldSelected && !isFieldSelected) ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
-                                              }`}
-                                              title={
-                                                (isRowFieldSelected && !isFieldSelected) ? 'Only one field per row can be selected' :
-                                                `Select field: ${field.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}`
-                                              }
-                                            />
-                                        </div>
-                                      </td>
-                                    );
-                                  })}
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                </div>
+              )}
             </>
           )}
 
@@ -3032,14 +2994,14 @@ ${recommendedChangesInstructions.trim()}`;
                                   >
                                     <PencilIcon className="w-4 h-4" />
                                   </button>
-                                                              <button
-                              onClick={() => showDeleteConfirmation(field)}
-                              disabled={deletingManualField}
-                              className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
-                              title="Delete field"
-                            >
-                              <TrashIcon className="w-4 h-4" />
-                            </button>
+                                  <button
+                                    onClick={() => showDeleteConfirmation(field)}
+                                    disabled={deletingManualField}
+                                    className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                                    title="Delete field"
+                                  >
+                                    <TrashIcon className="w-4 h-4" />
+                                  </button>
                                 </div>
                               </td>
                             </tr>
@@ -3054,7 +3016,7 @@ ${recommendedChangesInstructions.trim()}`;
           )}
         </div>
       </div>
-      
+
       {/* Reports section OUTSIDE the main content box, on the far right, now in a box */}
       <div className="w-full md:w-96 flex flex-col ml-0 md:ml-12 mt-12 md:mt-0">
         <div className="mb-2">
@@ -3079,7 +3041,7 @@ ${recommendedChangesInstructions.trim()}`;
                   } else {
                     jsonData = report;
                   }
-                  
+
                   return (
                     <ReactJson
                       src={jsonData}
@@ -3114,7 +3076,7 @@ ${recommendedChangesInstructions.trim()}`;
           </div>
         </div>
       </div>
-      
+
       {/* Error Modal Popup */}
       {showErrorModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -3137,9 +3099,9 @@ ${recommendedChangesInstructions.trim()}`;
                 </svg>
               </button>
             </div>
-            
+
             <p className="text-red-700 font-medium mb-6">{typeof reportError === 'string' ? reportError : JSON.stringify(reportError)}</p>
-            
+
             <div className="flex justify-end">
               <button
                 onClick={() => setShowErrorModal(false)}
@@ -3151,7 +3113,7 @@ ${recommendedChangesInstructions.trim()}`;
           </div>
         </div>
       )}
-      
+
       {/* Finalize Error Modal Popup */}
       {showFinalizeErrorModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -3174,9 +3136,9 @@ ${recommendedChangesInstructions.trim()}`;
                 </svg>
               </button>
             </div>
-            
+
             <p className="text-red-700 font-medium mb-6">{typeof finalizeError === 'string' ? finalizeError : JSON.stringify(finalizeError)}</p>
-            
+
             <div className="flex justify-end">
               <button
                 onClick={() => setShowFinalizeErrorModal(false)}
@@ -3211,14 +3173,14 @@ ${recommendedChangesInstructions.trim()}`;
                 </svg>
               </button>
             </div>
-            
+
             <div className="mb-6">
               <p className="text-blue-700 font-medium mb-3">Great news! All fields have been analyzed.</p>
               <p className="text-blue-600 text-sm leading-relaxed">
                 {typeof analyzeError === 'string' ? analyzeError : JSON.stringify(analyzeError)}
               </p>
             </div>
-            
+
             <div className="flex justify-end">
               <button
                 onClick={() => setShowAnalyzeErrorModal(false)}
@@ -3230,7 +3192,7 @@ ${recommendedChangesInstructions.trim()}`;
           </div>
         </div>
       )}
-      
+
       {/* Instruction Modal */}
       {showInstructionModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center" style={{ zIndex: 10000 }}>
@@ -3250,7 +3212,7 @@ ${recommendedChangesInstructions.trim()}`;
                 <XMarkIcon className="w-6 h-6" />
               </button>
             </div>
-            
+
             <div className="mb-4">
               <label className="block text-sm font-medium text-slate-700 mb-2">
                 Instructions for: <span className="font-semibold">{editingKey}</span>
@@ -3264,7 +3226,7 @@ ${recommendedChangesInstructions.trim()}`;
                 style={{ '--tw-placeholder-color': '#9CA3AF' }}
               />
             </div>
-            
+
             <div className="flex items-center justify-end gap-3">
               <button
                 onClick={() => {
@@ -3320,7 +3282,7 @@ ${recommendedChangesInstructions.trim()}`;
                 </svg>
               </button>
             </div>
-            
+
             <div className="mb-6">
               <p className="text-slate-700 mb-2">Are you sure you want to delete this item?</p>
               <div className="bg-slate-50 p-3 rounded-lg">
@@ -3332,7 +3294,7 @@ ${recommendedChangesInstructions.trim()}`;
                 </p>
               </div>
             </div>
-            
+
             <div className="flex items-center justify-end gap-3">
               <button
                 onClick={handleDeleteCancel}
@@ -3394,7 +3356,7 @@ ${recommendedChangesInstructions.trim()}`;
                 <XMarkIcon className="w-6 h-6" />
               </button>
             </div>
-            
+
             <div className="mb-4">
               <label className="block text-sm font-medium text-slate-700 mb-2">
                 Lookup Not-For-Analyzing EMR Type Field
@@ -3424,11 +3386,11 @@ ${recommendedChangesInstructions.trim()}`;
                   </option>
                 ))}
               </select>
-              
+
               {emrTypeFieldsError && (
                 <p className="text-red-600 text-xs mb-2">{emrTypeFieldsError}</p>
               )}
-              
+
               {/* Show selected field details */}
               {selectedLookupField && (
                 <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
@@ -3452,7 +3414,7 @@ ${recommendedChangesInstructions.trim()}`;
                   </div>
                 </div>
               )}
-              
+
               {!selectedLookupField && (
                 <p className="text-xs text-slate-500 mt-3">
                   You must select a field from the dropdown above
@@ -3465,7 +3427,7 @@ ${recommendedChangesInstructions.trim()}`;
                 {manualFieldError}
               </div>
             )}
-            
+
             <div className="flex items-center justify-end gap-3">
               <button
                 onClick={() => {
@@ -3518,10 +3480,10 @@ ${recommendedChangesInstructions.trim()}`;
                 }}
                 className="text-slate-400 hover:text-slate-600"
               >
-                <XMarkIcon className="w-6 h-6" />  
+                <XMarkIcon className="w-6 h-6" />
               </button>
             </div>
-            
+
             <div className="mb-4">
               <label className="block text-sm font-medium text-slate-700 mb-2">
                 Select EMR Type Field
@@ -3553,11 +3515,11 @@ ${recommendedChangesInstructions.trim()}`;
                   </option>
                 ))}
               </select>
-              
+
               {emrTypeFieldsError && (
                 <p className="text-red-600 text-xs mb-2">{emrTypeFieldsError}</p>
               )}
-              
+
               {/* Show selected field details */}
               {editingManualField && (
                 <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
@@ -3581,7 +3543,7 @@ ${recommendedChangesInstructions.trim()}`;
                   </div>
                 </div>
               )}
-              
+
               {!editingManualField && (
                 <p className="text-xs text-slate-500 mt-3">
                   You must select a field from the dropdown above
@@ -3594,7 +3556,7 @@ ${recommendedChangesInstructions.trim()}`;
                 {manualFieldError}
               </div>
             )}
-            
+
             <div className="flex items-center justify-end gap-3">
               <button
                 onClick={() => {
@@ -3649,7 +3611,7 @@ ${recommendedChangesInstructions.trim()}`;
                 <XMarkIcon className="w-6 h-6" />
               </button>
             </div>
-            
+
             <div className="mb-6">
               <p className="text-slate-700 mb-2">Are you sure you want to delete this manual field?</p>
               <div className="bg-slate-50 p-3 rounded-lg">
@@ -3664,7 +3626,7 @@ ${recommendedChangesInstructions.trim()}`;
                 {manualFieldError}
               </div>
             )}
-            
+
             <div className="flex items-center justify-end gap-3">
               <button
                 onClick={() => {
@@ -3703,7 +3665,7 @@ ${recommendedChangesInstructions.trim()}`;
       {/* Session Instructions Modal */}
       {showSessionInstructionsModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl p-6 w-full max-w-6xl mx-4 overflow-hidden flex flex-col" style={{height: '90vh', minHeight: '90vh'}}>
+          <div className="bg-white rounded-xl p-6 w-full max-w-6xl mx-4 overflow-hidden flex flex-col" style={{ height: '90vh', minHeight: '90vh' }}>
             <div className="flex items-center justify-between mb-4 flex-shrink-0">
               <h2 className="text-xl font-bold text-slate-800">Session Instructions</h2>
               <button
@@ -3724,76 +3686,76 @@ ${recommendedChangesInstructions.trim()}`;
                 <XMarkIcon className="w-6 h-6" />
               </button>
             </div>
-            
-                         <div className="mb-4 flex-1 overflow-y-auto">
-               {/* Main Instructions Header - Show top content from methods_instructions */}
-               {topHeaderText && (
-                 <div className="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-lg">
-                   <div className="text-slate-800 mb-3 whitespace-pre-wrap">{topHeaderText}</div>
-                   <p className="text-slate-700 mb-2">For each session, I need 3 notes as follows:</p>
-                   <ul className="text-slate-700 space-y-1 mb-3">
-                     <li><strong>Section 1:</strong> Field "Methods"</li>
-                     <li><strong>Section 2:</strong> Field "Progress_towards_goal"</li>
-                     <li><strong>Section 3:</strong> Field "Recommended_changes"</li>
-                   </ul>
-                   <p className="text-slate-700 font-medium">Session Notes Examples and Templates</p>
-                 </div>
-               )}
 
-                                             {/* Section 1: Methods - Always visible */}
-               <div className="mb-6">
-                 <h4 className="text-lg font-bold text-slate-800 mb-3 bg-blue-50 p-3 rounded-lg border border-blue-200">
-                   {section1Header}
-                 </h4>
-                 <textarea
-                   value={methodsInstructions}
-                   onChange={(e) => setMethodsInstructions(e.target.value)}
-                   placeholder="Enter methods used in this session..."
-                   className="w-full h-48 px-3 py-2 border-2 border-slate-300 rounded-lg focus:outline-none focus:ring-4 focus:ring-blue-300 focus:border-blue-500 resize-none transition-all duration-200"
-                   disabled={savingSessionInstructions}
-                 />
-               </div>
+            <div className="mb-4 flex-1 overflow-y-auto">
+              {/* Main Instructions Header - Show top content from methods_instructions */}
+              {topHeaderText && (
+                <div className="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-lg">
+                  <div className="text-slate-800 mb-3 whitespace-pre-wrap">{topHeaderText}</div>
+                  <p className="text-slate-700 mb-2">For each session, I need 3 notes as follows:</p>
+                  <ul className="text-slate-700 space-y-1 mb-3">
+                    <li><strong>Section 1:</strong> Field "Methods"</li>
+                    <li><strong>Section 2:</strong> Field "Progress_towards_goal"</li>
+                    <li><strong>Section 3:</strong> Field "Recommended_changes"</li>
+                  </ul>
+                  <p className="text-slate-700 font-medium">Session Notes Examples and Templates</p>
+                </div>
+              )}
 
-                                             {/* Section 2: Progress towards goal - Always visible */}
-               <div className="mb-6">
-                 <h4 className="text-lg font-bold text-slate-800 mb-3 bg-green-50 p-3 rounded-lg border border-green-200">
-                   {section2Header}
-                   </h4>
-                   <textarea
-                     value={progressTowardsGoalInstructions}
-                     onChange={(e) => setProgressTowardsGoalInstructions(e.target.value)}
-                     placeholder="Enter progress towards goals in this session..."
-                     className="w-full h-48 px-3 py-2 border-2 border-slate-300 rounded-lg focus:outline-none focus:ring-4 focus:ring-blue-300 focus:border-blue-500 resize-none transition-all duration-200"
-                     disabled={savingSessionInstructions}
-                   />
-                 </div>
+              {/* Section 1: Methods - Always visible */}
+              <div className="mb-6">
+                <h4 className="text-lg font-bold text-slate-800 mb-3 bg-blue-50 p-3 rounded-lg border border-blue-200">
+                  {section1Header}
+                </h4>
+                <textarea
+                  value={methodsInstructions}
+                  onChange={(e) => setMethodsInstructions(e.target.value)}
+                  placeholder="Enter methods used in this session..."
+                  className="w-full h-48 px-3 py-2 border-2 border-slate-300 rounded-lg focus:outline-none focus:ring-4 focus:ring-blue-300 focus:border-blue-500 resize-none transition-all duration-200"
+                  disabled={savingSessionInstructions}
+                />
+              </div>
 
-                              {/* Section 3: Recommended changes - Always visible */}
-                              <div className="mb-6">
-                                <h4 className="text-lg font-bold text-slate-800 mb-3 bg-purple-50 p-3 rounded-lg border border-purple-200">
-                                  {section3Header}
-                                </h4>
-                                <textarea
-                                  value={recommendedChangesInstructions}
-                                  onChange={(e) => setRecommendedChangesInstructions(e.target.value)}
-                                  placeholder="Enter recommended changes for next session..."
-                                  className="w-full h-48 px-3 py-2 border-2 border-slate-300 rounded-lg focus:outline-none focus:ring-4 focus:ring-blue-300 focus:border-blue-500 resize-none transition-all duration-200"
-                                  disabled={savingSessionInstructions}
-                                />
-                              </div>
-            
+              {/* Section 2: Progress towards goal - Always visible */}
+              <div className="mb-6">
+                <h4 className="text-lg font-bold text-slate-800 mb-3 bg-green-50 p-3 rounded-lg border border-green-200">
+                  {section2Header}
+                </h4>
+                <textarea
+                  value={progressTowardsGoalInstructions}
+                  onChange={(e) => setProgressTowardsGoalInstructions(e.target.value)}
+                  placeholder="Enter progress towards goals in this session..."
+                  className="w-full h-48 px-3 py-2 border-2 border-slate-300 rounded-lg focus:outline-none focus:ring-4 focus:ring-blue-300 focus:border-blue-500 resize-none transition-all duration-200"
+                  disabled={savingSessionInstructions}
+                />
+              </div>
 
-          </div>
+              {/* Section 3: Recommended changes - Always visible */}
+              <div className="mb-6">
+                <h4 className="text-lg font-bold text-slate-800 mb-3 bg-purple-50 p-3 rounded-lg border border-purple-200">
+                  {section3Header}
+                </h4>
+                <textarea
+                  value={recommendedChangesInstructions}
+                  onChange={(e) => setRecommendedChangesInstructions(e.target.value)}
+                  placeholder="Enter recommended changes for next session..."
+                  className="w-full h-48 px-3 py-2 border-2 border-slate-300 rounded-lg focus:outline-none focus:ring-4 focus:ring-blue-300 focus:border-blue-500 resize-none transition-all duration-200"
+                  disabled={savingSessionInstructions}
+                />
+              </div>
+
+
+            </div>
 
             {sessionInstructionsError && (
               <div className="mb-4 text-red-600 text-sm p-3 bg-red-50 border border-red-200 rounded-lg">
                 {sessionInstructionsError}
               </div>
             )}
-            
+
             {/* Clean separator line */}
             <div className="border-t border-slate-200 mb-4 flex-shrink-0"></div>
-            
+
             <div className="flex items-center justify-end gap-3 flex-shrink-0">
               <button
                 onClick={() => {
