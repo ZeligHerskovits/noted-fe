@@ -91,6 +91,10 @@ const EMRTypes = React.memo(() => {
   const [sortField, setSortField] = useState(null);
   const [sortDirection, setSortDirection] = useState('asc');
 
+  // Sorting state for EMR Types - no default sort
+  const [sortEmrTypeField, setSortEmrTypeField] = useState(null);
+  const [sortEmrTypeDirection, setSortEmrTypeDirection] = useState('asc');
+
   const fieldTypes = [
     { value: "text", label: "Text", color: "bg-blue-100 text-blue-800" },
     { value: "date", label: "Date", color: "bg-green-100 text-green-800" },
@@ -150,6 +154,98 @@ const EMRTypes = React.memo(() => {
       );
     }
     return sortDirection === 'asc' ? (
+      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+      </svg>
+    ) : (
+      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+      </svg>
+    );
+  };
+
+  // Sorting functions for EMR Types
+  const handleEmrTypeSort = (field) => {
+    if (sortEmrTypeField === field) {
+      // Cycle through: asc -> desc -> unsorted (null)
+      if (sortEmrTypeDirection === 'asc') {
+        setSortEmrTypeDirection('desc');
+      } else {
+        // Clear sort - go back to unsorted
+        setSortEmrTypeField(null);
+        setSortEmrTypeDirection('asc');
+      }
+    } else {
+      setSortEmrTypeField(field);
+      setSortEmrTypeDirection('asc');
+    }
+  };
+
+  const getSortedEmrTypes = () => {
+    // If no explicit sort is set, default to newest first (created_at desc)
+    if (!sortEmrTypeField) {
+      return [...emrTypes].sort((a, b) => {
+        const aDate = new Date(a.created_at || 0);
+        const bDate = new Date(b.created_at || 0);
+        return bDate - aDate; // Descending (newest first)
+      });
+    }
+
+    return [...emrTypes].sort((a, b) => {
+      let aValue = a[sortEmrTypeField];
+      let bValue = b[sortEmrTypeField];
+
+      // Handle special cases
+      if (sortEmrTypeField === 'name') {
+        aValue = (aValue || '').toLowerCase();
+        bValue = (bValue || '').toLowerCase();
+      } else if (sortEmrTypeField === 'session_type') {
+        aValue = (aValue || '').toLowerCase();
+        bValue = (bValue || '').toLowerCase();
+      } else if (sortEmrTypeField === 'documentation_method_id') {
+        // Get the documentation method name for sorting
+        const aMethod = documentationMethods.find(m => m.id === aValue);
+        const bMethod = documentationMethods.find(m => m.id === bValue);
+        aValue = (aMethod?.name || aValue || '').toLowerCase();
+        bValue = (bMethod?.name || bValue || '').toLowerCase();
+      } else if (sortEmrTypeField === 'user_id') {
+        // Get the user name for sorting
+        const aUser = users.find(u => u.id === aValue);
+        const bUser = users.find(u => u.id === bValue);
+        aValue = (aUser?.full_name || aUser?.name || '').toLowerCase();
+        bValue = (bUser?.full_name || bUser?.name || '').toLowerCase();
+      } else if (sortEmrTypeField === 'status') {
+        aValue = (aValue || 'draft').toLowerCase();
+        bValue = (bValue || 'draft').toLowerCase();
+      } else if (sortEmrTypeField === 'created_at') {
+        aValue = new Date(aValue || 0);
+        bValue = new Date(bValue || 0);
+      } else if (typeof aValue === 'string') {
+        aValue = aValue.toLowerCase();
+        bValue = bValue.toLowerCase();
+      }
+
+      if (aValue < bValue) {
+        return sortEmrTypeDirection === 'asc' ? -1 : 1;
+      }
+      if (aValue > bValue) {
+        return sortEmrTypeDirection === 'asc' ? 1 : -1;
+      }
+      return 0;
+    });
+  };
+
+  const getEmrTypeSortIcon = (field) => {
+    if (sortEmrTypeField !== field) {
+      // Not sorted - show neutral sort icon
+      return (
+        <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+        </svg>
+      );
+    }
+    // Sorted - show direction icon
+    return sortEmrTypeDirection === 'asc' ? (
       <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
       </svg>
@@ -757,26 +853,68 @@ const EMRTypes = React.memo(() => {
                   <table className="w-full text-sm" style={{ tableLayout: 'fixed' }}>
                   <thead>
                     <tr className="bg-gradient-to-r from-blue-50 to-indigo-50 text-slate-700 border-b border-slate-200">
-                      <th className="px-3 py-4 text-left font-semibold text-slate-800" style={{ width: '12%' }}>
-                        Name
+                      <th 
+                        className="px-3 py-4 text-left font-semibold text-slate-800 cursor-pointer hover:bg-blue-100 transition-colors duration-200 select-none" 
+                        style={{ width: '12%' }}
+                        onClick={() => handleEmrTypeSort('name')}
+                      >
+                        <div className="flex items-center gap-2">
+                          Name
+                          {getEmrTypeSortIcon('name')}
+                        </div>
                       </th>
-                      <th className="px-3 py-4 text-left font-semibold text-slate-800" style={{ width: '12%' }}>
-                        Session Type
+                      <th 
+                        className="px-3 py-4 text-left font-semibold text-slate-800 cursor-pointer hover:bg-blue-100 transition-colors duration-200 select-none" 
+                        style={{ width: '12%' }}
+                        onClick={() => handleEmrTypeSort('session_type')}
+                      >
+                        <div className="flex items-center gap-2">
+                          Session Type
+                          {getEmrTypeSortIcon('session_type')}
+                        </div>
                       </th>
-                      <th className="px-3 py-4 text-left font-semibold text-slate-800" style={{ width: '14%' }}>
-                        Documentation Methods
+                      <th 
+                        className="px-3 py-4 text-left font-semibold text-slate-800 cursor-pointer hover:bg-blue-100 transition-colors duration-200 select-none" 
+                        style={{ width: '14%' }}
+                        onClick={() => handleEmrTypeSort('documentation_method_id')}
+                      >
+                        <div className="flex items-center gap-2">
+                          Documentation Methods
+                          {getEmrTypeSortIcon('documentation_method_id')}
+                        </div>
                       </th>
                       <th className="px-3 py-4 text-left font-semibold text-slate-800">
                         Files
                       </th>
-                      <th className="px-3 py-4 text-left font-semibold text-slate-800" style={{ width: '9%' }}>
-                        User
+                      <th 
+                        className="px-3 py-4 text-left font-semibold text-slate-800 cursor-pointer hover:bg-blue-100 transition-colors duration-200 select-none" 
+                        style={{ width: '9%' }}
+                        onClick={() => handleEmrTypeSort('user_id')}
+                      >
+                        <div className="flex items-center gap-2">
+                          User
+                          {getEmrTypeSortIcon('user_id')}
+                        </div>
                       </th>
-                      <th className="px-3 py-4 text-left font-semibold text-slate-800" style={{ width: '8%' }}>
-                        Status
+                      <th 
+                        className="px-3 py-4 text-left font-semibold text-slate-800 cursor-pointer hover:bg-blue-100 transition-colors duration-200 select-none" 
+                        style={{ width: '8%' }}
+                        onClick={() => handleEmrTypeSort('status')}
+                      >
+                        <div className="flex items-center gap-2">
+                          Status
+                          {getEmrTypeSortIcon('status')}
+                        </div>
                       </th>
-                      <th className="px-3 py-4 text-left font-semibold text-slate-800" style={{ width: '8%' }}>
-                        Created
+                      <th 
+                        className="px-3 py-4 text-left font-semibold text-slate-800 cursor-pointer hover:bg-blue-100 transition-colors duration-200 select-none" 
+                        style={{ width: '8%' }}
+                        onClick={() => handleEmrTypeSort('created_at')}
+                      >
+                        <div className="flex items-center gap-2">
+                          Created
+                          {getEmrTypeSortIcon('created_at')}
+                        </div>
                       </th>
                       <th className="px-3 py-4 text-right font-semibold text-slate-800" style={{ width: '10%' }}>
                         Actions
@@ -784,7 +922,7 @@ const EMRTypes = React.memo(() => {
                     </tr>
                   </thead>
                   <tbody>
-                    {emrTypes.map((emrType, index) => (
+                    {getSortedEmrTypes().map((emrType, index) => (
                       <tr
                         key={emrType.id}
                         className={`border-b border-slate-100 transition-all duration-200 ${

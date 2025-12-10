@@ -13,6 +13,8 @@ const EMRTypeDetails = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [documentationMethods, setDocumentationMethods] = useState([]);
+  const [creatorUser, setCreatorUser] = useState(null);
+  const [loadingCreator, setLoadingCreator] = useState(false);
   const [report, setReport] = useState("No Response generated yet.");
   const [loadingReport, setLoadingReport] = useState(false);
   const [reportError, setReportError] = useState("");
@@ -69,6 +71,7 @@ const EMRTypeDetails = () => {
   const [selectedFields, setSelectedFields] = useState(new Set()); // New: individual field selection
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [confirmError, setConfirmError] = useState("");
+  const [xpathGenerationErrors, setXpathGenerationErrors] = useState(null); // Store failed_fields from xpath_generation
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = React.useRef();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -132,6 +135,26 @@ const EMRTypeDetails = () => {
         if (response.ok) {
           const data = await response.json();
           setEmrType(data);
+          
+          // Fetch creator user if user_id exists
+          if (data.user_id) {
+            setLoadingCreator(true);
+            try {
+              const userResponse = await fetch(`${environment.apiUrl}/users/${data.user_id}`, {
+                headers: {
+                  Authorization: `Bearer ${getToken()}`,
+                },
+              });
+              if (userResponse.ok) {
+                const userData = await userResponse.json();
+                setCreatorUser(userData);
+              }
+            } catch (err) {
+              console.error("Error fetching creator user:", err);
+            } finally {
+              setLoadingCreator(false);
+            }
+          }
           
           // If EMR type is already processing, start progress polling automatically
           if (data.status === "processing") {
@@ -273,6 +296,13 @@ const EMRTypeDetails = () => {
       }
     };
   }, [progressInterval]);
+
+  // Close dropdown when instruction modal opens
+  useEffect(() => {
+    if (showInstructionModal) {
+      setStatusDropdownOpen(false);
+    }
+  }, [showInstructionModal]);
 
   // Fetch analysis results on page load
   useEffect(() => {
@@ -636,6 +666,7 @@ const EMRTypeDetails = () => {
 
     // Clear any previous errors
     setConfirmError("");
+    setXpathGenerationErrors(null);
 
     setConfirmLoading(true);
     
@@ -695,11 +726,13 @@ const EMRTypeDetails = () => {
         const data = await response.json();
         console.log("Chunks saved successfully:", data);
         
+        // Success case - BE only sends success messages now
         // Clear chunk response and selected chunks
         setChunkResponse(null);
         setSelectedChunks(new Set());
         setSelectedFields(new Set()); // Clear field selections too
         setDropdownOpen(false);
+        setXpathGenerationErrors(null); // Clear any previous errors
         
         // Fetch and display the analysis results after saving
         await fetchResults();
@@ -715,10 +748,6 @@ const EMRTypeDetails = () => {
           const updatedData = await updatedResponse.json();
           setEmrType(updatedData);
         }
-      } else {
-        const data = await response.json().catch(() => ({}));
-        const errorMessage = data.detail || data.error || data.msg || "Failed to save selected chunks.";
-        setConfirmError(errorMessage);
       }
     } catch (err) {
       setConfirmError("Network error");
@@ -790,6 +819,86 @@ const EMRTypeDetails = () => {
     setDeleteItem(null);
   };
 
+  const handleDownloadFile = async (fileUrl, filename) => {
+    try {
+      // Check if URL is relative and needs API base URL
+      let fullUrl = fileUrl;
+      const isRelativeUrl = !fileUrl.startsWith('http://') && !fileUrl.startsWith('https://');
+      
+      if (isRelativeUrl) {
+        // If it's a relative URL, prepend the API base URL
+        fullUrl = fileUrl.startsWith('/') 
+          ? `${environment.apiUrl}${fileUrl}`
+          : `${environment.apiUrl}/${fileUrl}`;
+      }
+
+      console.log('Downloading file from URL:', fullUrl);
+      console.log('Original URL:', fileUrl);
+      console.log('Filename:', filename);
+      console.log('Is relative URL:', isRelativeUrl);
+
+      // Build fetch options
+      const fetchOptions = {
+        method: 'GET',
+      };
+
+      // Only add Authorization header if it's a relative URL (API endpoint)
+      // Full URLs (CDN, S3, etc.) might not need or accept auth headers
+      if (isRelativeUrl) {
+        fetchOptions.headers = {
+          Authorization: `Bearer ${getToken()}`,
+        };
+      }
+
+      const response = await fetch(fullUrl, fetchOptions);
+
+      if (!response.ok) {
+        const errorText = await response.text().catch(() => '');
+        console.error('Download failed:', {
+          status: response.status,
+          statusText: response.statusText,
+          errorText: errorText,
+          url: fullUrl
+        });
+        throw new Error(`Failed to download file: ${response.status} ${response.statusText}`);
+      }
+
+      const blob = await response.blob();
+      console.log('Blob created, size:', blob.size, 'type:', blob.type);
+      
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename || 'download';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Error downloading file:', error);
+      console.error('Error details:', {
+        message: error.message,
+        stack: error.stack,
+        fileUrl: fileUrl
+      });
+      
+      // Fallback: try using the download attribute directly
+      // This might work if the browser can handle it natively
+      try {
+        console.log('Trying fallback download method...');
+        const link = document.createElement('a');
+        link.href = fileUrl;
+        link.download = filename || 'download';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } catch (fallbackError) {
+        console.error('Fallback download also failed:', fallbackError);
+        alert(`Failed to download file: ${error.message}\n\nPlease check the browser console for more details or try using the "Open" link and save the file manually.`);
+      }
+    }
+  };
+
   const handleFinalize = async () => {
     setFinalizeError("");
     setFinalizeLoading(true);
@@ -803,71 +912,6 @@ const EMRTypeDetails = () => {
       });
       
       if (response.ok) {
-        // Check if this EMR Type was created from Chrome extension
-        if (emrType.created_from_chrome === true && emrType.user_id) {
-          console.log("EMR Type was created from Chrome, creating pair for user:", emrType.user_id);
-          
-          try {
-            // Fetch the creator's current profile
-            const userResponse = await fetch(`${environment.apiUrl}/users/${emrType.user_id}`, {
-              headers: {
-                Authorization: `Bearer ${getToken()}`,
-              },
-            });
-            
-            if (userResponse.ok) {
-              const userData = await userResponse.json();
-              
-              // Find the documentation method name
-              const docMethod = documentationMethods.find(
-                dm => dm.id === emrType.documentation_method_id
-              );
-              
-              // Create the new pair object
-              const newPair = {
-                id: `${emrType.id}-${emrType.documentation_method_id}-${Date.now()}`,
-                emr_type_id: emrType.id,
-                emr_type_name: emrType.name,
-                documentation_method_id: emrType.documentation_method_id,
-                documentation_method_name: docMethod?.name || "",
-                display_text: `${emrType.name} + ${docMethod?.name || ""}`
-              };
-              
-              // Add to user's existing pairs (avoid duplicates)
-              const existingPairs = userData.emr_type_documentation_pairs || [];
-              const pairExists = existingPairs.some(
-                pair => pair.emr_type_id === emrType.id && 
-                        pair.documentation_method_id === emrType.documentation_method_id
-              );
-              
-              if (!pairExists) {
-                const updatedPairs = [...existingPairs, newPair];
-                
-                // Update the user's profile with new pair
-                const updatePayload = {
-                  ...userData,
-                  emr_type_documentation_pairs: updatedPairs
-                };
-                
-                await fetch(`${environment.apiUrl}/users/${emrType.user_id}`, {
-                  method: "PUT",
-                  headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${getToken()}`,
-                  },
-                  body: JSON.stringify(updatePayload),
-                });
-                
-                console.log("✅ EMR Pair automatically created for user:", emrType.user_id);
-              } else {
-                console.log("ℹ️ Pair already exists for user, skipping creation");
-              }
-            }
-          } catch (pairError) {
-            console.error("Error creating pair for user:", pairError);
-            // Don't show error to user - pair creation is silent
-          }
-        }
         
         // Refresh the EMR type data to get updated status
         const updatedResponse = await fetch(`${environment.apiUrl}/emr-types/${id}`, {
@@ -901,6 +945,7 @@ const EMRTypeDetails = () => {
     setEditingKey(key);
     setEditingInstruction(currentInstructions || "");
     setEditingValue(value || "");
+    setStatusDropdownOpen(false); // Close dropdown when opening modal
     setShowInstructionModal(true);
   };
 
@@ -1768,8 +1813,8 @@ ${recommendedChangesInstructions.trim()}`;
           <h2 className="text-2xl font-bold text-slate-800 mb-4">EMR Type Details</h2>
         </div>
         
-        {/* Details row: Name, Session Type, Documentation Methods */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-2">
+        {/* Details row: Name, Session Type, Documentation Methods, User */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-2">
           <div>
             <div className="text-xs text-slate-500 font-semibold mb-1">Name</div>
             <div className="text-lg font-semibold text-slate-900">{emrType.name}</div>
@@ -1788,6 +1833,19 @@ ${recommendedChangesInstructions.trim()}`;
                 : <span className="text-slate-400">—</span>}
             </div>
           </div>
+          <div>
+            <div className="text-xs text-slate-500 font-semibold mb-1">User</div>
+            {loadingCreator ? (
+              <div className="text-sm text-slate-400">Loading...</div>
+            ) : creatorUser ? (
+              <div className="text-base text-slate-800">
+                <div className="font-medium text-slate-900">{creatorUser.full_name || creatorUser.name || "—"}</div>
+                <div className="text-sm text-slate-600">{creatorUser.email || "—"}</div>
+              </div>
+            ) : (
+              <div className="text-base text-slate-400">—</div>
+            )}
+          </div>
         </div>
         {/* Files and timestamps row */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
@@ -1800,14 +1858,25 @@ ${recommendedChangesInstructions.trim()}`;
                     <PaperClipIcon className="w-4 h-4" />
                     <span className="truncate max-w-xs">{file.filename || file.name || `File ${idx + 1}`}</span>
                     {file.url && (
-                      <a
-                        href={file.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="ml-2 underline text-blue-600 hover:text-blue-800"
-                      >
-                        Download
-                      </a>
+                      <div className="ml-2 flex gap-3">
+                        <a
+                          href={file.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline text-blue-600 hover:text-blue-800 cursor-pointer"
+                        >
+                          Open
+                        </a>
+                        <button
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleDownloadFile(file.url, file.filename || file.name || `File ${idx + 1}`);
+                          }}
+                          className="underline text-blue-600 hover:text-blue-800 cursor-pointer bg-transparent border-none p-0"
+                        >
+                          Download
+                        </button>
+                      </div>
                     )}
                   </div>
                 ))}
@@ -2215,7 +2284,7 @@ ${recommendedChangesInstructions.trim()}`;
                           <XMarkIcon className="w-4 h-4" />
                         </button>
                       )}
-                      <div className="relative" style={{position: 'relative', zIndex: 999999}}>
+                      <div className="relative" style={{position: 'relative', zIndex: showInstructionModal ? 0 : 40}}>
                         <button
                           onClick={() => setStatusDropdownOpen(!statusDropdownOpen)}
                           className={`status-filter-button pl-2 pr-2 py-1.5 text-xs border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer w-20 flex items-center justify-between ${
@@ -2244,8 +2313,8 @@ ${recommendedChangesInstructions.trim()}`;
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                           </svg>
                         </button>
-                        {statusDropdownOpen && !showSessionInstructionsModal && (
-                          <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-[999999] min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{maxWidth: '200px', position: 'absolute', top: '100%', left: 0, marginTop: '4px', isolation: 'isolate', transform: 'translate3d(0, 0, 0)', willChange: 'transform'}}>
+                        {statusDropdownOpen && !showSessionInstructionsModal && !showInstructionModal && (
+                          <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-40 min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{maxWidth: '200px', position: 'absolute', top: '100%', left: 0, marginTop: '4px'}}>
                             <div className="py-1">
                               <button
                                 onClick={() => { setStatusFilter(""); setStatusDropdownOpen(false); }}
@@ -2494,7 +2563,7 @@ ${recommendedChangesInstructions.trim()}`;
                                   
                                   {/* Dropdown Menu */}
                                   {editingStatusIndex === index && (
-                                    <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-[999999] min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{position: 'absolute', top: '100%', left: 0, marginTop: '4px', backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)', zIndex: 999999, maxHeight: '192px', overflowY: 'auto', maxWidth: '200px'}}>
+                                    <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-40 min-w-32 max-h-48 overflow-y-auto status-dropdown" style={{position: 'absolute', top: '100%', left: 0, marginTop: '4px', backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)', maxHeight: '192px', overflowY: 'auto', maxWidth: '200px'}}>
                                         <div className="py-1">
                                           <button
                                             onClick={() => selectStatus(index, 'found')}
@@ -2607,7 +2676,21 @@ ${recommendedChangesInstructions.trim()}`;
                     </div>
                     
                     {confirmError && (
-                      <div className="text-red-600 text-sm mb-4">{typeof confirmError === 'string' ? confirmError : JSON.stringify(confirmError)}</div>
+                      <div className="mb-4">
+                        <div className="text-red-600 text-sm mb-2 font-medium">{typeof confirmError === 'string' ? confirmError : JSON.stringify(confirmError)}</div>
+                        {xpathGenerationErrors && Object.keys(xpathGenerationErrors).length > 0 && (
+                          <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                            <div className="text-red-800 font-semibold mb-2">Failed Fields:</div>
+                            <ul className="space-y-2">
+                              {Object.entries(xpathGenerationErrors).map(([fieldName, reason]) => (
+                                <li key={fieldName} className="text-red-700 text-sm">
+                                  <span className="font-medium">"{fieldName}":</span> {reason}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
                     )}
                     
                     {/* Grid Display */}
@@ -3150,8 +3233,8 @@ ${recommendedChangesInstructions.trim()}`;
       
       {/* Instruction Modal */}
       {showInstructionModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl p-6 w-full max-w-2xl mx-4 max-h-[80vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center" style={{ zIndex: 10000 }}>
+          <div className="bg-white rounded-xl p-6 w-full max-w-2xl mx-4 max-h-[80vh] overflow-y-auto relative" style={{ zIndex: 10001 }}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-slate-800">Edit Instructions</h2>
               <button
