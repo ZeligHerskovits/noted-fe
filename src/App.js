@@ -402,7 +402,31 @@ const Register = () => {
     if (!form.full_name) errs.full_name = "Full name is required.";
     if (!form.mobile) errs.mobile = "Mobile is required.";
     if (!form.email) errs.email = "Email is required.";
-    if (!form.password) errs.password = "Password is required.";
+    if (!form.password) {
+      errs.password = "Password is required.";
+    } else {
+      // Strong password validation
+      const passwordErrors = [];
+      if (form.password.length < 8) {
+        passwordErrors.push("at least 8 characters");
+      }
+      if (!/[A-Z]/.test(form.password)) {
+        passwordErrors.push("one uppercase letter");
+      }
+      if (!/[a-z]/.test(form.password)) {
+        passwordErrors.push("one lowercase letter");
+      }
+      if (!/[0-9]/.test(form.password)) {
+        passwordErrors.push("one number");
+      }
+      if (!/[!@#$%^&*(),.?":{}|<>]/.test(form.password)) {
+        passwordErrors.push("one special character (!@#$%^&*(),.?\":{}|<>)");
+      }
+      
+      if (passwordErrors.length > 0) {
+        errs.password = `Password must contain ${passwordErrors.join(", ")}.`;
+      }
+    }
     if (!form.confirm_password)
       errs.confirm_password = "Confirm password is required.";
     if (
@@ -580,7 +604,7 @@ const Register = () => {
               />
               {fieldErrors.password && (
                 <div className="text-red-500 text-xs mb-2 w-full text-left">
-                  {fieldErrors.password}
+                  Password must contain at least 8 characters, one uppercase letter, one lowercase letter, one number, one special character (!@#$%^&*(),.?":{}|&lt;&gt;).
                 </div>
               )}
               <label htmlFor="register-confirm-password" style={labelStyle}>
