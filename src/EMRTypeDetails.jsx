@@ -1801,6 +1801,38 @@ ${recommendedChangesInstructions.trim()}`;
                 "Finalized"
               )}
             </button>
+
+            {/* Cancel Button - Only show when processing */}
+            {(emrType.status || '').toLowerCase() === 'processing' && (
+              <button
+                className="px-4 py-1.5 rounded-lg transition-colors text-sm font-semibold flex items-center gap-2 bg-red-600 text-white hover:bg-red-700"
+                onClick={async () => {
+                  // Same logic as back button - call back-action API then navigate
+                  try {
+                    console.log("Cancel button clicked, calling back-action API...");
+                    const response = await fetch(`${environment.apiUrl}/emr-types/${id}/back-action`, {
+                      method: "PUT",
+                      headers: {
+                        Authorization: `Bearer ${getToken()}`,
+                      },
+                    });
+
+                    if (response.ok) {
+                      console.log("Back action API call successful from Cancel button");
+                    } else {
+                      console.log("Back action API call failed, but continuing with navigation");
+                    }
+                  } catch (error) {
+                    console.log("Back action API call error, but continuing with navigation:", error);
+                  }
+
+                  // Navigate back
+                  navigate(-1);
+                }}
+              >
+                Cancel
+              </button>
+            )}
           </div>
 
           <h2 className="text-2xl font-bold text-slate-800 mb-4">EMR Type Details</h2>
