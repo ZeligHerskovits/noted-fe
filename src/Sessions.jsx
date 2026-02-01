@@ -505,6 +505,9 @@ const Sessions = () => {
         case 'date':
           editFormData[fieldName] = foundValue || null;  // null for empty date
           break;
+        case 'time':
+          editFormData[fieldName] = foundValue || null;  // null for empty time
+          break;
         case 'datetime':
           editFormData[fieldName] = foundValue || null;  // null for empty datetime
           break;
@@ -608,6 +611,9 @@ const Sessions = () => {
             } else {
               updateData[fieldName] = null;  // null for empty date
             }
+            break;
+          case 'time':
+            updateData[fieldName] = fieldValue || null; // null for empty time
             break;
           case 'datetime':
             if (fieldValue) {
@@ -884,6 +890,9 @@ const Sessions = () => {
                 sessionData[fieldName] = null;  // null for empty date
               }
               break;
+            case 'time':
+              sessionData[fieldName] = fieldValue || null; // null for empty time
+              break;
             case 'datetime':
               if (fieldValue) {
                 // Convert datetime-local string to timestamp without timezone
@@ -1129,6 +1138,15 @@ const Sessions = () => {
         return (
           <input
             type="date"
+            value={fieldValue || ''}
+            onChange={handleChange}
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          />
+        );
+      case 'time':
+        return (
+          <input
+            type="time"
             value={fieldValue || ''}
             onChange={handleChange}
             className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"

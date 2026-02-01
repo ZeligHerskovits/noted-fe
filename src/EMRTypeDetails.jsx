@@ -81,6 +81,7 @@ const EMRTypeDetails = () => {
   const [analyzeProgress, setAnalyzeProgress] = useState(null);
   const [progressInterval, setProgressInterval] = useState(null);
   const [bulkUpdateLoading, setBulkUpdateLoading] = useState(false);
+  const [cancelLoading, setCancelLoading] = useState(false);
   const [bulkUpdateStatus, setBulkUpdateStatus] = useState(null);
 
   // Add state for tabs
@@ -1805,8 +1806,19 @@ ${recommendedChangesInstructions.trim()}`;
             {/* Cancel Button - Only show when processing */}
             {(emrType.status || '').toLowerCase() === 'processing' && (
               <button
-                className="px-4 py-1.5 rounded-lg transition-colors text-sm font-semibold flex items-center gap-2 bg-red-600 text-white hover:bg-red-700"
+                className={`px-4 py-1.5 rounded-lg transition-colors text-sm font-semibold flex items-center gap-2 ${cancelLoading ? 'bg-red-400 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700'} text-white`}
+                disabled={cancelLoading}
                 onClick={async () => {
+                  if (cancelLoading) return; // Prevent multiple clicks
+                  
+                  setCancelLoading(true);
+                  
+                  // Stop progress polling immediately
+                  if (progressInterval) {
+                    clearInterval(progressInterval);
+                    setProgressInterval(null);
+                  }
+                  
                   // Same logic as back button - call back-action API then navigate
                   try {
                     console.log("Cancel button clicked, calling back-action API...");
@@ -1830,7 +1842,17 @@ ${recommendedChangesInstructions.trim()}`;
                   navigate(-1);
                 }}
               >
-                Cancel
+                {cancelLoading ? (
+                  <>
+                    <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Cancelling...
+                  </>
+                ) : (
+                  'Cancel'
+                )}
               </button>
             )}
           </div>

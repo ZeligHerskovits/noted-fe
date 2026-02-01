@@ -288,6 +288,15 @@ const ClientDetail = () => {
             className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           />
         );
+      case 'time':
+        return (
+          <input
+            type="time"
+            value={fieldValue || ''}
+            onChange={handleChange}
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          />
+        );
       case 'datetime':
         return (
           <input
@@ -622,6 +631,9 @@ const ClientDetail = () => {
         case 'date':
           editFormData[fieldName] = foundValue || null;  // null for empty date
           break;
+        case 'time':
+          editFormData[fieldName] = foundValue || null;  // null for empty time
+          break;
         case 'datetime':
           editFormData[fieldName] = foundValue || null;  // null for empty datetime
           break;
@@ -706,6 +718,9 @@ const ClientDetail = () => {
             } else {
               updateData[fieldName] = null;  // null for empty date
             }
+            break;
+          case 'time':
+            updateData[fieldName] = fieldValue || null; // null for empty time
             break;
           case 'datetime':
             if (fieldValue) {
@@ -1019,8 +1034,9 @@ const ClientDetail = () => {
             const fieldType = result.type || 'text';
             switch(fieldType) {
               case 'date':
+              case 'time':
               case 'datetime':
-                sessionData[fieldName] = fieldValue || null; // null for empty dates
+                sessionData[fieldName] = fieldValue || null; // null for empty date/time/datetime
                 break;
               case 'boolean':
                 sessionData[fieldName] = fieldValue || false; // false for empty booleans
@@ -1036,6 +1052,7 @@ const ClientDetail = () => {
             const fieldType = result.type || 'text';
             switch(fieldType) {
               case 'date':
+              case 'time':
               case 'datetime':
                 sessionData[fieldName] = null;
                 break;
@@ -1067,8 +1084,9 @@ const ClientDetail = () => {
             const fieldType = field.type || 'text';
             switch(fieldType) {
               case 'date':
+              case 'time':
               case 'datetime':
-                sessionData[fieldName] = fieldValue || null; // null for empty dates
+                sessionData[fieldName] = fieldValue || null; // null for empty date/time/datetime
                 break;
               case 'boolean':
                 sessionData[fieldName] = fieldValue || false; // false for empty booleans
@@ -1084,6 +1102,7 @@ const ClientDetail = () => {
             const fieldType = field.type || 'text';
             switch(fieldType) {
               case 'date':
+              case 'time':
               case 'datetime':
                 sessionData[fieldName] = null;
                 break;

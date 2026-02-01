@@ -98,6 +98,7 @@ const EMRTypes = React.memo(() => {
   const fieldTypes = [
     { value: "text", label: "Text", color: "bg-blue-100 text-blue-800" },
     { value: "date", label: "Date", color: "bg-green-100 text-green-800" },
+    { value: "time", label: "Time", color: "bg-amber-100 text-amber-800" },
     { value: "datetime", label: "DateTime", color: "bg-indigo-100 text-indigo-800" },
     { value: "textarea", label: "Text Area", color: "bg-purple-100 text-purple-800" },
     { value: "boolean", label: "Boolean", color: "bg-red-100 text-red-800" },
@@ -1144,29 +1145,33 @@ const EMRTypes = React.memo(() => {
                         </td>
                       </tr>
                     ) : (
-                      getSortedFields().map((field, idx) => (
-                        <tr
-                          key={field.id}
-                          className={`border-b border-slate-100 transition-all duration-200 ${
-                            idx % 2 === 0 ? "bg-white" : "bg-slate-50"
-                          } hover:bg-blue-50 hover:shadow-sm cursor-pointer`}
-                        >
-                          <td className="px-4 py-4 font-medium text-slate-900">
-                            <div className="flex items-center gap-2">
-                              <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white text-xs font-semibold flex-shrink-0">
-                                {field.name ? field.name[0].toUpperCase() : "F"}
+                      getSortedFields().map((field, idx) => {
+                        const normalizedType = (field.type || '').toString().toLowerCase().trim();
+                        const typeMeta = fieldTypes.find(t => t.value === normalizedType);
+
+                        return (
+                          <tr
+                            key={field.id}
+                            className={`border-b border-slate-100 transition-all duration-200 ${
+                              idx % 2 === 0 ? "bg-white" : "bg-slate-50"
+                            } hover:bg-blue-50 hover:shadow-sm cursor-pointer`}
+                          >
+                            <td className="px-4 py-4 font-medium text-slate-900">
+                              <div className="flex items-center gap-2">
+                                <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white text-xs font-semibold flex-shrink-0">
+                                  {field.name ? field.name[0].toUpperCase() : "F"}
+                                </div>
+                                <span className="font-semibold truncate">{field.name}</span>
                               </div>
-                              <span className="font-semibold truncate">{field.name}</span>
-                            </div>
-                          </td>
-                          <td className="px-4 py-4 text-slate-700">
-                            <span className={`px-2 py-1 rounded-full text-xs font-semibold shadow-sm ${
-                              fieldTypes.find(t => t.value === field.type)?.color || 'bg-gray-100 text-gray-800'
-                            }`}>
-                              {field.type}
-                            </span>
-                          </td>
-                          <td className="px-4 py-4 text-slate-700">
+                            </td>
+                            <td className="px-4 py-4 text-slate-700">
+                              <span className={`px-2 py-1 rounded-full text-xs font-semibold shadow-sm ${
+                                typeMeta?.color || 'bg-gray-100 text-gray-800'
+                              }`}>
+                                {typeMeta?.label || field.type}
+                              </span>
+                            </td>
+                            <td className="px-4 py-4 text-slate-700">
                             <span className={`px-2 py-1 rounded-full text-xs font-semibold shadow-sm ${
                               analyzableOptions.find(o => o.value === field.analyzable)?.color || 'bg-gray-100 text-gray-800'
                             }`}>
@@ -1240,7 +1245,8 @@ const EMRTypes = React.memo(() => {
                             </div>
                           </td>
                         </tr>
-                      ))
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
