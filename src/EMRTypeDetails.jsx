@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { environment } from "./environment";
 import { getToken } from "./App";
@@ -107,6 +107,13 @@ const EMRTypeDetails = () => {
   const [loadingEmrTypeFields, setLoadingEmrTypeFields] = useState(false);
   const [emrTypeFieldsError, setEmrTypeFieldsError] = useState("");
   const [selectedLookupField, setSelectedLookupField] = useState(null);
+
+  // Static options for Create Manual Field dropdown (shown first, then API fields)
+  const createManualFieldOptions = useMemo(() => [
+    { id: 'modalities_modality_steps', name: 'Modalities/Modality Steps', type: 'lookup', analyzable: 'not_for_analyzing' },
+    { id: 'activities_sub_activities', name: 'Activities/Sub-Activities', type: 'lookup', analyzable: 'not_for_analyzing' },
+    ...emrTypeFields
+  ], [emrTypeFields]);
 
   // Add state for session instructions
   const [showSessionInstructionsModal, setShowSessionInstructionsModal] = useState(false);
@@ -3419,7 +3426,7 @@ ${recommendedChangesInstructions.trim()}`;
                 value={selectedLookupField ? selectedLookupField.id : ""}
                 onChange={(e) => {
                   if (e.target.value) {
-                    const selectedField = emrTypeFields.find(field => field.id === e.target.value);
+                    const selectedField = createManualFieldOptions.find(field => field.id === e.target.value);
                     if (selectedField) {
                       setSelectedLookupField(selectedField);
                     }
@@ -3434,7 +3441,7 @@ ${recommendedChangesInstructions.trim()}`;
                 <option value="">
                   {loadingEmrTypeFields ? 'Loading not-for-analyzing EMR Type Fields...' : 'Select a Field...'}
                 </option>
-                {emrTypeFields.map((field) => (
+                {createManualFieldOptions.map((field) => (
                   <option key={field.id} value={field.id}>
                     {field.name} ({field.type})
                   </option>
