@@ -2866,7 +2866,7 @@ ${recommendedChangesInstructions.trim()}`;
 
                                   const baseBgColor = index % 2 === 0 ? 'bg-white' : 'bg-gray-100';
                                   const selectedBgColor = isChunkSelected ? 'bg-blue-100' : (isFieldSelected ? 'bg-blue-100' : '');
-                                  const fieldValue = chunkData[field] || 'Empty';
+                               const fieldValue = chunkData[field] || 'not found';
 
                                   return (
                                     <td key={`${chunk.chunk_index}-${field}`} className={`px-4 py-3 text-sm text-slate-700 ${baseBgColor} ${selectedBgColor} relative`}>
