@@ -2866,7 +2866,11 @@ ${recommendedChangesInstructions.trim()}`;
 
                                   const baseBgColor = index % 2 === 0 ? 'bg-white' : 'bg-gray-100';
                                   const selectedBgColor = isChunkSelected ? 'bg-blue-100' : (isFieldSelected ? 'bg-blue-100' : '');
-                               const fieldValue = chunkData[field] || 'not found';
+                                  // If field exists in chunkData (even if empty), show its value or "Empty"
+                                  // If field doesn't exist in chunkData at all, show "not found"
+                                  const fieldValue = field in chunkData 
+                                    ? (chunkData[field] || 'Empty')
+                                    : 'not found';
 
                                   return (
                                     <td key={`${chunk.chunk_index}-${field}`} className={`px-4 py-3 text-sm text-slate-700 ${baseBgColor} ${selectedBgColor} relative`}>
