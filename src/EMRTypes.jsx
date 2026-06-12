@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { environment } from "./environment";
 import { getToken } from "./App";
+import { api } from "./utils/api";
 import {
   PlusIcon,
   PencilIcon,
@@ -38,6 +39,17 @@ const EMRTypes = React.memo(() => {
 
   // Tab state
   const [activeTab, setActiveTab] = useState("types");
+
+  // Field-EMR response mapping state (stored locally until API is available)
+  const [responseMappings, setResponseMappings] = useState([]);
+  const [responseForm, setResponseForm] = useState({
+    field_name: "",
+    emr_type_id: "",
+    response: "response 1",
+  });
+  const [responseFormError, setResponseFormError] = useState("");
+  const [responseLoading, setResponseLoading] = useState(false);
+  const [responseError, setResponseError] = useState("");
 
   // Documentation Methods state
   const [documentationMethods, setDocumentationMethods] = useState([]);
@@ -109,6 +121,8 @@ const EMRTypes = React.memo(() => {
     { value: "not_for_analyzing", label: "Not For Analyzing", color: "bg-gray-100 text-gray-800" },
     { value: "for_analyzing", label: "For Analyzing", color: "bg-green-100 text-green-800" }
   ];
+
+  const responseOptions = ["response 1", "response 2", "response 3"];
 
   // Sorting functions
   const handleSort = (field) => {
@@ -374,6 +388,29 @@ const EMRTypes = React.memo(() => {
     if (activeTab === "fields") {
       fetchEmrFields();
     }
+  }, [activeTab]);
+
+  useEffect(() => {
+    const fetchResponseMappings = async () => {
+      if (activeTab !== "responses") {
+        return;
+      }
+
+      setResponseLoading(true);
+      setResponseError("");
+
+      try {
+        const data = await api.getEMRTypeFieldResponses();
+        setResponseMappings(Array.isArray(data) ? data : []);
+      } catch (err) {
+        setResponseError("Failed to load EMR type field responses.");
+        setResponseMappings([]);
+      } finally {
+        setResponseLoading(false);
+      }
+    };
+
+    fetchResponseMappings();
   }, [activeTab]);
 
   // Handle file input change - optimized with useCallback
@@ -785,6 +822,57 @@ const EMRTypes = React.memo(() => {
     }
   };
 
+  const handleCreateResponseMapping = async (e) => {
+    e.preventDefault();
+    setResponseFormError("");
+
+    if (!responseForm.field_name.trim()) {
+      setResponseFormError("Field name is required.");
+      return;
+    }
+
+    if (!responseForm.emr_type_id) {
+      setResponseFormError("EMR type is required.");
+      return;
+    }
+
+    setResponseLoading(true);
+
+    try {
+      const created = await api.createEMRTypeFieldResponse({
+        field_name: responseForm.field_name.trim(),
+        emr_type_id: responseForm.emr_type_id,
+        response_value: responseForm.response,
+      });
+
+      setResponseMappings((prev) => [created, ...prev]);
+      setResponseForm({
+        field_name: "",
+        emr_type_id: "",
+        response: "response 1",
+      });
+    } catch (err) {
+      setResponseFormError(
+        err?.message || "Failed to create EMR type field response."
+      );
+    } finally {
+      setResponseLoading(false);
+    }
+  };
+
+  const handleDeleteResponseMapping = async (mappingId) => {
+    setResponseError("");
+
+    try {
+      await api.deleteEMRTypeFieldResponse(mappingId);
+      setResponseMappings((prev) => prev.filter((item) => item.id !== mappingId));
+    } catch (err) {
+      setResponseError(
+        err?.message || "Failed to delete EMR type field response."
+      );
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -817,6 +905,16 @@ const EMRTypes = React.memo(() => {
             onClick={() => setActiveTab("fields")}
           >
             EMR Type Fields
+          </button>
+          <button
+            className={`px-6 py-3 font-semibold text-sm rounded-lg transition-all duration-200 ${
+              activeTab === "responses"
+                ? "bg-white text-blue-600 shadow-md"
+                : "text-slate-600 hover:text-slate-800 hover:bg-slate-50"
+            }`}
+            onClick={() => setActiveTab("responses")}
+          >
+            EMR Type Responses
           </button>
         </div>
         {activeTab === "types" && (
@@ -1253,6 +1351,158 @@ const EMRTypes = React.memo(() => {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {activeTab === "responses" && (
+        <div className="w-full">
+          <div className="mb-6">
+            <h3 className="text-3xl font-bold text-slate-800 mb-2">EMR Type Responses</h3>
+            <p className="text-slate-600 text-lg">
+              Create a field name linked to a real EMR type, then choose response 1, response 2, or response 3.
+            </p>
+          </div>
+
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+            <form onSubmit={handleCreateResponseMapping} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Field Name *
+                </label>
+                <input
+                  type="text"
+                  value={responseForm.field_name}
+                  onChange={(e) =>
+                    setResponseForm((prev) => ({ ...prev, field_name: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="Enter field name"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  EMR Type Name *
+                </label>
+                <select
+                  value={responseForm.emr_type_id}
+                  onChange={(e) =>
+                    setResponseForm((prev) => ({ ...prev, emr_type_id: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                >
+                  <option value="">Select EMR Type</option>
+                  {emrTypes.map((emrType) => (
+                    <option key={emrType.id} value={emrType.id}>
+                      {emrType.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Response *
+                </label>
+                <select
+                  value={responseForm.response}
+                  onChange={(e) =>
+                    setResponseForm((prev) => ({ ...prev, response: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                >
+                  {responseOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                disabled={responseLoading}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium disabled:opacity-50"
+              >
+                {responseLoading ? "Creating..." : "Create"}
+              </button>
+            </form>
+
+            {responseFormError && (
+              <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                {responseFormError}
+              </div>
+            )}
+          </div>
+
+          {responseError && (
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm shadow-sm">
+              {responseError}
+            </div>
+          )}
+
+          <div className="bg-gradient-to-br from-blue-50 via-white to-indigo-50 rounded-xl shadow-lg p-6 border border-slate-200">
+            {responseLoading && responseMappings.length === 0 ? (
+              <div className="text-center py-10 text-slate-500">
+                Loading responses...
+              </div>
+            ) : responseMappings.length === 0 ? (
+              <div className="text-center py-10 text-slate-500">
+                No response mappings created yet.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-xl">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-gradient-to-r from-blue-50 to-indigo-50 text-slate-700 border-b border-slate-200">
+                      <th className="px-4 py-3 text-left font-semibold text-slate-800">Field Name</th>
+                      <th className="px-4 py-3 text-left font-semibold text-slate-800">EMR Type Name</th>
+                      <th className="px-4 py-3 text-left font-semibold text-slate-800">Response</th>
+                      <th className="px-4 py-3 text-left font-semibold text-slate-800">Created</th>
+                      <th className="px-4 py-3 text-right font-semibold text-slate-800">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {responseMappings.map((mapping, index) => (
+                      <tr
+                        key={mapping.id}
+                        className={`border-b border-slate-100 ${
+                          index % 2 === 0 ? "bg-white" : "bg-slate-50"
+                        }`}
+                      >
+                        <td className="px-4 py-3 font-medium text-slate-900">{mapping.field_name}</td>
+                        <td className="px-4 py-3 text-slate-700">{mapping.emr_type_name || emrTypes.find((emrType) => emrType.id === mapping.emr_type_id)?.name || "—"}</td>
+                        <td className="px-4 py-3 text-slate-700">
+                          <span className="px-2 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">
+                            {mapping.response_value || mapping.response}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-slate-500">
+                          {new Date(mapping.created_at).toLocaleDateString("en-US", {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            onClick={() => handleDeleteResponseMapping(mapping.id)}
+                            className="p-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all duration-200"
+                            title="Delete mapping"
+                          >
+                            <TrashIcon className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

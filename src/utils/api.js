@@ -23,7 +23,12 @@ const apiCall = async (endpoint, options = {}) => {
     );
   }
 
-  return response.json();
+  if (response.status === 204) {
+    return null;
+  }
+
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
 };
 
 // API functions for the new endpoints
@@ -31,6 +36,31 @@ export const api = {
   // EMR Types
   getEMRTypes: () => apiCall("/emr-types/"),
   getEMRType: (uuid) => apiCall(`/emr-types/${uuid}/`),
+
+  // EMR Type Field Responses
+  getEMRTypeFieldResponses: (filters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.emr_type_id) params.set("emr_type_id", filters.emr_type_id);
+    if (filters.field_name) params.set("field_name", filters.field_name);
+    if (filters.response_value) params.set("response_value", filters.response_value);
+    const queryString = params.toString();
+    return apiCall(`/emr-type-field-responses${queryString ? `?${queryString}` : ""}`);
+  },
+  getEMRTypeFieldResponse: (id) => apiCall(`/emr-type-field-responses/${id}`),
+  createEMRTypeFieldResponse: (payload) =>
+    apiCall("/emr-type-field-responses", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateEMRTypeFieldResponse: (id, payload) =>
+    apiCall(`/emr-type-field-responses/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteEMRTypeFieldResponse: (id) =>
+    apiCall(`/emr-type-field-responses/${id}`, {
+      method: "DELETE",
+    }),
 
   // Documentation Methods
   getDocumentationMethods: () => apiCall("/documentation-methods/"),
