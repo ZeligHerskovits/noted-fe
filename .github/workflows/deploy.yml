@@ -1,0 +1,55 @@
+name: Deploy to EC2
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H 3.19.92.208 >> ~/.ssh/known_hosts
+
+      - name: Deploy to EC2
+        run: |
+          ssh ubuntu@3.19.92.208 << 'EOF'
+            set -e
+
+            echo "🧼 Cleaning old build"
+            sudo chown -R ubuntu:ubuntu ~/noted-fe || true
+            rm -rf ~/noted-fe
+
+            echo "📥 Cloning repository"
+            git clone -b main https://github.com/ZeligHerskovits/noted-fe.git ~/noted-fe
+
+            echo "📂 Navigating to project"
+            cd ~/noted-fe
+
+            echo "📦 Installing npm dependencies"
+            npm install --legacy-peer-deps
+
+            echo "🏗️ Building project"
+            npm run build
+
+            echo "🔧 Fix permissions"
+            sudo chown -R www-data:www-data ~/noted-fe/build
+            sudo chmod -R 755 ~/noted-fe/build
+
+            echo "♻️ Restarting NGINX"
+            sudo nginx -t && sudo systemctl restart nginx
+
+            echo "🌐 Testing site"
+            curl -I https://noteddev.objectif.solutions/ || true
+
+            echo "✅ Done"
+          EOF
