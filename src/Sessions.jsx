@@ -486,7 +486,7 @@ const Sessions = () => {
             console.log(`Found field "${fieldName}" as "${key}" (case-insensitive match) with value: "${foundValue}"`);
             break;
           }
-        }
+        }  
       }
       
       if (foundValue === null) {
