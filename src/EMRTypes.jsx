@@ -50,6 +50,9 @@ const EMRTypes = React.memo(() => {
   const [responseFormError, setResponseFormError] = useState("");
   const [responseLoading, setResponseLoading] = useState(false);
   const [responseError, setResponseError] = useState("");
+  const [showDeleteResponseModal, setShowDeleteResponseModal] = useState(false);
+  const [responseMappingToDelete, setResponseMappingToDelete] = useState(null);
+  const [responseDeleteLoading, setResponseDeleteLoading] = useState(false);
 
   // Documentation Methods state
   const [documentationMethods, setDocumentationMethods] = useState([]);
@@ -860,16 +863,31 @@ const EMRTypes = React.memo(() => {
     }
   };
 
-  const handleDeleteResponseMapping = async (mappingId) => {
+  const openDeleteResponseMappingModal = (mapping) => {
     setResponseError("");
+    setResponseMappingToDelete(mapping);
+    setShowDeleteResponseModal(true);
+  };
+
+  const handleDeleteResponseMapping = async () => {
+    if (!responseMappingToDelete) return;
+
+    setResponseError("");
+    setResponseDeleteLoading(true);
 
     try {
-      await api.deleteEMRTypeFieldResponse(mappingId);
-      setResponseMappings((prev) => prev.filter((item) => item.id !== mappingId));
+      await api.deleteEMRTypeFieldResponse(responseMappingToDelete.id);
+      setResponseMappings((prev) =>
+        prev.filter((item) => item.id !== responseMappingToDelete.id)
+      );
+      setShowDeleteResponseModal(false);
+      setResponseMappingToDelete(null);
     } catch (err) {
       setResponseError(
         err?.message || "Failed to delete EMR type field response."
       );
+    } finally {
+      setResponseDeleteLoading(false);
     }
   };
 
@@ -1489,7 +1507,7 @@ const EMRTypes = React.memo(() => {
                         </td>
                         <td className="px-4 py-3 text-right">
                           <button
-                            onClick={() => handleDeleteResponseMapping(mapping.id)}
+                            onClick={() => openDeleteResponseMappingModal(mapping)}
                             className="p-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-all duration-200"
                             title="Delete mapping"
                           >
@@ -2103,6 +2121,38 @@ const EMRTypes = React.memo(() => {
                 className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
               >
                 Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Response Mapping Modal */}
+      {showDeleteResponseModal && responseMappingToDelete && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4 text-center shadow-xl border border-slate-200">
+            <h2 className="text-xl font-bold mb-3 text-red-700">Delete EMR Type Response</h2>
+            <p className="mb-1 text-slate-700">Are you sure you want to delete this response mapping?</p>
+            <p className="mb-6 text-slate-600">
+              Field: <span className="font-semibold text-slate-800">{responseMappingToDelete.field_name || "-"}</span>
+            </p>
+            <div className="flex gap-3 justify-center">
+              <button
+                onClick={() => {
+                  setShowDeleteResponseModal(false);
+                  setResponseMappingToDelete(null);
+                }}
+                disabled={responseDeleteLoading}
+                className="px-6 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteResponseMapping}
+                disabled={responseDeleteLoading}
+                className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50"
+              >
+                {responseDeleteLoading ? "Deleting..." : "Delete"}
               </button>
             </div>
           </div>
