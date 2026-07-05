@@ -6,6 +6,42 @@ const getToken = () => {
 };
 
 // Helper function to make authenticated API calls
+const parseApiErrorMessage = async (response) => {
+  const fallback = `API call failed: ${response.status} ${response.statusText}`;
+
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch (error) {
+    return fallback;
+  }
+
+  if (!payload) {
+    return fallback;
+  }
+
+  // FastAPI commonly returns "detail" as a string or a validation array.
+  if (typeof payload.detail === "string" && payload.detail.trim()) {
+    return payload.detail;
+  }
+
+  if (Array.isArray(payload.detail) && payload.detail.length > 0) {
+    const firstIssue = payload.detail[0];
+    if (typeof firstIssue === "string") {
+      return firstIssue;
+    }
+    if (firstIssue && typeof firstIssue.msg === "string") {
+      return firstIssue.msg;
+    }
+  }
+
+  if (typeof payload.message === "string" && payload.message.trim()) {
+    return payload.message;
+  }
+
+  return fallback;
+};
+
 const apiCall = async (endpoint, options = {}) => {
   const url = `${environment.apiUrl}${endpoint}`;
   const defaultOptions = {
@@ -18,9 +54,8 @@ const apiCall = async (endpoint, options = {}) => {
   const response = await fetch(url, { ...defaultOptions, ...options });
 
   if (!response.ok) {
-    throw new Error(
-      `API call failed: ${response.status} ${response.statusText}`
-    );
+    const message = await parseApiErrorMessage(response);
+    throw new Error(message);
   }
 
   if (response.status === 204) {
