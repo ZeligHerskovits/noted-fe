@@ -3,7 +3,6 @@ import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { environment } from "./environment";
 import { getToken } from "./App";
 import { ArrowLeftIcon, PaperClipIcon, XMarkIcon, PlusIcon, PencilIcon, TrashIcon } from "@heroicons/react/24/outline";
-import ReactJson from "react-json-view";
 
 const EMRTypeDetails = () => {
   const { id } = useParams();
@@ -15,7 +14,7 @@ const EMRTypeDetails = () => {
   const [documentationMethods, setDocumentationMethods] = useState([]);
   const [creatorUser, setCreatorUser] = useState(null);
   const [loadingCreator, setLoadingCreator] = useState(false);
-  const [report, setReport] = useState("No Response generated yet.");
+  const [, setReport] = useState("No Response generated yet.");
   const [loadingReport, setLoadingReport] = useState(false);
   const [reportError, setReportError] = useState("");
   const [showErrorModal, setShowErrorModal] = useState(false);
@@ -1583,7 +1582,7 @@ ${recommendedChangesInstructions.trim()}`;
   }
 
   return (
-    <div className="flex flex-col md:flex-row w-full max-w-7xl mx-auto p-6 mt-6">
+    <div className="w-full max-w-7xl mx-auto p-6 mt-6">
       <div className="flex-1 min-w-0">
         <button
           className="flex items-center gap-2 text-blue-600 hover:text-blue-800 mb-6"
@@ -1720,9 +1719,10 @@ ${recommendedChangesInstructions.trim()}`;
         >
           <ArrowLeftIcon className="w-5 h-5" /> Back
         </button>
-        <div className="mb-6 relative">
-          {/* Status and Buttons - Absolutely positioned in top-right */}
-          <div className="absolute -top-12 right-0 flex items-center gap-4 z-10">
+        <div className="mb-6 rounded-xl border border-slate-200 bg-white/80 p-4">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <h2 className="text-2xl font-bold text-slate-800">EMR Type Details</h2>
+            <div className="flex flex-wrap items-center gap-2 xl:justify-end">
             {/* Status Badge - Left */}
             <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
               <div className="flex items-center gap-1.5">
@@ -1862,95 +1862,99 @@ ${recommendedChangesInstructions.trim()}`;
                 )}
               </button>
             )}
+            </div>
           </div>
-
-          <h2 className="text-2xl font-bold text-slate-800 mb-4">EMR Type Details</h2>
         </div>
 
         {/* Details row: Name, Session Type, Documentation Methods, User */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-2">
-          <div>
-            <div className="text-xs text-slate-500 font-semibold mb-1">Name</div>
-            <div className="text-lg font-semibold text-slate-900">{emrType.name}</div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500 font-semibold mb-1">Session Type</div>
-            <div className="text-base text-slate-800">{emrType.session_type || <span className="text-slate-400">—</span>}</div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500 font-semibold mb-1">Documentation Methods</div>
-            <div className="text-base text-slate-800 whitespace-pre-line">
-              {emrType.documentation_method_id
-                ? (documentationMethods.length > 0
-                  ? documentationMethods.find(method => method.id === emrType.documentation_method_id)?.name || emrType.documentation_method_id
-                  : emrType.documentation_method_id)
-                : <span className="text-slate-400">—</span>}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500 font-semibold mb-1">User</div>
-            {loadingCreator ? (
-              <div className="text-sm text-slate-400">Loading...</div>
-            ) : creatorUser ? (
-              <div className="text-base text-slate-800">
-                <div className="font-medium text-slate-900">{creatorUser.full_name || creatorUser.name || "—"}</div>
-                <div className="text-sm text-slate-600">{creatorUser.email || "—"}</div>
-              </div>
-            ) : (
-              <div className="text-base text-slate-400">—</div>
-            )}
-          </div>
-        </div>
-        {/* Files and timestamps row */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
-          <div>
-            <div className="text-xs text-slate-500 font-semibold mb-1">Files</div>
-            {emrType.files && emrType.files.length > 0 ? (
-              <div className="flex flex-col gap-2 mt-1">
-                {emrType.files.map((file, idx) => (
-                  <div key={idx} className="flex items-center gap-2 bg-blue-50 text-blue-700 px-3 py-2 rounded text-sm">
-                    <PaperClipIcon className="w-4 h-4" />
-                    <span className="truncate max-w-xs">{file.filename || file.name || `File ${idx + 1}`}</span>
-                    {file.url && (
-                      <div className="ml-2 flex gap-3">
-                        <a
-                          href={file.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="underline text-blue-600 hover:text-blue-800 cursor-pointer"
-                        >
-                          Open
-                        </a>
-                        <button
-                          onClick={(e) => {
-                            e.preventDefault();
-                            handleDownloadFile(file.url, file.filename || file.name || `File ${idx + 1}`);
-                          }}
-                          className="underline text-blue-600 hover:text-blue-800 cursor-pointer bg-transparent border-none p-0"
-                        >
-                          Download
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-slate-400 text-sm">No files</div>
-            )}
-          </div>
-          <div className="flex gap-8 text-xs text-slate-500 mt-2 md:mt-0">
+        <div className="rounded-xl border border-slate-200 bg-white/80 p-4 mb-6 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-x-6 gap-y-4">
             <div>
-              <span className="font-semibold">Created:</span> {emrType.created_at ? new Date(emrType.created_at).toLocaleString() : "—"}
+              <div className="text-xs text-slate-500 font-semibold mb-1">Name</div>
+              <div className="text-lg font-semibold text-slate-900">{emrType.name}</div>
             </div>
             <div>
-              <span className="font-semibold">Updated:</span> {emrType.updated_at ? new Date(emrType.updated_at).toLocaleString() : "—"}
+              <div className="text-xs text-slate-500 font-semibold mb-1">Session Type</div>
+              <div className="text-base text-slate-800">{emrType.session_type || <span className="text-slate-400">—</span>}</div>
+            </div>
+            <div>
+              <div className="text-xs text-slate-500 font-semibold mb-1">Documentation Methods</div>
+              <div className="text-base text-slate-800 whitespace-pre-line">
+                {emrType.documentation_method_id
+                  ? (documentationMethods.length > 0
+                    ? documentationMethods.find(method => method.id === emrType.documentation_method_id)?.name || emrType.documentation_method_id
+                    : emrType.documentation_method_id)
+                  : <span className="text-slate-400">—</span>}
+              </div>
+            </div>
+            <div>
+              <div className="text-xs text-slate-500 font-semibold mb-1">User</div>
+              {loadingCreator ? (
+                <div className="text-sm text-slate-400">Loading...</div>
+              ) : creatorUser ? (
+                <div className="text-base text-slate-800">
+                  <div className="font-medium text-slate-900">{creatorUser.full_name || creatorUser.name || "—"}</div>
+                  <div className="text-sm text-slate-600">{creatorUser.email || "—"}</div>
+                </div>
+              ) : (
+                <div className="text-base text-slate-400">—</div>
+              )}
+            </div>
+          </div>
+
+          {/* Files, Created, Updated row */}
+          <div className="grid grid-cols-1 lg:grid-cols-4 gap-x-6 gap-y-4 items-start">
+            <div className="lg:col-span-2">
+              <div className="text-xs text-slate-500 font-semibold mb-1">Files</div>
+              {emrType.files && emrType.files.length > 0 ? (
+                <div className="flex flex-col gap-2 mt-1">
+                  {emrType.files.map((file, idx) => (
+                    <div key={idx} className="flex flex-wrap items-center gap-2 bg-blue-50 text-blue-700 px-3 py-2 rounded text-sm">
+                      <PaperClipIcon className="w-4 h-4" />
+                      <span className="truncate max-w-xs">{file.filename || file.name || `File ${idx + 1}`}</span>
+                      {file.url && (
+                        <div className="ml-2 flex gap-3">
+                          <a
+                            href={file.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline text-blue-600 hover:text-blue-800 cursor-pointer"
+                          >
+                            Open
+                          </a>
+                          <button
+                            onClick={(e) => {
+                              e.preventDefault();
+                              handleDownloadFile(file.url, file.filename || file.name || `File ${idx + 1}`);
+                            }}
+                            className="underline text-blue-600 hover:text-blue-800 cursor-pointer bg-transparent border-none p-0"
+                          >
+                            Download
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-slate-400 text-sm">No files</div>
+              )}
+            </div>
+
+            <div className="lg:col-span-1">
+              <div className="text-xs text-slate-500 font-semibold mb-1">Created</div>
+              <div className="text-base text-slate-800">{emrType.created_at ? new Date(emrType.created_at).toLocaleString() : "—"}</div>
+            </div>
+
+            <div className="lg:col-span-1">
+              <div className="text-xs text-slate-500 font-semibold mb-1">Updated</div>
+              <div className="text-base text-slate-800">{emrType.updated_at ? new Date(emrType.updated_at).toLocaleString() : "—"}</div>
             </div>
           </div>
         </div>
 
         {/* Main content: Tabbed Interface */}
-        <div className="flex flex-col h-full max-w-4xl">
+        <div className="flex flex-col h-full w-full">
           {/* Tab Navigation */}
           <div className="flex border-b border-slate-200 mb-6 items-center justify-between">
             <div className="flex">
@@ -3079,66 +3083,6 @@ ${recommendedChangesInstructions.trim()}`;
               )}
             </div>
           )}
-        </div>
-      </div>
-
-      {/* Reports section OUTSIDE the main content box, on the far right, now in a box */}
-      <div className="w-full md:w-96 flex flex-col ml-0 md:ml-12 mt-12 md:mt-0">
-        <div className="mb-2">
-          <label className="block text-lg font-semibold text-slate-700">Response</label>
-        </div>
-        <div className="flex flex-col border border-slate-300 rounded-lg p-4 h-full">
-          <div className="flex-1 min-h-[8rem] max-h-[200px] overflow-y-auto">
-            {report && report !== "No Response generated yet." ? (
-              (() => {
-                try {
-                  let jsonData;
-                  if (typeof report === 'string') {
-                    // Clean the string and try to parse it
-                    const cleanedReport = report.trim();
-                    if (cleanedReport.startsWith('```json')) {
-                      // Remove markdown code block formatting
-                      const jsonContent = cleanedReport.replace(/```json\n?/, '').replace(/```$/, '').trim();
-                      jsonData = JSON.parse(jsonContent);
-                    } else {
-                      jsonData = JSON.parse(cleanedReport);
-                    }
-                  } else {
-                    jsonData = report;
-                  }
-
-                  return (
-                    <ReactJson
-                      src={jsonData}
-                      theme="rjv-default"
-                      style={{
-                        backgroundColor: 'transparent',
-                        fontSize: '14px',
-                        fontFamily: 'monospace'
-                      }}
-                      displayDataTypes={false}
-                      displayObjectSize={false}
-                      enableClipboard={true}
-                      name={null}
-                      collapsed={1}
-                      collapseStringsAfterLength={50}
-                    />
-                  );
-                } catch (error) {
-                  console.error('JSON parsing error:', error);
-                  return (
-                    <div className="text-slate-700 whitespace-pre-wrap break-words">
-                      {typeof report === 'string' ? report : JSON.stringify(report)}
-                    </div>
-                  );
-                }
-              })()
-            ) : (
-              <div className="text-slate-500 text-center py-8">
-                No Response generated yet.
-              </div>
-            )}
-          </div>
         </div>
       </div>
 
